@@ -16,7 +16,7 @@ const NORMALS := "res://assets/textures/trees/trees_n.png"
 
 ## The squares of the texture arrays (assets/models/source/trees/make_textures.py).
 enum { PLAIN, BARK_PINE, BARK_OAK, BARK_FIBRE, BARK_BIRCH, BARK_PALM, BARK_SMOOTH, BARK_DEAD, BARK_CHAR,
-	NEEDLES, OAK, MAPLE, SMALL, BLOSSOM, FROND, STRANDS, SNOW, CAP, GILLS, CUT_WOOD,
+	NEEDLES, OAK, MAPLE, SMALL, BLOSSOM, FROND, SOFT, SNOW, CAP, GILLS, CUT_WOOD,
 	NEEDLE_SKIN, OAK_SKIN, MAPLE_SKIN, SMALL_SKIN, BLOSSOM_SKIN }
 ## In a shape: "the tree's own bark" and "the tree's own leaves".
 const OWN_BARK := -1.0
@@ -51,8 +51,8 @@ const KINDS := {
 	"Cherry Blossom": {"bark": BARK_BIRCH, "leaf": BLOSSOM, "crown": &"crown", "wide": 1.35, "tuft": 1.35, "flat": 0.8},
 	"Palm": {"bark": BARK_PALM, "leaf": FROND, "crown": &"palm"},
 	"Baobab": {"bark": BARK_SMOOTH, "leaf": SMALL, "crown": &"crown", "flat": 0.6, "rooted": 0.55, "wide": 1.3, "tuft": 1.3},
-	"Spirit Tree": {"bark": BARK_BIRCH, "leaf": SMALL, "crown": &"willow", "wide": 1.15, "hang": &"tears"},
-	"Emberbark": {"bark": BARK_CHAR, "leaf": MAPLE, "crown": &"splinter", "tuft": 1.15},
+	"Spirit Tree": {"bark": BARK_SMOOTH, "leaf": SMALL, "crown": &"drops", "wide": 1.15, "hang": &"drop", "tuft": 0.95},
+	"Emberbark": {"bark": BARK_OAK, "leaf": SMALL, "crown": &"fire", "spread": 4.6, "hang": &"flame", "tuft": 1.2},
 	"Mahogany": {"bark": BARK_FIBRE, "leaf": OAK, "crown": &"crown", "roots": &"buttress", "tuft": 1.3, "wide": 1.1},
 	"Ebony": {"bark": BARK_SMOOTH, "leaf": SMALL, "crown": &"crown", "wide": 3.6, "tuft": 2.3, "flat": 0.8},
 	"Dead Snag": {"bark": BARK_DEAD, "leaf": SMALL, "crown": &"splinter"},
@@ -89,6 +89,12 @@ class Shape:
 
 	## Leaves lie on clumps in loose flakes that stand off, not close scales.
 	var flaky := false
+	## Clumps are smooth and even, in one close layer of large leaves.
+	var calm := false
+	## It goes on a branch, drawn small: its leaves are made larger to match.
+	var side_piece := false
+	## In the quietest leaves there are.
+	var soft := false
 
 	func point(p: Vector3, nrm: Vector3, shade: float, what: float, tex: Vector2, layer: float) -> void:
 		v.append(p)
@@ -223,7 +229,25 @@ static func _make(name: StringName, variant: int, level: int) -> ArrayMesh:
 	var r := RandomNumberGenerator.new()
 	r.seed = hash(name) + variant * 101
 	s.flaky = name in [&"cypress", &"flakes"]
+	s.calm = name in [&"drops", &"drop", &"fire", &"flame"]
+	s.soft = name in [&"drops", &"drop"]
+	s.side_piece = name in [&"drop", &"flame"]
 	match name:
+		&"drops":
+			var turn := r.randf() * TAU
+			_lobe(s, r, Vector3(0, 0.62, 0), Vector3(0.62, 0.42, 0.62), 0, level, -0.6, 1.0)
+			for k in 6:
+				var a := turn + TAU * k / 6.0
+				_calm_drop(s, Vector3(cos(a) * 0.64, 0.62, sin(a) * 0.64), 0.74, 1.45, level)
+		&"drop":
+			_calm_drop(s, Vector3(0, 0.55, 0), 1.25, 1.9, level)
+		&"fire":
+			_calm_flame(s, Vector3(0, -0.30, 0), 1.10, 2.10, level, 0.0)
+			for k in 5:
+				var a := TAU * k / 5.0
+				_calm_flame(s, Vector3(cos(a) * 0.52, -0.30, sin(a) * 0.52), 0.76, 1.36, level, 0.22)
+		&"flame":
+			_calm_flame(s, Vector3(0, -0.4, 0), 1.0, 2.2, level, 0.0)
 		&"pine", &"spruce", &"redwood", &"frost":
 			_conifer(s, r, level, name)
 		&"willow":
@@ -408,6 +432,36 @@ static func _bough(s: Shape, r: RandomNumberGenerator, root: Vector3, d: Vector3
 				for j: int in [0, 1, 2, 0, 2, 3]:
 					s.point(q[j][0], q[j][1], q[j][2], LEAF, q[j][3], m[0])
 
+## A smooth head of leaves hanging from `at`, and a smooth tongue of fire on it.
+static func _calm_drop(s: Shape, at: Vector3, wide: float, long: float, level: int) -> void:
+	var out := Vector3(at.x, 0, at.z)
+	out = out.normalized() if out.length() > 0.05 else Vector3.BACK
+	_round(s, at, Vector3.DOWN, out, wide, long, [[0.0, 0.05], [0.08, 0.55], [0.25, 0.92], [0.45, 1.0], [0.68, 0.78], [0.88, 0.36], [1.0, 0.02]], level, 0.0, 0.94, 0.82)
+
+static func _calm_flame(s: Shape, at: Vector3, wide: float, long: float, level: int, lean: float) -> void:
+	var out := Vector3(at.x, 0, at.z)
+	out = out.normalized() if out.length() > 0.05 else Vector3.BACK
+	_round(s, at, Vector3.UP, out, wide, long, [[0.0, 0.05], [0.07, 0.60], [0.22, 0.98], [0.38, 0.92], [0.60, 0.55], [0.82, 0.22], [1.0, 0.01]], level, lean, 0.74, 0.98)
+
+## A smooth turned solid along `way`, by a table of [how far along, how wide].
+static func _round(s: Shape, at: Vector3, way: Vector3, out: Vector3, wide: float, long: float, table: Array, level: int, lean: float, top: float, foot: float) -> void:
+	if level > NEAR:
+		table = [table[0], table[2], table[4], table[6]] if level == MID else [table[0], table[3], table[6]]
+	var side := way.cross(out).normalized()
+	var sides: int = [10, 7, 4][level]
+	for i in table.size() - 1:
+		for k in sides:
+			var q: Array = []
+			for e: Array in [[i, k], [i, k + 1], [i + 1, k + 1], [i + 1, k]]:
+				var u: float = table[e[0]][0]
+				var a := TAU * float(e[1]) / sides
+				var d := out * cos(a) + side * sin(a)
+				var half := wide * 0.5 * float(table[e[0]][1])
+				q.append([at + way * long * u + out * long * lean * sin(u * PI * 0.85) + d * half, (d + way * (u - 0.4) * 1.3).normalized(),
+					lerpf(top, foot, u), Vector2(u * maxf(1.0, roundf(long * (0.5 if s.side_piece else 1.1))), float(e[1]) / sides * maxf(1.0, roundf(wide * (1.2 if s.side_piece else 2.0))))])
+			for m: int in [0, 1, 2, 0, 2, 3]:
+				s.point(q[m][0], q[m][1], q[m][2], SOLID, q[m][3], SOFT if s.soft else OWN_SKIN)
+
 ## A solid swept along a path, lens-shaped across, its leaves running along
 ## it, with a ragged layer on its outer face; that layer alone with no `sides`. `out`: which way it faces.
 static func _swept(s: Shape, path: Array, wide: Array, thick: float, out: Vector3, level: int, top: float, foot: float, sides: int = -1) -> void:
@@ -540,6 +594,8 @@ static func _lobe(s: Shape, r: RandomNumberGenerator, at: Vector3, rad: Vector3,
 		var near := 0.0
 		for b: Vector3 in bumps:
 			near = maxf(near, exp((b.dot(d) - 1.0) * 5.0))
+		if s.calm:
+			near = 0.8
 		return at + d * rad * (0.84 + 0.20 * near + lift) + Vector3.DOWN * maxf(0.0, d.dot(sag)) * rad.x
 	var shade := func(p: Vector3, d: Vector3) -> float:
 		return clampf((0.62 + 0.46 * smoothstep(low, high, p.y) + 0.12 * d.y) / LIGHT, 0.3, 1.0)
@@ -549,6 +605,9 @@ static func _lobe(s: Shape, r: RandomNumberGenerator, at: Vector3, rad: Vector3,
 	var fore := side.cross(pole)
 	var segs: int = [7, 6, 5][level] if small else [9, 7, 5][level]
 	var rings: int = [5, 3, 3][level] if small else [6, 4, 3][level]
+	if s.calm:
+		segs = [14, 9, 6][level]
+		rings = [8, 5, 3][level]
 	for i in rings:
 		for k in segs:
 			var q: Array = []
@@ -557,15 +616,15 @@ static func _lobe(s: Shape, r: RandomNumberGenerator, at: Vector3, rad: Vector3,
 				var a := TAU * float(e[1]) / segs
 				var d: Vector3 = pole * cos(th) + (side * cos(a) + fore * sin(a)) * sin(th)
 				var p: Vector3 = on.call(d, 0.0)
-				q.append([p, (d / rad).normalized(), shade.call(p, d) * 0.90, Vector2(float(e[0]) / rings * 2.0, float(e[1]) / segs * 3.0)])
+				q.append([p, (d / rad).normalized(), shade.call(p, d) * 0.90, Vector2(float(e[0]) / rings * 2.0, float(e[1]) / segs * 3.0) * (Vector2(1.0, 1.0) if not s.calm else Vector2(1.0, 1.0) * maxf(1.0, roundf(rad.x * 2.0)) * 0.5 if rad.x > 0.75 and not s.side_piece else Vector2(0.5, 0.6667))])
 			var tris: Array = [0, 1, 2, 0, 2, 3]
 			if i == 0:
 				tris = [0, 2, 3]
 			elif i == rings - 1:
 				tris = [0, 1, 2]
 			for j: int in tris:
-				s.point(q[j][0], q[j][1], q[j][2], SOLID, q[j][3], OWN_SKIN)
-	if level == LOW:
+				s.point(q[j][0], q[j][1], q[j][2], SOLID, q[j][3], SOFT if s.soft else OWN_SKIN)
+	if level == LOW or s.calm:
 		return
 	var count := patches if level == NEAR else maxi(2 if small else 3, patches / 2)
 	var across := 2 if level == NEAR else 1
@@ -892,7 +951,7 @@ static func tinted(c: PackedColorArray, uv2: PackedVector2Array, leaf: Color, ba
 			t = Color(0.95, 0.97, 1.0)
 		elif uv2[i].x == CUT_WOOD:
 			t = FRESH_CUT
-		if uv2[i].x == OWN_SKIN or uv2[i].x == OWN_PATCH or uv2[i].x == STRANDS or uv2[i].x == SNOW:
+		if uv2[i].x == OWN_SKIN or uv2[i].x == OWN_PATCH or uv2[i].x == SOFT or uv2[i].x == SNOW:
 			out[i] = _lit(t, s.r * LIGHT, s.a)
 			continue
 		out[i] = Color(minf(t.r * s.r, 1.0), minf(t.g * s.g, 1.0), minf(t.b * s.b, 1.0), s.a)
@@ -951,9 +1010,9 @@ static func _new_material(fancy: float) -> ShaderMaterial:
 const BARK_OF_WOOD := {
 	&"wood_pine": BARK_PINE, &"wood_spruce": BARK_PINE, &"wood_oak": BARK_OAK, &"wood_ironwood": BARK_OAK,
 	&"wood_willow": BARK_FIBRE, &"wood_redwood": BARK_FIBRE, &"wood_mahogany": BARK_FIBRE,
-	&"wood_birch": BARK_BIRCH, &"wood_cherry": BARK_BIRCH, &"wood_frost": BARK_BIRCH, &"wood_spirit": BARK_BIRCH,
+	&"wood_birch": BARK_BIRCH, &"wood_cherry": BARK_BIRCH, &"wood_frost": BARK_BIRCH,
 	&"wood_maple": BARK_SMOOTH, &"wood_baobab": BARK_SMOOTH, &"wood_ebony": BARK_SMOOTH, &"wood_glowcap": BARK_SMOOTH,
-	&"wood_palm": BARK_PALM, &"wood_ember": BARK_CHAR,
+	&"wood_palm": BARK_PALM, &"wood_ember": BARK_OAK, &"wood_spirit": BARK_SMOOTH,
 }
 static var _log_shader: Shader
 
