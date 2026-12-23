@@ -2101,6 +2101,9 @@ func _build_mesh() -> void:
 		mat = Textures.material("grass", 6.0).duplicate()
 		mat.roughness = 0.62
 		mat.metallic_specular = 0.6
+	# The plates' colours as they are written, not washed out: the grass that
+	# stands on them is given the same ones.
+	mat.vertex_color_is_srgb = true
 	_land_plain = mat
 	look_map = await LandLook.make_map(self, _loading_tree())
 	if _plated():
