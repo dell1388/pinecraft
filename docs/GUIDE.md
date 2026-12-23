@@ -1117,9 +1117,12 @@ rule below is enforced in one place rather than per object.
   still for 0.5 s, sleeps every free item in one pass, leaving nothing active to
   re-wake the island: settling dropped to ~4 s and a resting pile from
   6.6 ms/frame to 0.4 ms. Sleeping bodies are then skipped entirely.
-* **Per-plot cap** (200 at tier 0, rising to 400 with expansion). Going over
-  recycles the oldest free item; pooled nodes are *detached from the tree*, so
-  they leave the physics space completely and cost nothing in broadphase.
+* **Per-plot cap on litter** (1500 at tier 0, rising to 2200 with expansion).
+  Only pieces nobody owns count, and past the cap the oldest of those lying off
+  the property is recycled. What the player owns is never deleted, however much
+  of it there is: 1500 settled pieces cost about 0.4 ms a step. Pooled nodes are
+  *detached from the tree*, so they leave the physics space completely and cost
+  nothing in broadphase.
 * **Layers and masks** in `scripts/core/Layers.gd`:
   `WORLD / PLAYER / LOOSE / MACHINE / TREE / TRIGGER / VEHICLE / KERB`. Plot
   kerbing is its own layer so items cannot roll off the plot while the player
@@ -1177,7 +1180,9 @@ rule below is enforced in one place rather than per object.
   weight to the springs, surges forward under hard braking and fetches up on
   the headboard, and falls out if the truck goes over. The truck only keeps
   track of it: it counts what is in the bed, keeps it awake while moving, turns
-  on continuous collision above 5 m/s so a piece thrown at a wall meets it,
+  continuous collision off for the truck and its load while any of it is loose
+  (swept against each other they snag, and a full bed bursts), holds on to a
+  driven load until the truck has stopped if the driver jumps out,
   parks up only once the load has settled (and then puts truck and load to
   sleep in the same step), and saves the load relative to the bed. Unloading
   drops the tailgate and walks the load out the back on a slick floor.
@@ -1264,8 +1269,8 @@ These figures were taken with cylinder colliders on round stock, which is now an
 octagonal prism; they have not been re-measured. Round logs cost roughly 60%
 more solver time than box stock and take longer to settle, because they roll. The last two
 rows are deliberately past the point of no return and are there to show where it
-is: the per-plot cap of 200 at tier 0, rising to 400, keeps real play in the top
-third of the table, at a fifth to a quarter of budget.
+is. They are all pieces *in motion*; the cap no longer limits what the player
+owns, which is nearly all asleep.
 
 * No tunnelling: 60 ore chunks at 60 m/s, 0 escaped the plot.
 * No instability while dragging 20 items over a live 200-log pile: 0 escapes.
