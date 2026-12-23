@@ -163,7 +163,7 @@ func _rebuild_prices() -> void:
 func price_multiplier(item_id: StringName) -> float:
 	if _cached_day != day:
 		_rebuild_prices()
-	return float(_price_cache.get(market_key(item_id), 1.0))
+	return float(_price_cache.get(market_key(item_id), 1.0)) * EventEffects.price(item_id)
 
 ## Price of one piece at today's rate. Variable items (wood, lumber, billets)
 ## are priced by volume, so milling a trunk into boards is worth exactly what

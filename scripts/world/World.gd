@@ -89,6 +89,7 @@ var caves: Array[Cave] = []
 var outposts: Array[Outpost] = []
 ## The race tracks; none on the Ostars map.
 var races: Races = null
+var events: WorldEvents = null
 var bridges: Array[Bridge] = []
 var network: CaveNetwork
 var landmarks: Landmarks
@@ -310,6 +311,7 @@ func _ready() -> void:
 	Net.guest_world = Net.is_client()
 	WorldBuilt.reset()
 	RaceBook.reset()
+	EventBook.from_dict({})
 	if Net.is_client():
 		# Every piece here is a copy of one on the host, moved by the host.
 		manager.mirror = true
@@ -395,6 +397,7 @@ func _ready() -> void:
 	add_child(build_system)
 	player.build_system = build_system
 
+	events = WorldEvents.build(self)
 	hud = GameHUD.new()
 	hud.setup(player, plot, manager, self)
 	add_child(hud)
@@ -2095,6 +2098,13 @@ func points_of_interest() -> Array[Dictionary]:
 			"color": Color(0.98, 0.72, 0.35) if trade else Color(0.70, 0.90, 0.62)})
 	return out
 
+## The places, and whatever is going on out there now, for the maps.
+func map_points() -> Array[Dictionary]:
+	var out := points_of_interest()
+	if events != null:
+		out.append_array(events.points())
+	return out
+
 var _map_texture: Texture2D
 
 ## The land from above for the journal's map, drawn once per world.
@@ -2331,6 +2341,8 @@ func vehicles() -> Array[Hauler]:
 	if hauler != null and is_instance_valid(hauler) and not hauler.is_queued_for_deletion() \
 			and not out.has(hauler):
 		out.append(hauler)
+	if events != null:
+		out.append_array(events.vehicles())
 	return out
 
 ## The vehicle you are driving, or else the nearest one within `reach`
@@ -2423,6 +2435,10 @@ func compass_markers() -> Array[Dictionary]:
 				if known or discovered(poi_name) or player.global_position.distance_to(pos) < 220.0:
 					return pos
 				return null})
+	# World events come and go, so the compass keeps a few places for them.
+	for k in 6:
+		markers.append({"name": func() -> String: return events.mark_name(k) if events != null else "",
+			"color": Color(1.0, 0.86, 0.42), "where": func() -> Variant: return events.mark(k) if events != null else null})
 	return markers
 
 func _build_menus() -> void:
@@ -3191,6 +3207,9 @@ func handle_key(p: Player, event: InputEvent) -> void:
 	if Controls.pressed(event, &"hitch"):
 		p.act(&"lever" if p.driving() else &"use")
 		_tell(p, _toggle_hitch(p))
+	elif Controls.pressed(event, &"lock_truck"):
+		p.act(&"use")
+		_tell(p, _toggle_lock(p))
 	elif Controls.pressed(event, &"enter_vehicle"):
 		# In and out: seated, it gets out (unless it is working the crane's
 		# grapple); on foot, it gets into the vehicle looked at or stood by.
@@ -3303,6 +3322,16 @@ func _toggle_vehicle(p: Player = null) -> void:
 		_tell(p, "No vehicle yet - they are sold at the Store, and each spawns on its own pad")
 		return
 	_tell(p, "look at a vehicle, or stand by it, and press [F] to get in")
+
+## Locks the vehicle you are in or stand by, trailers and all, or unlocks it.
+func _toggle_lock(p: Player) -> String:
+	var v := vehicle_at_hand(6.0, p)
+	if v == null:
+		return "stand by a vehicle to lock it [F6]"
+	v = v.lead()
+	v.locked = not v.locked
+	Sfx.play(&"click", v.global_position)
+	return "%s the %s" % ["locked" if v.locked else "unlocked", v.display_name.to_lower()]
 
 ## Hitches the trailer behind the truck you are in (or stand by), or lets it
 ## go. Returns what happened.

@@ -1,0 +1,775 @@
+{
+ "_note": "World events, one row each. kind picks the script in scripts/events. seconds is how long it lasts (a game day is 900), weight how often it comes up next to the others. biomes: 0 woodland, 1 swamp, 2 desert, 3 mountain, 4 taiga, 5 snow, 6 ice, 7 ash. near/far: metres from home. zone: what it does to the weather there. prices and shop: what it does to prices. How often events come is in balance.json under events.",
+ "events": [
+  {
+   "id": "forest_fire",
+   "name": "Forest Fire",
+   "group": "nature",
+   "kind": "fire",
+   "text": "A grove is burning. What is left standing sells cheap, but it stands ready to cut.",
+   "seconds": 900,
+   "weight": 1.0,
+   "biomes": [
+    0,
+    1,
+    3,
+    4
+   ],
+   "near": 140,
+   "far": 900,
+   "radius": 30,
+   "count": 14
+  },
+  {
+   "id": "flash_flood",
+   "name": "Flash Flood",
+   "group": "nature",
+   "kind": "flood",
+   "text": "The river is over its banks and the ford is under water. It will go down by itself.",
+   "seconds": 420,
+   "weight": 1.0,
+   "rise": 1.5
+  },
+  {
+   "id": "blizzard",
+   "name": "Blizzard",
+   "group": "nature",
+   "kind": "road",
+   "text": "Snow is blocking the mountain roads. Drive a truck at a drift, or dig with [E].",
+   "seconds": 900,
+   "weight": 1.0,
+   "block": "snow",
+   "biomes": [
+    5,
+    6,
+    3,
+    4
+   ],
+   "spots": 3,
+   "near": 200,
+   "zone": {
+    "radius": 420,
+    "climate": -0.45,
+    "grip": 0.85,
+    "fog": [
+     4,
+     95
+    ],
+    "color": [
+     0.86,
+     0.9,
+     0.95
+    ],
+    "dim": 0.45,
+    "fall": "snow"
+   },
+   "reward": 900
+  },
+  {
+   "id": "sandstorm",
+   "name": "Sandstorm",
+   "group": "nature",
+   "kind": "sky",
+   "text": "You can hardly see the desert roads, and engines there heat up twice as fast.",
+   "seconds": 420,
+   "weight": 1.0,
+   "biomes": [
+    2
+   ],
+   "near": 0,
+   "zone": {
+    "biomes": [
+     2
+    ],
+    "climate": 0.05,
+    "heat": 2.0,
+    "fog": [
+     2,
+     60
+    ],
+    "color": [
+     0.8,
+     0.6,
+     0.36
+    ],
+    "dim": 0.5,
+    "fall": "sand"
+   }
+  },
+  {
+   "id": "heat_wave",
+   "name": "Heat Wave",
+   "group": "nature",
+   "kind": "sky",
+   "text": "It is hot everywhere. Drink, find shade and watch your engine.",
+   "seconds": 600,
+   "weight": 1.0,
+   "where": "map",
+   "zone": {
+    "climate": 0.5,
+    "fog": [
+     90,
+     520
+    ],
+    "color": [
+     0.98,
+     0.86,
+     0.62
+    ],
+    "dim": 0.0
+   }
+  },
+  {
+   "id": "cold_snap",
+   "name": "Cold Snap",
+   "group": "nature",
+   "kind": "ice",
+   "text": "A lake has frozen hard enough to drive over. The ice lasts a day.",
+   "seconds": 900,
+   "weight": 1.0,
+   "radius": 85,
+   "zone": {
+    "radius": 170,
+    "climate": -0.4,
+    "fog": [
+     40,
+     330
+    ],
+    "color": [
+     0.8,
+     0.88,
+     0.96
+    ],
+    "dim": 0.1,
+    "fall": "flurry"
+   }
+  },
+  {
+   "id": "thunderstorm",
+   "name": "Thunderstorm",
+   "group": "nature",
+   "kind": "storm",
+   "text": "Lightning is splitting trees. The logs are anybody's.",
+   "seconds": 360,
+   "weight": 1.0,
+   "where": "map",
+   "strikes": 3,
+   "zone": {
+    "fog": [
+     20,
+     260
+    ],
+    "color": [
+     0.36,
+     0.41,
+     0.48
+    ],
+    "dim": 0.6,
+    "fall": "rain",
+    "lightning": 1
+   }
+  },
+  {
+   "id": "fog_bank",
+   "name": "Fog Bank",
+   "group": "nature",
+   "kind": "sky",
+   "text": "Thick fog on the coast and in the swamps. Drive slowly.",
+   "seconds": 480,
+   "weight": 1.0,
+   "where": "low",
+   "zone": {
+    "low": 5.0,
+    "biomes_too": [
+     1
+    ],
+    "fog": [
+     1,
+     42
+    ],
+    "color": [
+     0.8,
+     0.84,
+     0.86
+    ],
+    "dim": 0.3
+   }
+  },
+  {
+   "id": "rockslide",
+   "name": "Rockslide",
+   "group": "nature",
+   "kind": "road",
+   "text": "Rocks have come down over a road. Break them up or drag them off.",
+   "seconds": 1800,
+   "weight": 1.0,
+   "block": "rocks",
+   "biomes": [
+    3,
+    2,
+    4,
+    5,
+    0
+   ],
+   "steep": 1,
+   "spots": 1,
+   "near": 160,
+   "reward": 700
+  },
+  {
+   "id": "mudslide",
+   "name": "Mudslide",
+   "group": "nature",
+   "kind": "road",
+   "text": "A road has sunk into mud. Lay planks over it to get trucks through.",
+   "seconds": 1800,
+   "weight": 1.0,
+   "block": "mud",
+   "biomes": [
+    1,
+    0
+   ],
+   "spots": 1,
+   "near": 160,
+   "need": 1.2,
+   "reward": 900
+  },
+  {
+   "id": "windstorm",
+   "name": "Windstorm",
+   "group": "nature",
+   "kind": "road",
+   "text": "The wind has thrown trees over roads all across the map. Clear them and keep the wood.",
+   "seconds": 1200,
+   "weight": 1.0,
+   "block": "logs",
+   "biomes": [
+    0,
+    4,
+    1,
+    3
+   ],
+   "spots": 5,
+   "near": 120,
+   "reward": 1200,
+   "zone": {
+    "fog": [
+     60,
+     420
+    ],
+    "color": [
+     0.7,
+     0.76,
+     0.78
+    ],
+    "dim": 0.2,
+    "fall": "leaves",
+    "short": 240
+   }
+  },
+  {
+   "id": "drought",
+   "name": "Drought",
+   "group": "nature",
+   "kind": "drought",
+   "text": "The river has dropped and left a gravel bar you can drive across.",
+   "seconds": 1200,
+   "weight": 1.0,
+   "zone": {
+    "radius": 260,
+    "climate": 0.2
+   }
+  },
+  {
+   "id": "aurora",
+   "name": "Aurora Night",
+   "group": "nature",
+   "kind": "sky",
+   "text": "The northern lights are out. Spirit wood sells for double tonight.",
+   "seconds": 380,
+   "weight": 1.0,
+   "where": "map",
+   "hours": [
+    20.0,
+    23.5
+   ],
+   "prices": {
+    "spirit": 2.0
+   },
+   "zone": {
+    "aurora": 1
+   }
+  },
+  {
+   "id": "earthquake",
+   "name": "Earthquake",
+   "group": "nature",
+   "kind": "mine",
+   "text": "A cave has fallen in and opened a tunnel nobody has been down.",
+   "seconds": 2400,
+   "weight": 1.0,
+   "look": "quake",
+   "biomes": [
+    0,
+    4,
+    3,
+    2,
+    5
+   ],
+   "near": 180,
+   "far": 1500,
+   "shake": 1.0,
+   "ore": [
+    "ore_silver",
+    "ore_copper",
+    "gem_amethyst",
+    "ore_cobalt"
+   ],
+   "count": 9,
+   "volume": [
+    0.5,
+    1.6
+   ]
+  },
+  {
+   "id": "ash_fall",
+   "name": "Volcanic Ash Fall",
+   "group": "nature",
+   "kind": "sky",
+   "text": "Ash is coming down on the volcanic country. The roads there are slick with it.",
+   "seconds": 480,
+   "weight": 1.0,
+   "biomes": [
+    7
+   ],
+   "near": 0,
+   "zone": {
+    "biomes": [
+     7
+    ],
+    "grip": 0.5,
+    "fog": [
+     4,
+     110
+    ],
+    "color": [
+     0.34,
+     0.31,
+     0.3
+    ],
+    "dim": 0.55,
+    "fall": "ash"
+   }
+  },
+  {
+   "id": "timber_boom",
+   "name": "Timber Boom",
+   "group": "town",
+   "kind": "market",
+   "text": "Builders are paying double for {what}, as logs or as boards.",
+   "seconds": 600,
+   "weight": 1.3,
+   "pick": "wood",
+   "factor": 2.0
+  },
+  {
+   "id": "market_crash",
+   "name": "Market Crash",
+   "group": "town",
+   "kind": "market",
+   "text": "Nobody is building in stone. Prices have halved, so hold on to it.",
+   "seconds": 600,
+   "weight": 1.0,
+   "prices": {
+    "@stone": 0.5
+   }
+  },
+  {
+   "id": "train_delay",
+   "name": "Train Delay",
+   "group": "town",
+   "kind": "train",
+   "text": "The next train is running late. Stack your pallets and wait.",
+   "seconds": 300,
+   "weight": 1.0,
+   "late": 240
+  },
+  {
+   "id": "express_train",
+   "name": "Express Train",
+   "group": "town",
+   "kind": "train",
+   "text": "An extra train is coming. Load it fast and it pays more.",
+   "seconds": 420,
+   "weight": 1.0,
+   "bonus": 1.5
+  },
+  {
+   "id": "town_festival",
+   "name": "Town Festival",
+   "group": "town",
+   "kind": "site",
+   "text": "{town} wants decorations made of fine wood. Bring boards of oak or better.",
+   "seconds": 1500,
+   "weight": 1.0,
+   "site": "festival",
+   "where": "town",
+   "want": {
+    "category": "lumber",
+    "min_rate": 140
+   },
+   "need": 3.0,
+   "pay": 1.6,
+   "reward": 2500
+  },
+  {
+   "id": "harbour_ship",
+   "name": "Harbour Ship",
+   "group": "town",
+   "kind": "site",
+   "text": "A cargo ship is buying {what} for one day only.",
+   "seconds": 900,
+   "weight": 1.0,
+   "site": "ship",
+   "where": "shore",
+   "pick": "lumber",
+   "need": 8.0,
+   "pay": 1.8,
+   "reward": 3000
+  },
+  {
+   "id": "shop_sale",
+   "name": "Shop Sale",
+   "group": "town",
+   "kind": "market",
+   "text": "Truck parts are 35% off in every shop.",
+   "seconds": 420,
+   "weight": 1.2,
+   "shop": {
+    "part": 0.65
+   }
+  },
+  {
+   "id": "fuel_shortage",
+   "name": "Fuel Shortage",
+   "group": "town",
+   "kind": "site",
+   "text": "The pumps are dry and driving costs money. Haul the fuel crates to the dealer to end it.",
+   "seconds": 900,
+   "weight": 1.0,
+   "site": "fuel",
+   "where": "shop:dealer",
+   "want": {
+    "item": "crate"
+   },
+   "unit": "pieces",
+   "need": 4,
+   "reward": 1800,
+   "toll": 4
+  },
+  {
+   "id": "grocery_shortage",
+   "name": "Grocery Shortage",
+   "group": "town",
+   "kind": "site",
+   "text": "The grocery is running out, so food costs three times as much. Bring it the food crates.",
+   "seconds": 900,
+   "weight": 1.0,
+   "site": "food",
+   "where": "shop:grocery",
+   "want": {
+    "item": "crate"
+   },
+   "unit": "pieces",
+   "need": 4,
+   "reward": 1500,
+   "shop": {
+    "food": 3.0
+   }
+  },
+  {
+   "id": "settler_camp",
+   "name": "New Settler Camp",
+   "group": "town",
+   "kind": "site",
+   "text": "Settlers have made camp. They need stone for a road, then boards for houses.",
+   "seconds": 2700,
+   "weight": 1.0,
+   "site": "camp",
+   "where": "open",
+   "biomes": [
+    0,
+    4
+   ],
+   "near": 180,
+   "far": 900,
+   "radius": 17,
+   "stages": [
+    {
+     "label": "stone for the road",
+     "want": {
+      "category": "stone"
+     },
+     "need": 2.0
+    },
+    {
+     "label": "boards for the houses",
+     "want": {
+      "category": "lumber"
+     },
+     "need": 4.0
+    }
+   ],
+   "need": 2.0,
+   "pay": 1.2,
+   "reward": 4000,
+   "keeps": 1
+  },
+  {
+   "id": "bridge_collapse",
+   "name": "Bridge Collapse",
+   "group": "town",
+   "kind": "bridge",
+   "text": "A bridge has gone down. Bring planks to rebuild it, or the county will get to it in time.",
+   "seconds": 2700,
+   "weight": 0.7,
+   "need": 4.0,
+   "reward": 3500
+  },
+  {
+   "id": "rival_company",
+   "name": "Rival Company",
+   "group": "people",
+   "kind": "rival",
+   "text": "Another crew is cutting a rich grove. Every tree you take first is yours.",
+   "seconds": 720,
+   "weight": 1.0,
+   "biomes": [
+    0,
+    4,
+    1,
+    3
+   ],
+   "near": 150,
+   "far": 900,
+   "radius": 24,
+   "count": 14,
+   "every": 38,
+   "reward": 2000
+  },
+  {
+   "id": "stranded_driver",
+   "name": "Stranded Driver",
+   "group": "people",
+   "kind": "stranded",
+   "text": "A driver is broken down. Back up, hitch the truck with [T] and tow it to {town}.",
+   "seconds": 1500,
+   "weight": 1.0,
+   "near": 160,
+   "far": 900,
+   "reward": 1600
+  },
+  {
+   "id": "lost_hiker",
+   "name": "Lost Hiker",
+   "group": "people",
+   "kind": "hiker",
+   "text": "Somebody has not come back from the hills. Look for their red smoke.",
+   "seconds": 1200,
+   "weight": 1.0,
+   "biomes": [
+    3,
+    4,
+    5,
+    0
+   ],
+   "near": 220,
+   "far": 1000,
+   "reward": 1200
+  },
+  {
+   "id": "celebrity_buyer",
+   "name": "Celebrity Buyer",
+   "group": "people",
+   "kind": "site",
+   "text": "A collector wants one perfect {what}, in one piece.",
+   "seconds": 1500,
+   "weight": 1.0,
+   "site": "collector",
+   "where": "town",
+   "pick": "rare",
+   "need": 1,
+   "unit": "pieces",
+   "pay": 5.0,
+   "reward": 1500
+  },
+  {
+   "id": "inspector_visit",
+   "name": "Inspector Visit",
+   "group": "people",
+   "kind": "inspector",
+   "text": "The inspector is looking round your yard. Fewer loose pieces on the ground means a bigger bonus.",
+   "seconds": 360,
+   "weight": 1.0,
+   "most": 24,
+   "reward": 1800
+  },
+  {
+   "id": "traveling_trader",
+   "name": "Traveling Trader",
+   "group": "people",
+   "kind": "trader",
+   "text": "A trader with rare tools has stopped by the road for a day.",
+   "seconds": 900,
+   "weight": 1.0,
+   "near": 90,
+   "far": 420,
+   "off": 0.75
+  },
+  {
+   "id": "logging_contest",
+   "name": "Logging Competition",
+   "group": "people",
+   "kind": "contest",
+   "text": "Fell and stack 3 m³ faster than the others. Press [E] at the board to start.",
+   "seconds": 1500,
+   "weight": 1.0,
+   "biomes": [
+    0
+   ],
+   "near": 130,
+   "far": 700,
+   "radius": 30,
+   "need": 3.0,
+   "limit": 420,
+   "prizes": [
+    4000,
+    1800,
+    700
+   ]
+  },
+  {
+   "id": "race_day",
+   "name": "Race Day",
+   "group": "people",
+   "kind": "race",
+   "text": "{town} is open today. Finish a race there to win the purse.",
+   "seconds": 1500,
+   "weight": 1.0,
+   "reward": 5000
+  },
+  {
+   "id": "road_thief",
+   "name": "Thief on the Road",
+   "group": "people",
+   "kind": "thief",
+   "text": "Somebody is lifting loads off trucks left alone. Lock yours with [F6].",
+   "seconds": 720,
+   "weight": 1.0,
+   "every": 40
+  },
+  {
+   "id": "meteor_strike",
+   "name": "Meteor Strike",
+   "group": "find",
+   "kind": "meteor",
+   "text": "Something came down out of the sky. There is rare ore in the crater.",
+   "seconds": 2400,
+   "weight": 1.0,
+   "biomes": [
+    0,
+    2,
+    4,
+    5,
+    3
+   ],
+   "near": 220,
+   "far": 1300,
+   "radius": 15,
+   "ore": [
+    "ore_starmetal",
+    "ore_platinum",
+    "ore_starmetal"
+   ],
+   "count": 7,
+   "volume": [
+    0.3,
+    1.0
+   ],
+   "shake": 1.0
+  },
+  {
+   "id": "ancient_tree",
+   "name": "Ancient Tree Found",
+   "group": "find",
+   "kind": "ancient",
+   "text": "There is a giant in the deep woods. Bring a crane and some help.",
+   "seconds": 3600,
+   "weight": 1.0,
+   "biomes": [
+    4,
+    0
+   ],
+   "near": 220,
+   "far": 1400,
+   "radius": 16
+  },
+  {
+   "id": "shipwreck",
+   "name": "Shipwreck Washes Up",
+   "group": "find",
+   "kind": "wreck",
+   "text": "A wreck has come ashore with good timber all over the beach.",
+   "seconds": 2400,
+   "weight": 1.0,
+   "count": 16
+  },
+  {
+   "id": "old_mine",
+   "name": "Old Mine Reopens",
+   "group": "find",
+   "kind": "mine",
+   "text": "An abandoned mine is open again, with one rich vein left in it.",
+   "seconds": 2700,
+   "weight": 1.0,
+   "look": "mine",
+   "biomes": [
+    3,
+    4,
+    0,
+    2,
+    5
+   ],
+   "near": 200,
+   "far": 1500,
+   "ore": [
+    "ore_gold",
+    "ore_silver",
+    "ore_gold"
+   ],
+   "count": 10,
+   "volume": [
+    0.5,
+    1.8
+   ]
+  },
+  {
+   "id": "gold_rush",
+   "name": "Gold Rush",
+   "group": "find",
+   "kind": "rush",
+   "text": "Gold has turned up in the river and the roads are full of people going to it.",
+   "seconds": 1500,
+   "weight": 1.0,
+   "ore": [
+    "ore_gold"
+   ],
+   "count": 12,
+   "volume": [
+    0.05,
+    0.3
+   ],
+   "cars": 8
+  }
+ ]
+}

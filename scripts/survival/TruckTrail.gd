@@ -38,6 +38,10 @@ var stuck: float = 0.0           ## seconds of wheelspin left
 var rng := RandomNumberGenerator.new()
 
 var _air: float = 0.0
+## What a world event does to the ground and the engine here (see EventEffects).
+var _slick: float = 1.0
+var _drag: float = 1.0
+var _hot: float = 1.0
 var _look: float = 0.0
 var _next_bog: float = 0.0
 var _slide: float = 0.0
@@ -74,7 +78,7 @@ func step(delta: float) -> void:
 	_water(delta, running)
 	_bog(delta, running)
 	var sand := ground == &"sand" and not _has(&"dune_tires", "sand")
-	speed = SAND_SPEED if sand else 1.0
+	speed = (SAND_SPEED if sand else 1.0) * _drag
 	var g := 1.0
 	if stuck > 0.0:
 		g = BOG_GRIP
@@ -86,6 +90,7 @@ func step(delta: float) -> void:
 		var chains := truck.part_stat(&"snow_chains", "snow_grip", 0.0)
 		var bare := SNOW_GRIP if ground == &"snow" else (ICE_GRIP if ground == &"ice" else ICE_ROAD_GRIP)
 		g = chains if chains > 0.0 else bare
+	g *= _slick
 	if g != grip:
 		grip = g
 		truck._refresh_grip()
@@ -97,6 +102,9 @@ func _sense(running: bool) -> void:
 	var at := truck.global_position
 	var land := truck.terrain
 	_air = Climate.at(at) if running else 0.0
+	_slick = EventEffects.grip(at)
+	_drag = EventEffects.speed(at)
+	_hot = EventEffects.engine_heat(at)
 	ground = &""
 	var floor_y := land.height_at(at.x, at.z)
 	# Up on a bridge or down a cave, the country's ground is not under it.
@@ -122,7 +130,7 @@ func _sense(running: bool) -> void:
 func _engine(delta: float, running: bool) -> void:
 	var over := _air - ENGINE_COMFORT - truck.part_stat(&"cooling", "cool", 0.0)
 	if running and not dead() and over > 0.0:
-		heat = minf(1.0, heat + over * (0.3 + 0.7 * absf(truck.input_throttle)) * ENGINE_HEAT_RATE * delta)
+		heat = minf(1.0, heat + over * (0.3 + 0.7 * absf(truck.input_throttle)) * ENGINE_HEAT_RATE * _hot * delta)
 	elif heat > 0.0:
 		heat = maxf(0.0, heat - ENGINE_COOL_RATE * delta)
 	if heat >= 1.0 and not boiled:

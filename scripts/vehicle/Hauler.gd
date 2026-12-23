@@ -52,6 +52,11 @@ var autopilot: bool = false
 ## brakes when whatever pulls it brakes. They are joined by a ball joint at
 ## the hitch, so the trailer follows round corners and over bumps by itself.
 var is_trailer: bool = false
+## Broken down out on the road (a world event): it has no engine, and hitches
+## and tows like a trailer whatever it weighs.
+var stranded: bool = false
+## Locked by its owner: nobody lifts a load off it.
+var locked: bool = false
 var hitch_offset: Vector3 = Vector3.ZERO       ## a truck's hitch, in its frame
 var tongue_offset: Vector3 = Vector3.ZERO      ## a trailer's coupling, in its frame
 var towing: Hauler = null
@@ -245,6 +250,11 @@ func _apply_spec() -> void:
 			gears.append(float(g))
 	elif style == &"quad" or style == &"buggy":
 		gears = [0.45, 1.0]
+	if stranded:
+		is_trailer = true
+		display_name = "Stranded " + display_name
+		tongue_offset = Vector3(0, minf(0.0, hitch_offset.y), -body_size.z * 0.5 - 0.7)
+		hitch_offset = Vector3.ZERO
 	if is_trailer:
 		# No axle steers; nothing drives.
 		_front_z = -INF
@@ -1692,7 +1702,7 @@ func hitch(trailer: Hauler) -> String:
 ## behind another trailer is still the truck's to pull, so it counts the same.
 func can_tow(trailer: Hauler) -> String:
 	var puller := lead()
-	if puller.tow_limit <= 0.0 or trailer == null:
+	if puller.tow_limit <= 0.0 or trailer == null or trailer.stranded:
 		return ""
 	if float(trailer.spec.get("mass", trailer.mass)) <= puller.tow_limit + 0.5:
 		return ""
@@ -2062,11 +2072,12 @@ func to_dict() -> Dictionary:
 				t.basis.z.x, t.basis.z.y, t.basis.z.z]})
 	return {"vehicle": String(vehicle_id),
 		"position": [global_position.x, global_position.y, global_position.z],
-		"yaw": global_rotation.y, "cargo": entries, "food": Vitals.food_to_dict(larder),
+		"yaw": global_rotation.y, "locked": locked, "cargo": entries, "food": Vitals.food_to_dict(larder),
 		"loader": [loader.lift, loader.tilt, loader.locked, String(loader.attachment)] if loader != null else []}
 
 func from_dict(d: Dictionary) -> void:
 	larder = Vitals.food_from_dict(d.get("food", {}))
+	locked = bool(d.get("locked", false))
 	var p: Array = d.get("position", [0, 2, 0])
 	var at := Vector3(p[0], p[1], p[2])
 	# Never back under the land: saved mid-bounce, or sunk, it comes back
