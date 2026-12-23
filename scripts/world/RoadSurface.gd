@@ -73,8 +73,9 @@ func _build_road(path: Array, style: String, profile: PackedFloat32Array = Packe
 		var p := terrain._point_along(path, along)
 		# The direction is taken over a few metres either way, so a tight bend
 		# turns the cross-sections smoothly rather than a step at a time.
-		var ahead := terrain._point_along(path, minf(span, along + TANGENT_REACH))
-		var behind := terrain._point_along(path, maxf(0.0, along - TANGENT_REACH))
+		# Round a circuit's join too, so its two ends meet squarely.
+		var ahead := terrain._point_along(path, fposmod(along + TANGENT_REACH, span) if closed else minf(span, along + TANGENT_REACH))
+		var behind := terrain._point_along(path, fposmod(along - TANGENT_REACH, span) if closed else maxf(0.0, along - TANGENT_REACH))
 		var tangent := Vector3(ahead.x - behind.x, 0.0, ahead.z - behind.z).normalized()
 		var side := Vector3(-tangent.z, 0.0, tangent.x)
 		var ground := terrain.height_at(p.x, p.z)

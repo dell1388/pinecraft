@@ -9235,11 +9235,14 @@ func test_ice_road() -> void:
 	var length := land._path_length(ring)
 	for k in 60:
 		var p := land._point_along(ring, fposmod(length - 3.0 + k * 0.1, length))
-		var hit := world.get_world_3d().direct_space_state.intersect_ray(
-			PhysicsRayQueryParameters3D.create(p + Vector3(0, 5, 0), p - Vector3(0, 5, 0), Layers.WORLD))
-		if hit.is_empty() or not (hit.collider as Node).has_meta(&"slippery"):
-			missed += 1
-	check(missed == 0, "the ice has a gap where the circuit closes (%d of 60)" % missed)
+		var out := Vector3(p.x - 250.0, 0, p.z - 250.0).normalized()
+		for off in [-4.5, 0.0, 4.5]:
+			var q: Vector3 = p + out * float(off)
+			var hit := world.get_world_3d().direct_space_state.intersect_ray(
+				PhysicsRayQueryParameters3D.create(q + Vector3(0, 5, 0), q - Vector3(0, 5, 0), Layers.WORLD))
+			if hit.is_empty() or not (hit.collider as Node).has_meta(&"slippery"):
+				missed += 1
+	check(missed == 0, "the ice has a gap where the circuit closes (%d of 180)" % missed)
 	round_it.free()
 	_drop_land(land)
 	done()
