@@ -177,8 +177,15 @@ func _tri(buf: MeshBuf, a: Vector3, b: Vector3, c: Vector3, centre: Vector3, col
 	buf.normals.append_array(PackedVector3Array([n, n, n]))
 	buf.colors.append_array(PackedColorArray([col, col, col]))
 
+## Shaders on or off, for the stone.
+func set_fancy(on: bool) -> void:
+	for n in get_children():
+		if n is MeshInstance3D and String(n.name).begins_with("Rocks_"):
+			(n as MeshInstance3D).material_override = LandLook.material("stone") if on else Textures.material("rock", 10.0)
+
 func _flush() -> void:
-	var rock := Textures.material("rock", 10.0)
+	var rock := LandLook.material("stone") if LandLook.on else Textures.material("rock", 10.0)
+	add_to_group(LandLook.GROUP)
 	for tile in _tiles:
 		var buf: MeshBuf = _tiles[tile]
 		if buf.verts.is_empty():

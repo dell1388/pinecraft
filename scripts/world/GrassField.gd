@@ -13,8 +13,8 @@ extends Node3D
 ## snow, the plot, the shops' yards). So a chunk costs a handful of height
 ## lookups to make, not one per blade, and nothing per frame.
 ##
-## Cheap to draw: blades are single triangles with their normals up (lit like
-## the ground they grow from), cast no shadow, and thin out with distance - a
+## Cheap to draw: a tuft is three crossed cards with their normals up (lit like
+## the ground it grows from), casts no shadow, and thin out with distance - a
 ## chunk further off draws a half or a quarter of its tufts, the shader
 ## thinning smoothly in between so nothing pops - then shrink into the ground
 ## at the edge of their range. The wind sways them (with shaders on) and they
@@ -23,11 +23,11 @@ extends Node3D
 const CHUNK := 16.0
 ## Lattice intervals per chunk side: a point every 2 m.
 const LATTICE := 8
-## Tufts in a whole chunk (44 x 44, jittered): seven and a half a square metre,
-## five blades each.
-const SIDE := 44
+## Tufts in a whole chunk (36 x 36, jittered): five a square metre, each three
+## crossed cards.
+const SIDE := 36
 ## Flowers in a chunk, before the ground says how many actually grow.
-const FLOWER_SIDE := 13
+const FLOWER_SIDE := 11
 ## Milliseconds a frame spent making chunks, at most.
 const BUDGET_MS := 1.2
 
@@ -77,8 +77,8 @@ class Chunk:
 	var empty: bool = false
 
 static var _shader: Shader
-static var _clump: ArrayMesh
-static var _flower: ArrayMesh
+static var _clump: Mesh
+static var _flower: Mesh
 static var _patterns: Array = []     ## grass MultiMesh: all, half, quarter
 static var _flower_pattern: MultiMesh
 static var _gust: Texture2D
@@ -363,6 +363,9 @@ func _new_chunk() -> Chunk:
 	c.material = ShaderMaterial.new()
 	c.material.shader = _shader
 	c.material.set_shader_parameter(&"gust", _gust)
+	for t in ["tuft", "dry", "flowers"]:
+		c.material.set_shader_parameter(t, LandLook.tex(t))
+	LandLook.give_map(c.material, terrain)
 	c.material.set_shader_parameter(&"chunk", CHUNK)
 	c.material.set_shader_parameter(&"lattice", float(LATTICE))
 	c.grass = MultiMeshInstance3D.new()
@@ -409,7 +412,7 @@ func _growth(x: float, z: float, h: float, col: Color, sites: PackedFloat32Array
 	# Grass grows where the ground is green: not on the rock of a steep
 	# plate, nor the sand by the water.
 	var green := smoothstep(0.015, 0.07, col.g - maxf(col.r, col.b))
-	var patch := smoothstep(0.05, 0.45, _flower_noise.get_noise_2d(x, z))
+	var patch := smoothstep(-0.05, 0.30, _flower_noise.get_noise_2d(x, z))
 	return Vector2(float(g[0]) * green, float(g[1]) * green * patch)
 
 # --- Made once ------------------------------------------------------------------------
@@ -417,10 +420,9 @@ func _growth(x: float, z: float, h: float, col: Color, sites: PackedFloat32Array
 func _make_shared() -> void:
 	if _shader != null:
 		return
-	_shader = Shader.new()
-	_shader.code = SHADER
-	_clump = _make_clump()
-	_flower = _make_flower()
+	_shader = load("res://scripts/world/land/grass.gdshader")
+	_clump = LandLook.model("tuft")
+	_flower = LandLook.model("flowers")
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 90210
 	# The tufts, jittered over the chunk, each with its own random numbers:
@@ -463,75 +465,11 @@ func _make_shared() -> void:
 				(float(j) + rng.randf()) * CHUNK / float(FLOWER_SIDE))
 			var s := rng.randf_range(0.8, 1.2)
 			_flower_pattern.set_instance_transform(k2, Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s, s)), p))
-			# g - grows where the ground is at least this flowery; b - which
-			# colour; a - kept to this share of the distance, as the grass.
-			_flower_pattern.set_instance_custom_data(k2, Color(0.0, rng.randf() * 0.2, rng.randf(), rng.randf() * 0.5))
+			# r - grows where the ground is at least this flowery; b - a flower;
+			# a - kept to this share of the distance, as the grass.
+			_flower_pattern.set_instance_custom_data(k2, Color(rng.randf() * 0.25, rng.randf(), 1.0, rng.randf() * 0.5))
 			k2 += 1
 	_gust = _gust_texture()
-
-## Five blades from one spot, leaning out: single thin triangles, their
-## normals up. Vertex colour r is how far up the blade (0 root, 1 tip).
-static func _make_clump() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 77
-	for b in 5:
-		var a := TAU * float(b) / 5.0 + rng.randf_range(-0.5, 0.5)
-		var out := Vector3(cos(a), 0.0, sin(a))
-		var side := Vector3(-out.z, 0.0, out.x)
-		var root := out * rng.randf_range(0.02, 0.1)
-		var tall := rng.randf_range(0.2, 0.4)
-		var tip := root + out * tall * rng.randf_range(0.15, 0.4) + Vector3.UP * tall
-		var w := rng.randf_range(0.018, 0.028)
-		for v in [[root - side * w, 0.0], [root + side * w, 0.0], [tip, 1.0]]:
-			st.set_color(Color(v[1], 0.0, 0.0))
-			st.set_normal(Vector3.UP)
-			st.add_vertex(v[0])
-	return st.commit()
-
-## A wild flower: a stalk, and a flat head of five petals round a middle.
-## Vertex colour r is how far up (for the wind), g marks it a flower (0.5 the
-## stalk, 1 the petals, 0.8 the middle).
-static func _make_flower() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var top := Vector3(0.03, 0.3, 0.0)
-	for v in [[Vector3(-0.012, 0, 0), 0.0], [Vector3(0.012, 0, 0), 0.0], [top, 1.0]]:
-		st.set_color(Color(v[1], 0.5, 0.0))
-		st.set_normal(Vector3.UP)
-		st.add_vertex(v[0])
-	# A leaf off the stalk.
-	for v in [[Vector3(0.0, 0.06, 0.0), 0.2], [Vector3(0.0, 0.09, 0.012), 0.25], [Vector3(0.09, 0.15, 0.03), 0.45]]:
-		st.set_color(Color(v[1], 0.5, 0.0))
-		st.set_normal(Vector3.UP)
-		st.add_vertex(v[0])
-	var petals := 5
-	for k in petals:
-		var a0 := TAU * float(k) / float(petals)
-		var a1 := a0 + TAU / float(petals) * 0.5
-		var a2 := a0 + TAU / float(petals)
-		var r := 0.085
-		for v in [top, top + Vector3(cos(a0) * r * 0.55, 0.01, sin(a0) * r * 0.55), top + Vector3(cos(a1) * r, 0.02, sin(a1) * r)]:
-			st.set_color(Color(1.0, 1.0, 0.0))
-			st.set_normal(Vector3.UP)
-			st.add_vertex(v)
-		for v in [top, top + Vector3(cos(a1) * r, 0.02, sin(a1) * r), top + Vector3(cos(a2) * r * 0.55, 0.01, sin(a2) * r * 0.55)]:
-			st.set_color(Color(1.0, 1.0, 0.0))
-			st.set_normal(Vector3.UP)
-			st.add_vertex(v)
-	# The middle, a little raised.
-	for k in 3:
-		var a0 := TAU * float(k) / 3.0
-		var a1 := TAU * float(k + 1) / 3.0
-		for v in [top + Vector3(0, 0.03, 0), top + Vector3(cos(a0) * 0.022, 0.025, sin(a0) * 0.022),
-				top + Vector3(cos(a1) * 0.022, 0.025, sin(a1) * 0.022)]:
-			st.set_color(Color(1.0, 0.8, 0.0))
-			st.set_normal(Vector3.UP)
-			st.add_vertex(v)
-	# Shared corners once each: fewer points for the shader to move.
-	st.index()
-	return st.commit()
 
 ## Soft blotches of wind, tiling, blown across the grass.
 static func _gust_texture() -> Texture2D:
@@ -543,90 +481,3 @@ static func _gust_texture() -> Texture2D:
 	var img := noise.get_seamless_image(128, 128, false, false, 0.1, true)
 	img.generate_mipmaps()
 	return ImageTexture.create_from_image(img)
-
-const SHADER := """
-shader_type spatial;
-render_mode cull_disabled, world_vertex_coords;
-
-uniform sampler2D ground : filter_linear, repeat_disable;
-uniform sampler2D tint : filter_linear, repeat_disable;
-uniform sampler2D gust : filter_linear_mipmap, repeat_enable;
-uniform vec3 origin;
-uniform float chunk = 16.0;
-uniform float lattice = 8.0;
-uniform vec3 thin = vec3(13.0, 25.0, 41.0);
-uniform vec2 gone = vec2(47.0, 60.0);
-uniform float wind = 1.0;
-uniform vec2 wind_dir = vec2(0.8, 0.6);
-uniform vec3 pusher = vec3(0.0, -10000.0, 0.0);
-
-varying vec3 v_tint;
-varying float v_shade;
-varying float v_tip;
-varying float v_part;
-varying vec3 v_petal;
-
-const vec3 PETALS[5] = vec3[5](vec3(0.85, 0.06, 0.05), vec3(1.0, 0.72, 0.02), vec3(0.95, 0.95, 0.92),
-	vec3(0.45, 0.12, 0.75), vec3(0.15, 0.30, 0.95));
-
-float keep(float d) {
-	if (d <= thin.x) return 1.0;
-	if (d <= thin.y) return mix(1.0, 0.5, (d - thin.x) / (thin.y - thin.x));
-	if (d <= thin.z) return mix(0.5, 0.25, (d - thin.y) / (thin.z - thin.y));
-	return 0.25;
-}
-
-void vertex() {
-	vec3 base = MODEL_MATRIX[3].xyz;
-	vec2 local = clamp((base.xz - origin.xz) / chunk, 0.0, 1.0);
-	vec2 uv = (local * lattice + 0.5) / (lattice + 1.0);
-	vec4 g = textureLod(ground, uv, 0.0);
-	vec3 col = textureLod(tint, uv, 0.0).rgb;
-	vec3 root = vec3(base.x, g.r, base.z);
-	bool flower = COLOR.g > 0.0;
-	float want = flower ? g.b : g.g;
-	float rnd = flower ? INSTANCE_CUSTOM.g : INSTANCE_CUSTOM.r;
-	float d = distance(root, CAMERA_POSITION_WORLD);
-	float s = step(rnd, want) * step(INSTANCE_CUSTOM.a, keep(d)) * (1.0 - smoothstep(gone.x, gone.y, d));
-	// A little shorter where the ground is only just grassy.
-	s *= mix(0.55, 1.0, smoothstep(0.0, 0.6, want));
-	vec3 rel = (VERTEX - base) * s;
-	float tip = COLOR.r;
-	float t = TIME;
-	float blow = textureLod(gust, base.xz * 0.012 - wind_dir * t * 0.035, 0.0).r;
-	float sway = wind * (sin(t * 2.3 + dot(base.xz, vec2(0.37, 0.23)) + INSTANCE_CUSTOM.r * 6.28) * 0.18
-		+ (blow - 0.35) * 1.1);
-	rel.xz += wind_dir * sway * tip * tip * 0.20 * s;
-	// Trodden down round whoever walks through.
-	vec2 away = base.xz - pusher.xz;
-	float pd = length(away);
-	float press = (1.0 - smoothstep(0.25, 1.2, pd)) * step(abs(pusher.y - g.r), 1.8);
-	rel.xz += normalize(away + vec2(0.0001)) * press * tip * 0.30 * s;
-	rel.y *= 1.0 - press * 0.6;
-	VERTEX = root + rel;
-	NORMAL = vec3(0.0, 1.0, 0.0);
-	v_tint = col;
-	v_shade = flower ? 0.5 : INSTANCE_CUSTOM.g;
-	v_tip = tip;
-	v_part = COLOR.g;
-	v_petal = PETALS[clamp(int(INSTANCE_CUSTOM.b * 5.0), 0, 4)];
-}
-
-void fragment() {
-	vec3 c = v_tint * mix(0.78, 1.16, v_tip);
-	// Tuft by tuft a little lighter or darker, yellower or bluer.
-	c *= mix(0.9, 1.08, v_shade);
-	c = mix(c, c * vec3(1.1, 1.06, 0.72), smoothstep(0.7, 1.0, v_shade) * 0.6);
-	// Sun-bleached tips, a little.
-	c = mix(c, c * vec3(1.12, 1.08, 0.78), v_tip * v_tip * 0.3);
-	if (v_part > 0.9) {
-		c = v_petal;
-	} else if (v_part > 0.7) {
-		c = vec3(0.95, 0.80, 0.20);
-	}
-	ALBEDO = c;
-	ROUGHNESS = 0.9;
-	SPECULAR = 0.2;
-	BACKLIGHT = c * 0.35 * v_tip;
-}
-"""

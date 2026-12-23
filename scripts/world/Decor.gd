@@ -239,14 +239,13 @@ func _tile_start(key: Vector2i) -> Dictionary:
 	body.collision_layer = Layers.WORLD
 	body.collision_mask = 0
 	holder.add_child(body)
-	return {"key": key, "holder": holder, "rng": rng, "buckets": {}, "boulders": Greeble.new(),
+	return {"key": key, "holder": holder, "rng": rng, "buckets": {}, "stones": {},
 		"body": body, "before": boulder_count, "per": int(TILE / Terrain.CELL), "row": 0}
 
 func _tile_row(state: Dictionary, cz: int) -> void:
 	var key: Vector2i = state.key
 	var per: int = state.per
 	var buckets: Dictionary = state.buckets
-	var boulders: Greeble = state.boulders
 	var body: StaticBody3D = state.body
 	_rng = state.rng
 	var half := terrain.half_extent
@@ -289,26 +288,31 @@ func _tile_row(state: Dictionary, cz: int) -> void:
 					buckets[kind] = []
 				(buckets[kind] as Array).append(xform)
 		if _rng.randf() < float(BOULDERS.get(biome, 0.0)) and _clear(centre.x, centre.z, 8.0):
-			_boulder(boulders, body, centre + Vector3(_rng.randf_range(-2, 2), 0, _rng.randf_range(-2, 2)), biome)
+			_boulder(state.stones, body, centre + Vector3(_rng.randf_range(-2, 2), 0, _rng.randf_range(-2, 2)), biome)
 
 func _tile_finish(state: Dictionary) -> void:
 	var buckets: Dictionary = state.buckets
-	var boulders: Greeble = state.boulders
 	var holder: Node3D = state.holder
 	var before_boulders: int = state.before
 	var made := 0
+	buckets = _dressed(buckets)
+	_extras(state.key, buckets)
+	for name: String in state.stones:
+		for x: Transform3D in state.stones[name]:
+			_put(buckets, name, x)
 	for kind in buckets:
 		var list: Array = buckets[kind]
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = _meshes[kind]
+		mm.mesh = _meshes[kind] if _meshes.has(kind) else LandLook.model(kind)
 		mm.instance_count = list.size()
 		for i in list.size():
 			mm.set_instance_transform(i, list[i])
 		var mmi := MultiMeshInstance3D.new()
 		mmi.multimesh = mm
-		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mmi.visibility_range_end = REACH if kind != "cactus" else REACH * 1.6
+		var big := String(kind).begins_with("cactus") or list.any(func(x: Transform3D): return x.basis.y.length() > 0.9 and String(kind).begins_with("rock"))
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if big or kind == "bush" else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mmi.visibility_range_end = REACH * 1.6 if big else REACH
 		mmi.visibility_range_end_margin = 20.0
 		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		holder.add_child(mmi)
@@ -316,8 +320,60 @@ func _tile_finish(state: Dictionary) -> void:
 	instance_count += made
 	holder.set_meta("instances", made)
 	holder.set_meta("boulders", boulder_count - before_boulders)
-	if not boulders.is_empty():
-		holder.add_child(boulders.instance("BoulderMesh"))
+
+## What each kind of piece is drawn as: [models, smallest, biggest, sunk]. The
+## rest (toadstools, lily pads) are drawn as they were.
+const DRESS := {
+	"grass": [["dry"], 0.7, 1.1, 0.0], "fern": [["bush"], 0.3, 0.55, 0.05], "bush": [["bush"], 0.6, 1.15, 0.05],
+	"flower_red": [["flowers"], 0.9, 1.4, 0.0], "flower_yellow": [["flowers"], 0.9, 1.4, 0.0],
+	"flower_white": [["flowers"], 0.9, 1.4, 0.0], "reeds": [["dry", "tuft"], 1.9, 2.9, 0.0],
+	"cactus": [["cactus0", "cactus1"], 0.6, 1.0, 0.0], "scrub": [["dry"], 0.9, 1.5, 0.0],
+	"shard": [["rock0", "rock1", "rock2", "rock3"], 0.25, 0.7, 0.1], "drift": [["dry", "rock1", "dry", "rock3"], 0.4, 0.9, 0.05],
+}
+
+func _dressed(buckets: Dictionary) -> Dictionary:
+	var out := {}
+	for kind: String in buckets:
+		if not DRESS.has(kind):
+			out[kind] = buckets[kind]
+			continue
+		var how: Array = DRESS[kind]
+		for x: Transform3D in buckets[kind]:
+			var at := x.origin
+			var pick := hash(Vector2i(int(at.x * 10.0), int(at.z * 10.0)))
+			var name: String = how[0][posmod(pick, how[0].size())]
+			var s := lerpf(how[1], how[2], float(posmod(pick / 7, 100)) / 100.0)
+			_put(out, name, Transform3D(x.basis.orthonormalized() * Basis.from_scale(Vector3.ONE * s), at - Vector3(0, float(how[3]) * s, 0)))
+	return out
+
+func _put(buckets: Dictionary, name: String, x: Transform3D) -> void:
+	if not buckets.has(name):
+		buckets[name] = []
+	(buckets[name] as Array).append(x)
+
+## Stones half in the ground, and dry stalks where no grass grows. On dice of
+## its own, so the boulders (which are solid) fall where they always did.
+func _extras(key: Vector2i, buckets: Dictionary) -> void:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = hash(key) + 991
+	var corner := _tile_centre(key) - Vector3(TILE, 0, TILE) * 0.5
+	for i in 110:
+		var p := corner + Vector3(dice.randf(), 0, dice.randf()) * TILE
+		var roll := dice.randf()
+		var s := dice.randf_range(0.10, 0.42)
+		var turn := dice.randf() * TAU
+		var which := dice.randi_range(0, 3)
+		if terrain.water_depth(p.x, p.z) > 0.0 or terrain.is_road(p.x, p.z) or _steep(p.x, p.z) or not _clear(p.x, p.z, 0.0):
+			continue
+		var biome := terrain.biome_at(p.x, p.z)
+		var bare := biome == Terrain.Biome.DESERT or biome == Terrain.Biome.SNOW
+		p.y = terrain.height_at(p.x, p.z)
+		if bare and roll < 0.55:
+			var d := s * 2.0 + 0.45
+			_put(buckets, "dry", Transform3D(Basis(Vector3.UP, turn).scaled(Vector3(d, d, d)), p))
+		elif roll > 0.72:
+			_put(buckets, ("rock_red%d" if biome == Terrain.Biome.DESERT else "rock%d") % which,
+				Transform3D(Basis(Vector3.UP, turn).scaled(Vector3(s, s * 0.8, s)), p - Vector3(0, s * 0.15, 0)))
 
 func _count(rate: float) -> int:
 	var n := int(rate)
@@ -340,25 +396,21 @@ func _steep(x: float, z: float) -> bool:
 	var dz := terrain.height_at(x, z + 1.0) - terrain.height_at(x, z - 1.0)
 	return Vector2(dx, dz).length() > 1.4
 
-## A big angular rock: a few leaning blocks, one collider round the lot.
-func _boulder(g: Greeble, body: StaticBody3D, at: Vector3, biome: Terrain.Biome) -> void:
+## A big rock, with one collider round it.
+func _boulder(into: Dictionary, body: StaticBody3D, at: Vector3, biome: Terrain.Biome) -> void:
 	if terrain.is_road(at.x, at.z) or terrain.water_depth(at.x, at.z) > 0.0:
 		return
-	var base: Color = Terrain.CLIFF_COLORS[biome]
 	var size := _rng.randf_range(1.4, 3.4)
 	var ground := terrain.height_at(at.x, at.z)
 	var yaw := _rng.randf() * TAU
 	var frame := Transform3D(Basis(Vector3.UP, yaw), Vector3(at.x, ground, at.z))
-	g.box(Vector3(size * 1.3, size, size), frame * Transform3D(Basis(Vector3.RIGHT, _rng.randf_range(-0.2, 0.2)),
-		Vector3(0, size * 0.4, 0)), base)
-	g.box(Vector3(size * 0.7, size * 0.8, size * 0.7), frame * Transform3D(Basis(Vector3.FORWARD, _rng.randf_range(-0.3, 0.3)),
-		Vector3(size * 0.6, size * 0.3, size * 0.2)), base.lightened(0.07))
-	g.box(Vector3(size * 0.6, size * 0.5, size * 0.6), frame * Transform3D(Basis(Vector3.UP, 0.7),
-		Vector3(-size * 0.5, size * 0.2, -size * 0.3)), base.darkened(0.06))
-	if biome == Terrain.Biome.SNOW:
-		g.box(Vector3(size * 1.2, size * 0.12, size * 0.9), frame * Transform3D(Basis(), Vector3(0, size * 0.92, 0)), Color(0.96, 0.97, 1.0))
-	elif biome != Terrain.Biome.DESERT and biome != Terrain.Biome.ASH and biome != Terrain.Biome.ICE:
-		g.box(Vector3(size * 0.9, size * 0.08, size * 0.6), frame * Transform3D(Basis(), Vector3(-size * 0.1, size * 0.91, 0.1)), Color(0.30, 0.50, 0.24))
+	var tip := _rng.randf_range(-0.2, 0.2)
+	var which := int(_rng.randf_range(-0.3, 0.3) * 1000.0)
+	# The stone fills the box it is solid by (1.5 x 0.9 x 1.1 of its size).
+	var name := ("rock_red%d" if biome == Terrain.Biome.DESERT else "rock%d") % posmod(which, 4)
+	var bounds := LandLook.model(name).get_aabb().size
+	var fit := Basis.from_scale(Vector3(size * 1.62 / bounds.x, size * 1.12 / bounds.y, size * 1.24 / bounds.z))
+	_put(into, name, frame * Transform3D(Basis(Vector3.RIGHT, tip * 0.5) * fit, Vector3(0, size * 0.36, 0)))
 	var cs := CollisionShape3D.new()
 	var box := BoxShape3D.new()
 	box.size = Vector3(size * 1.5, size * 0.9, size * 1.1)

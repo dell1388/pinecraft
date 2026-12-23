@@ -19,7 +19,7 @@ void fragment() {
 	vec2 a = texture(ripple, w.xz / 7.0 + vec2(TIME * 0.020, 0.0)).rg * 2.0 - 1.0;
 	vec2 b = texture(ripple, w.zx / 2.9 - vec2(0.0, TIME * 0.030)).rg * 2.0 - 1.0;
 	vec2 long_swell = texture(ripple, w.xz / 46.0 + vec2(TIME * 0.006, TIME * 0.004)).rg * 2.0 - 1.0;
-	vec3 n = normalize(vec3((a + b * 0.7) * mix(0.24, 0.08, far) + long_swell * 0.16, 1.0)).xzy;
+	vec3 n = normalize(vec3((a + b * 0.7) * mix(0.11, 0.03, far) + long_swell * 0.07, 1.0)).xzy;
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	float raw = textureLod(depth_tex, SCREEN_UV, 0.0).r;
 	vec4 v = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, raw, 1.0);

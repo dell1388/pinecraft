@@ -31,9 +31,12 @@ float lum(vec3 c) {
 	return dot(c, vec3(0.3, 0.6, 0.1));
 }
 
-// Twice over at two sizes, so the tiling does not show.
-vec3 two(sampler2D t, vec2 p) {
-	return mix(texture(t, p).rgb, texture(t, p.yx * 0.37 + 0.21).rgb, 0.45);
+// Over and over at several sizes, the small one fading with distance, and one
+// of them turned, so that the tiling does not show from near or far.
+vec3 two(sampler2D t, vec2 p, float far) {
+	const mat2 turn = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8));
+	vec3 near = mix(texture(t, p).rgb, texture(t, turn * p * 0.37 + 0.21).rgb, 0.45);
+	return far <= 0.0 ? near : mix(near, texture(t, turn * p * 0.083 + 0.4).rgb * 0.55 + textureLod(t, p * 0.02, 5.0).rgb * 0.45, far * 0.92);
 }
 
 vec3 smooth_normal(vec2 p) {
@@ -52,18 +55,18 @@ void fragment() {
 	vec3 fn = normalize(flat_n);
 	vec3 sn = smooth_normal(p);
 	// Crags keep some of their facets; soft ground keeps none.
-	vec3 N = normalize(mix(sn, fn, road > 0.5 ? 1.0 : 0.15 + 0.45 * smoothstep(0.9, 0.6, fn.y)));
+	vec3 N = normalize(mix(sn, fn, road > 0.5 ? 0.3 : 0.10 + 0.22 * smoothstep(0.9, 0.6, fn.y)));
 	vec4 land = country(p);
 	vec3 paint = texture(painted, map_uv(p)).rgb;
 	float rough = texture(dirt, p / 19.0 + 0.3).g;
 
 	vec3 tint = meadow_tint(p, land);
-	vec3 g = two(grass, p / 3.1) * tint * 1.12;
+	vec3 g = two(grass, p / 3.1, far) * tint * 0.95;
 	float gold = dryness(p);
 	g = mix(g, vec3(lum(g)) * vec3(1.95, 1.42, 0.55), gold * 0.55 * (1.0 - land.a));
-	vec3 d = two(dirt, p / 2.7);
-	vec3 s = two(sand, p / 4.2);
-	vec3 white = two(snow, p / 5.0);
+	vec3 d = two(dirt, p / 2.7, far);
+	vec3 s = two(sand, p / 4.2, far) * 0.88;
+	vec3 white = two(snow, p / 5.0, far) * vec3(0.64, 0.68, 0.74);
 
 	vec3 tw = pow(abs(N), vec3(4.0));
 	tw /= tw.x + tw.y + tw.z;

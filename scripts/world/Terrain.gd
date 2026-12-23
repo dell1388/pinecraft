@@ -2073,73 +2073,21 @@ func set_fancy(on: bool) -> void:
 	var mat: Material = _land_plain
 	if on and _land_plain != null:
 		if _land_fancy == null:
-			_land_fancy = _make_land_shader()
+			_land_fancy = LandLook.ground(self)
 		mat = _land_fancy
 	for mi in _land_meshes:
 		if is_instance_valid(mi):
 			mi.material_override = mat
+	if _water_mesh != null and _water_plain != null:
+		_water_mesh.material_override = LandLook.material("water") if on else _water_plain
+	LandLook.on = on
+	if is_inside_tree():
+		get_tree().call_group(LandLook.GROUP, &"set_fancy", on)
 
-## The ground with shaders on: the plates' own colours and grain as before,
-## and where the ground is grass - green and facing up - drifts of lighter and
-## darker, yellower and bluer green across it at a few sizes, a fine speckle
-## like blades up close, and a soft sheen rather than the plates' shine.
-func _make_land_shader() -> ShaderMaterial:
-	var shader := Shader.new()
-	shader.code = LAND_SHADER
-	var m := ShaderMaterial.new()
-	m.shader = shader
-	m.set_shader_parameter(&"grain", Textures.detail("grass"))
-	var noise := FastNoiseLite.new()
-	noise.seed = 57
-	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
-	noise.frequency = 0.02
-	noise.fractal_octaves = 3
-	var img := noise.get_seamless_image(256, 256, false, false, 0.1, true)
-	img.generate_mipmaps()
-	m.set_shader_parameter(&"patches", ImageTexture.create_from_image(img))
-	var plated := _plated()
-	m.set_shader_parameter(&"plain_roughness", 0.62 if plated else 1.0)
-	m.set_shader_parameter(&"plain_specular", 0.6 if plated else 0.5)
-	return m
-
-const LAND_SHADER := """
-shader_type spatial;
-
-uniform sampler2D grain : filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D patches : filter_linear_mipmap, repeat_enable;
-uniform float grain_metres = 6.0;
-uniform float plain_roughness = 0.62;
-uniform float plain_specular = 0.6;
-
-varying vec3 v_world;
-varying vec3 v_normal;
-
-void vertex() {
-	v_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	v_normal = normalize(mat3(MODEL_MATRIX) * NORMAL);
-}
-
-void fragment() {
-	vec3 base = COLOR.rgb;
-	vec3 w = abs(v_normal);
-	w /= (w.x + w.y + w.z);
-	vec3 p = v_world / grain_metres;
-	float g = texture(grain, p.zy).r * w.x + texture(grain, p.xz).r * w.y + texture(grain, p.xy).r * w.z;
-	vec3 c = base * g;
-	float green = smoothstep(0.015, 0.07, base.g - max(base.r, base.b)) * smoothstep(0.72, 0.9, v_normal.y);
-	float big = texture(patches, v_world.xz / 160.0).r;
-	float mid = texture(patches, v_world.xz / 41.0 + vec2(0.37, 0.71)).r;
-	float fine = texture(patches, v_world.xz / 2.3 + vec2(0.13, 0.29)).r;
-	vec3 meadow = c * mix(0.82, 1.12, big) * mix(0.92, 1.07, mid);
-	meadow = mix(meadow, meadow * vec3(1.12, 1.06, 0.74), smoothstep(0.58, 0.82, mid) * 0.5);
-	meadow = mix(meadow, meadow * vec3(0.84, 0.97, 0.92), smoothstep(0.62, 0.86, big) * 0.4);
-	meadow *= mix(0.9, 1.07, fine);
-	c = mix(c, meadow, green);
-	ALBEDO = c;
-	ROUGHNESS = mix(plain_roughness, 0.95, green);
-	SPECULAR = mix(plain_specular, 0.28, green);
-}
-"""
+## The map as the shaders read it (see LandLook.make_map).
+var look_map: Dictionary = {}
+var _water_mesh: MeshInstance3D
+var _water_plain: Material
 
 func _build_mesh() -> void:
 	var mat: StandardMaterial3D
@@ -2154,6 +2102,7 @@ func _build_mesh() -> void:
 		mat.roughness = 0.62
 		mat.metallic_specular = 0.6
 	_land_plain = mat
+	look_map = await LandLook.make_map(self, _loading_tree())
 	if _plated():
 		await _build_plates(mat)
 		if _fancy:
@@ -2374,7 +2323,9 @@ func _build_sheets(sea: PackedVector3Array, water: PackedVector3Array) -> void:
 		var p11 := Vector3(r[2], y, r[3])
 		outer.append_array(PackedVector3Array([p00, p11, p01, p00, p10, p11]))
 	water.append_array(outer)
-	add_child(_flat_mesh(water, mat, "Water"))
+	_water_plain = mat
+	_water_mesh = _flat_mesh(water, mat, "Water")
+	add_child(_water_mesh)
 	# The sea bed goes on past the edge of the map too, so open water looks
 	# the same inside the map and out.
 	if _open_sea():

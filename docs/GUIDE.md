@@ -858,7 +858,7 @@ grass).
 
 * **Grass and flowers** (`scripts/world/GrassField.gd`, the *Grass* setting:
   off, short range 32 m, far 60 m). The ground round the camera is cut into
-  16 m chunks. Every chunk draws the same 1,936 tufts of five blades and 169
+  16 m chunks. Every chunk draws the same 1,296 tufts of three crossed cards and 121
   flowers (one MultiMesh each, made once and shared) and has its own 9 x 9
   lattice of the ground under it - height, how grassy, how flowery, and the
   colour of the plate there - which the vertex shader reads to stand each
@@ -898,6 +898,20 @@ grass).
 * **Birds** stay hidden until they have flown a frame: on the main menu (the
   game paused before its first frame) they were all piled at the world's
   origin, over the plot.
+* **The painted land** with shaders on (`scripts/world/LandLook.gd`, shaders
+  in `scripts/world/land/`): the ground keeps its plates and its collisions,
+  and only the drawing is new. `Terrain.look_map` holds the map's own heights
+  and biomes as textures, with a painted map of shore, worn yards and scorched
+  ground; the ground shader blends grass, dirt, sand, snow and rock by them,
+  and works the light out from the smooth lie of the land. Roads are the same
+  shader with ruts (UV.x is metres off the middle). The grass reads the same
+  map, so gold drifts in the meadow and the ground under them agree. Off, the
+  plain vertex colours are used as before. The sun climbs to 42 degrees
+  rather than 64, for long shadows and gold light, under an ACES curve.
+  Pictures and graphics-card timings from fixed spots:
+  `scenes/shot.tscn -- --shot=land [--only=meadow,river] [--plain]`.
+  Textures and models come from `assets/models/source/look3_land`;
+  `tools/LandModels.gd` brings the models in.
 * **The sky and the light** with shaders on (`scripts/world/Atmosphere.gd`):
   a sky shader in place of the plain two-colour sky. Deep blue overhead
   fading pale to the horizon by day; at sunrise and sunset an orange band low

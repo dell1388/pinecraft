@@ -6,14 +6,19 @@ extends RefCounted
 ## drawn; the land's shape, and what is solid, are Terrain's as before.
 ##
 ## The textures and models are made by scripts, kept in
-## assets/models/source/look3; tools/LandModels.gd brings the models in.
+## assets/models/source/look3_land; tools/LandModels.gd brings the models in.
 
 const TEX := "res://assets/textures/look3/land/%s.webp"
 const MODEL := "res://assets/models/look3/land/%s.res"
 const SHADERS := "res://scripts/world/land/%s.gdshader"
 const Workers := preload("res://scripts/core/Workers.gd")
 
+## Whatever changes its material with the Shaders setting: `set_fancy(on)`.
+const GROUP := &"land_look"
+
 static var _cache: Dictionary = {}
+## Shaders on (Terrain.set_fancy keeps it).
+static var on: bool = true
 
 static func tex(name: String) -> Texture2D:
 	var key := "t:" + name

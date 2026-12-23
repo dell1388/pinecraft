@@ -41,7 +41,7 @@ float dryness(vec2 p) {
 // bluer in the cold country, browner in the marsh.
 vec3 meadow_tint(vec2 p, vec4 land) {
 	float a = textureLod(drift, p / 61.0 + 0.17, 0.0).r;
-	vec3 t = mix(vec3(1.12, 1.0, 0.74), vec3(0.82, 0.98, 0.80), smoothstep(0.3, 0.7, a));
+	vec3 t = mix(vec3(1.06, 1.0, 0.74), vec3(0.82, 0.98, 0.80), smoothstep(0.3, 0.7, a));
 	t = mix(t, t * vec3(0.74, 0.88, 0.92), land.b);
 	return mix(t, t * vec3(0.86, 0.78, 0.62), land.a);
 }
