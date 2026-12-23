@@ -1,7 +1,7 @@
 class_name TreeLooks
 extends RefCounted
 
-## What the trees are made of to look at: leaf cards, boughs, crowns, roots,
+## What the trees are made of to look at: clumps of leaves, crowns, roots,
 ## trunks and branches, the textures on them and the shader that draws them.
 ## ChoppableTree puts them together and does the cutting; nothing here has a
 ## collider or knows what wood is worth.
@@ -16,13 +16,20 @@ const NORMALS := "res://assets/textures/trees/trees_n.png"
 
 ## The squares of the texture arrays (assets/models/source/trees/make_textures.py).
 enum { PLAIN, BARK_PINE, BARK_OAK, BARK_FIBRE, BARK_BIRCH, BARK_PALM, BARK_SMOOTH, BARK_DEAD, BARK_CHAR,
-	NEEDLES, OAK, MAPLE, SMALL, BLOSSOM, FROND, STRANDS, SNOW, CAP, GILLS, CUT_WOOD }
+	NEEDLES, OAK, MAPLE, SMALL, BLOSSOM, FROND, STRANDS, SNOW, CAP, GILLS, CUT_WOOD,
+	NEEDLE_SKIN, OAK_SKIN, MAPLE_SKIN, SMALL_SKIN, BLOSSOM_SKIN }
 ## In a shape: "the tree's own bark" and "the tree's own leaves".
 const OWN_BARK := -1.0
 const OWN_LEAF := -2.0
+## The same leaves as a clump's solid skin, and as a loose patch lying on it.
+const OWN_SKIN := -3.0
+const OWN_PATCH := -4.0
+## Skins and patches are lit brighter than white at the top: their shade is
+## kept in this many times less.
+const LIGHT := 1.2
 
-const LEAF := 0.0     ## a cut-out card that flutters
-const SOLID := 0.4    ## leaf-coloured but solid (a mushroom's cap)
+const LEAF := 0.0     ## cut out of its square, and flutters
+const SOLID := 0.4    ## leaf-coloured but solid (a clump, a mushroom's cap)
 const WOOD := 1.0
 
 const FRESH_CUT := Color(0.80, 0.62, 0.40)
@@ -160,9 +167,11 @@ class Shape:
 			var face := (v[t + 1] - v[t]).cross(v[t + 2] - v[t])
 			if face.dot(n[t] + n[t + 1] + n[t + 2]) > 0.0:
 				_swap(t + 1, t + 2)
-		var m := ArrayMesh.new()
-		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays())
-		return m
+		# Points that triangles share are kept once.
+		var tool := SurfaceTool.new()
+		tool.create_from_arrays(arrays())
+		tool.index()
+		return tool.commit()
 
 	func _swap(a: int, b: int) -> void:
 		var p := v[a]; v[a] = v[b]; v[b] = p
@@ -171,49 +180,52 @@ class Shape:
 		var t := uv[a]; uv[a] = uv[b]; uv[b] = t
 		t = uv2[a]; uv2[a] = uv2[b]; uv2[b] = t
 
-## A shared shape by name, and its light version for further off. Each comes in
+## A shared shape by name, and its light versions for further off (see LEVELS). Each comes in
 ## VARIANTS, so a wood is not one tree over and over. All fit a radius of 1.
 const VARIANTS := 4
 static var _pieces: Dictionary = {}
 static var _far: Dictionary = {}
+## How much of a shape there is: whole; the light version past
+## ChoppableTree.NEAR_RANGE; the least, for stand-ins and shadows.
+enum { NEAR, MID, LOW }
 
 static func piece(name: StringName, variant: int = 0) -> ArrayMesh:
 	var key := "%s%d" % [name, variant % VARIANTS]
 	if not _pieces.has(key):
-		var near := _make(name, variant % VARIANTS, false)
-		_pieces[key] = near
-		_far[near] = _make(name, variant % VARIANTS, true)
-		(_far[near] as Mesh).set_meta(&"piece", true)
+		_share(key, [_make(name, variant % VARIANTS, NEAR), _make(name, variant % VARIANTS, MID), _make(name, variant % VARIANTS, LOW)])
 	return _pieces[key]
 
-static func far_of(mesh: Mesh) -> Mesh:
-	return _far.get(mesh, mesh)
+static func _share(key: String, levels: Array) -> void:
+	_pieces[key] = levels[NEAR]
+	_far[levels[NEAR]] = levels
+	for m: Mesh in levels:
+		m.set_meta(&"piece", true)
+
+static func far_of(mesh: Mesh, level: int = MID) -> Mesh:
+	return _far[mesh][level] if _far.has(mesh) else mesh
 
 static func is_shared(mesh: Mesh) -> bool:
 	return _far.has(mesh)
 
-static func _make(name: StringName, variant: int, far: bool) -> ArrayMesh:
+static func _make(name: StringName, variant: int, level: int) -> ArrayMesh:
+	var far := level > NEAR
 	var s := Shape.new()
 	var r := RandomNumberGenerator.new()
 	r.seed = hash(name) + variant * 101
 	match name:
 		&"conifer", &"conifer_snow":
-			_conifer(s, r, far, name == &"conifer_snow")
+			_conifer(s, r, level, name == &"conifer_snow")
 		&"bough":
-			for roll: float in ([0.0] if far else [-0.42, 0.42]):
-				var side := Vector3.RIGHT.rotated(Vector3.UP, roll)
-				s.card(Vector3.ZERO, Vector3.UP, side * 0.8, Vector3(0, 0.4, 1).normalized(), 0.6, 1.0)
+			_lobe(s, r, Vector3(0, 0.62, 0), Vector3(0.24, 0.40, 0.07), 6, level, -0.4, 1.2, Vector3.UP)
 		&"clump":
-			_lobe(s, r, Vector3.ZERO, 1.0, 9 if far else 34, -0.8, 0.9)
+			_lobe(s, r, Vector3.ZERO, Vector3(1.0, 0.84, 1.0), 12, level, -0.8, 0.9)
 		&"drape":
-			_lobe(s, r, Vector3.ZERO, 1.0, 8 if far else 20, -0.8, 0.9)
-			for k in (4 if far else 12):
-				var a := k * 2.4
-				var d := Vector3(cos(a), 0, sin(a))
-				s.card(d * r.randf_range(0.35, 0.85) + Vector3(0, 0.1, 0), Vector3(0, -r.randf_range(1.1, 2.0), 0), Vector3(-d.z, 0, d.x) * (1.0 if far else 0.62),
-					(d + Vector3(0, 0.45, 0)).normalized(), 0.9, 0.7, STRANDS, 1, 0.0, true)
+			_lobe(s, r, Vector3.ZERO, Vector3(1.0, 0.84, 1.0), 9, level, -0.8, 0.9)
+			var count: int = [7, 4, 2][level]
+			for k in count:
+				_curtain(s, k * 2.4, 0.5 if level == NEAR else 0.7, r.randf_range(0.55, 0.92), r.randf_range(-0.1, 0.1), r.randf_range(0.9, 1.7), level == NEAR)
 		&"crown", &"weeping", &"tall":
-			_crown(s, r, far, name)
+			_crown(s, r, level, name)
 		&"palm":
 			_palm(s, r, far)
 		&"cap":
@@ -226,108 +238,214 @@ static func _make(name: StringName, variant: int, far: bool) -> ArrayMesh:
 			_roots(s, r, far, name)
 	return s.mesh()
 
-## A pine's crown, bottom (0) to tip (1) with a radius of 1: whorls of drooping
-## boughs, long at the bottom. Made about four times as tall as wide, the way
-## most stand, so stretching it to a tree does not tip its boughs over.
-static func _conifer(s: Shape, r: RandomNumberGenerator, far: bool, snow: bool) -> void:
-	const TALL := 3.9
-	var whorls := 10 if far else 20
-	s.tube([Vector3.ZERO, Vector3(0, 0.55, 0), Vector3(0, 0.99, 0)], [0.10, 0.055, 0.008], 4 if far else 6, 0.5, 0.8, 0.5)
-	for k in whorls:
-		var t := pow(float(k) / whorls, 0.92)
-		var reach := conifer_reach(t) * (0.8 if k == 0 else 1.0)
-		var count := (5 if far else 8) if t < 0.72 else 5
-		for j in count:
-			var a := TAU * float(j) / count + k * 0.9 + r.randfn(0.0, 0.12)
-			var l := reach * r.randf_range(0.80, 1.12)
-			var droop := -0.44 + 0.62 * t + r.randfn(0.0, 0.07)
-			var d := Vector3(cos(a) * cos(droop), sin(droop), sin(a) * cos(droop))
-			var side := d.cross(Vector3.UP).normalized()
-			var up := side.cross(d)
-			var nrm := Vector3(d.x, 0.75, d.z).normalized()
-			var lit := 0.74 + 0.26 * t + r.randf_range(-0.06, 0.06)
-			var at := Vector3(0, t * 0.94, 0)
-			for roll: float in ([0.75 if (j + k) % 2 == 0 else -0.75] if far else [-0.55, 0.55]):
-				var across := (side * cos(roll) + up * sin(roll)) * l * (1.5 if far else 0.98)
-				# Laid out in true proportion, then squeezed to a height of 1.
-				_squeezed(s, at, d * l, across, nrm, lit * 0.58, lit, OWN_LEAF, TALL, l * 0.12)
-			if snow and (not far or (j + k) % 5 == 0):
-				_squeezed(s, at + Vector3(0, 0.012, 0) + d * l * 0.10 / TALL, d * l * 0.92, side * l * 0.80, (nrm + Vector3.UP).normalized(), 0.86, 1.0, SNOW, TALL, l * 0.12)
-	# The tip.
-	for a: float in [0.0, 1.57]:
-		s.card(Vector3(0, 0.84, 0), Vector3(0, 0.16, 0), Vector3(cos(a), 0, sin(a)) * 0.34, Vector3(sin(a), 0.5, cos(a)).normalized(), 0.9, 1.0)
+## A pine's crown, bottom (0) to tip (1) with a radius of 1: skirts of leaves
+## one over another, each with a ragged hem. Made about four times as tall as
+## wide, the way most stand.
+const TALL := 3.9
+static func _conifer(s: Shape, r: RandomNumberGenerator, level: int, snow: bool) -> void:
+	var tiers := 7 if level < LOW else 6
+	s.tube([Vector3(0, -0.02, 0), Vector3(0, 0.3, 0)], [0.10, 0.07], 4 if level > NEAR else 6, 0.5, 0.6, 0.5)
+	for k in tiers:
+		var t := float(k) / tiers
+		var low := t * 0.80 / 0.857 * (6.0 / 7.0 if level < LOW else 0.857)
+		var high := minf(low + 0.30 * (1.0 - t * 0.30), 1.0) if k < tiers - 1 else 1.0
+		var rad := conifer_reach(t) * r.randf_range(0.95, 1.05)
+		var turn := r.randf() * TAU
+		var tilt := Vector2(r.randfn(0, 0.012), r.randfn(0, 0.012))
+		# A point of the skirt: `f` of the way down it, at angle `a`.
+		var on := func(f: float, a: float, lift: float) -> Vector3:
+			var out := rad * (0.03 + 0.97 * pow(f, 0.85)) * (1.0 + 0.07 * cos(a * 7.0 + turn) * f) + lift
+			return Vector3(cos(a) * out, lerpf(high, low, pow(f, 1.2)) - 0.012 * cos(a * 7.0 + turn) * f * f + lift * 0.10 + (tilt.x * cos(a) + tilt.y * sin(a)) * f, sin(a) * out)
+		var light := func(f: float) -> float:
+			return (0.62 + 0.24 * t + 0.22 * f) / LIGHT
+		var sides: int = [18, 9, 6][level]
+		var rings: int = [3, 1, 1][level]
+		for i in rings:
+			for j in sides:
+				var q: Array = []
+				for e: Array in [[i, j], [i, j + 1], [i + 1, j + 1], [i + 1, j]]:
+					var f := float(e[0]) / rings
+					var a := TAU * float(e[1]) / sides
+					q.append([on.call(f, a, 0.0), Vector3(cos(a), 0.55, sin(a)).normalized(), light.call(f) * 0.92,
+						Vector2(f * 1.6, float(e[1]) / sides * maxf(1.0, roundf(rad * 4.0)))])
+				for m: int in ([0, 1, 2, 0, 2, 3] if i > 0 else [0, 2, 3]):
+					s.point(q[m][0], q[m][1], q[m][2], SOLID, q[m][3], OWN_SKIN)
+		if level == LOW:
+			if snow:
+				for j in 3:
+					_drop(s, on, 0.35, 0.95, TAU * j / 3.0 + turn, 0.42, 0.03, 1, 1, light, SNOW)
+			continue
+		# The dark underneath.
+		for j in sides:
+			for p: Vector3 in [on.call(1.0, TAU * j / sides, 0.0), on.call(1.0, TAU * (j + 1) / sides, 0.0), Vector3(0, lerpf(low, high, 0.3), 0)]:
+				s.point(p, Vector3.DOWN, 0.36, SOLID, Vector2.ZERO, OWN_SKIN)
+		# Loose leaves round the hem, and some higher up.
+		var near := level == NEAR
+		var hem := maxi(5, roundi((10.0 if near else 6.0) * sqrt(rad)))
+		for j in hem:
+			_drop(s, on, 0.52, r.randf_range(1.06, 1.16), TAU * (j + r.randf_range(-0.12, 0.12)) / hem + turn, 3.7 / hem, 0.05, 2 if near else 1, 2 if near else 1, light, OWN_PATCH)
+		if near:
+			for j in maxi(3, hem - 3):
+				_drop(s, on, 0.18, 0.72, TAU * (j + r.randf_range(-0.2, 0.2)) / maxi(3, hem - 3) + turn + 0.4, 3.9 / maxi(3, hem - 3), 0.045, 1, 2, light, OWN_PATCH)
+		if snow:
+			for j in (5 if near else 3):
+				_drop(s, on, r.randf_range(0.18, 0.35), r.randf_range(0.80, 0.98), TAU * (j + r.randf_range(-0.2, 0.2)) / (5 if near else 3) + turn, 0.46, 0.075, 2 if near else 1, 2 if near else 1, light, SNOW)
+
+## A patch of leaves lying on a skirt from `f0` to `f1` down it, `half` a turn
+## to each side of `a`, its foot lifted off by `lift`.
+static func _drop(s: Shape, on: Callable, f0: float, f1: float, a: float, half: float, lift: float, across: int, down: int,
+		light: Callable, layer: float) -> void:
+	for i in down:
+		for j in across:
+			var q: Array = []
+			for e: Array in [[i, j], [i, j + 1], [i + 1, j + 1], [i + 1, j]]:
+				var u := float(e[0]) / down
+				var v := float(e[1]) / across
+				var f := lerpf(f0, f1, u)
+				var b := a + (v - 0.5) * 2.0 * half * lerpf(1.25, 1.0, u)
+				var shade: float = 0.98 if layer == SNOW else light.call(f)
+				q.append([on.call(f, b, 0.015 + lift * u), Vector3(cos(b), 0.62, sin(b)).normalized(), shade, Vector2(u, v)])
+			for m: int in [0, 1, 2, 0, 2, 3]:
+				s.point(q[m][0], q[m][1], q[m][2], LEAF, q[m][3], layer)
 
 ## How far out a conifer's boughs reach, `t` of the way up its crown.
 static func conifer_reach(t: float) -> float:
-	return 0.90 * pow(1.0 - t, 0.70) + 0.13
+	return 1.0 - 0.80 * t
 
-static func _squeezed(s: Shape, at: Vector3, along: Vector3, side: Vector3, nrm: Vector3, dark: float, light: float,
-		layer: float, tall: float, sag: float) -> void:
-	along.y /= tall
-	side.y /= tall
-	s.card(at, along, side, nrm, dark, light, layer, 1 if sag < 0.05 else 2, sag / tall)
-
-## A ball of leaf cards about `at`: each faces out, lit from above, the ones
-## underneath in shade. `low` and `high`: the heights full shade and full light
-## are at.
-static func _lobe(s: Shape, r: RandomNumberGenerator, at: Vector3, rad: float, cards: int, low: float, high: float,
-		middle: Vector3 = Vector3(0, -0.35, 0)) -> void:
-	for k in cards:
-		# Spread evenly round the ball, then shaken.
-		var y := 1.0 - 2.0 * (k + 0.5) / cards
-		var a := k * 2.39996 + r.randf_range(-0.3, 0.3)
-		var d := (Vector3(cos(a) * sqrt(1.0 - y * y), y, sin(a) * sqrt(1.0 - y * y)) + _shake(r, 0.18)).normalized()
-		var p := at + Vector3(d.x, d.y * 0.82, d.z) * rad * r.randf_range(0.42, 0.66)
-		var out := (p - middle).normalized()
-		var face := (d + _shake(r, 0.42)).normalized()
-		var e := face.cross(Vector3(0.1, 1, 0.05)).normalized()
-		var u := e.cross(face)
-		var size := rad * (r.randf_range(1.15, 1.45) if cards < 16 else r.randf_range(0.80, 1.12))
-		var lit := 0.56 + 0.46 * smoothstep(low, high, p.y + d.y * rad * 0.35) + r.randf_range(-0.06, 0.06)
-		s.card(p - e * size * 0.5, e * size, u * size, (out + d * 0.6 + Vector3(0, 0.35, 0)).normalized(), lit, lit)
+## A clump of leaves about `at`: a lumpy solid, `rad` across its three ways,
+## in a skin of leaves with loose patches of them wrapped over it, lit from
+## above. `low` and `high`: the heights full shade and full light are at.
+## `flow`: the way the leaves point. `others`: the clumps round it, [middle,
+## radii]; what would be inside one is left out.
+static func _lobe(s: Shape, r: RandomNumberGenerator, at: Vector3, rad: Vector3, patches: int, level: int, low: float, high: float,
+		flow: Vector3 = Vector3.DOWN, others: Array = []) -> void:
+	var bumps: Array = []
+	for k in 7:
+		var y := 1.0 - 2.0 * (k + 0.5) / 7.0
+		var a := k * 2.4 + r.randf_range(-0.4, 0.4)
+		bumps.append((Vector3(cos(a) * sqrt(1.0 - y * y), y, sin(a) * sqrt(1.0 - y * y)) + _shake(r, 0.12)).normalized())
+	var on := func(d: Vector3, lift: float) -> Vector3:
+		var near := 0.0
+		for b: Vector3 in bumps:
+			near = maxf(near, exp((b.dot(d) - 1.0) * 5.0))
+		return at + d * rad * (0.84 + 0.20 * near + lift)
+	var shade := func(p: Vector3, d: Vector3) -> float:
+		return clampf((0.62 + 0.46 * smoothstep(low, high, p.y) + 0.12 * d.y) / LIGHT, 0.3, 1.0)
+	# Poles along the flow, so the skin's leaves run the same way.
+	var pole := -flow
+	var side := pole.cross(Vector3(0.0, 0.1, 1.0)).normalized()
+	var fore := side.cross(pole)
+	var segs: int = [9, 7, 5][level]
+	var rings: int = [6, 4, 3][level]
+	for i in rings:
+		for k in segs:
+			var q: Array = []
+			for e: Array in [[i, k], [i, k + 1], [i + 1, k + 1], [i + 1, k]]:
+				var th := PI * float(e[0]) / rings
+				var a := TAU * float(e[1]) / segs
+				var d: Vector3 = pole * cos(th) + (side * cos(a) + fore * sin(a)) * sin(th)
+				var p: Vector3 = on.call(d, 0.0)
+				q.append([p, (d / rad).normalized(), shade.call(p, d) * 0.90, Vector2(float(e[0]) / rings * 2.0, float(e[1]) / segs * 3.0)])
+			var tris: Array = [0, 1, 2, 0, 2, 3]
+			if i == 0:
+				tris = [0, 2, 3]
+			elif i == rings - 1:
+				tris = [0, 1, 2]
+			for j: int in tris:
+				s.point(q[j][0], q[j][1], q[j][2], SOLID, q[j][3], OWN_SKIN)
+	if level == LOW:
+		return
+	var count := patches if level == NEAR else maxi(3, patches / 2)
+	var across := 2 if level == NEAR else 1
+	var down := 2
+	for k in count:
+		var y := 1.0 - 2.0 * (k + 0.3) / count
+		var a := k * 2.39996 + r.randf_range(-0.25, 0.25)
+		var d := (Vector3(cos(a) * sqrt(maxf(0.0, 1.0 - y * y)), y, sin(a) * sqrt(maxf(0.0, 1.0 - y * y))) + _shake(r, 0.06)).normalized()
+		var hidden := false
+		for o: Array in others:
+			hidden = hidden or ((on.call(d, 0.05) - (o[0] as Vector3)) / (o[1] as Vector3)).length() < 0.80
+		if hidden:
+			continue
+		var along := (flow + _shake(r, 0.16))
+		along = along - d * along.dot(d)
+		if along.length() < 0.25:
+			along = side.rotated(d, a) - d * d.dot(side)
+		along = along.normalized()
+		var wide := d.cross(along)
+		var size := r.randf_range(0.50, 0.62) * (1.0 if level == NEAR else 1.25)
+		var pts: Array = []
+		for i in down + 1:
+			for j in across + 1:
+				var u := float(i) / down
+				var v := float(j) / across
+				var dd := (d + along * (u - 0.45) * 2.0 * size + wide * (v - 0.5) * 2.0 * size * 0.95).normalized()
+				var p: Vector3 = on.call(dd, 0.035 + 0.13 * u * u)
+				pts.append([p, (dd / rad).normalized(), minf(shade.call(p, dd) * r.randf_range(0.98, 1.06), 1.0), Vector2(u, v)])
+		for i in down:
+			for j in across:
+				var c := i * (across + 1) + j
+				for m: int in [c, c + 1, c + across + 2, c, c + across + 2, c + across + 1]:
+					s.point(pts[m][0], pts[m][1], pts[m][2], LEAF, pts[m][3], OWN_PATCH)
 
 static func _shake(r: RandomNumberGenerator, by: float) -> Vector3:
 	return Vector3(r.randfn(0, by), r.randfn(0, by), r.randfn(0, by))
 
+## A curtain of hanging leaves round the trunk's line, bowed as it hangs:
+## `half` a turn to each side of `a`, `out` from the middle, `long` down from `top`.
+static func _curtain(s: Shape, a: float, half: float, out: float, top: float, long: float, near: bool) -> void:
+	var across := 2 if near else 1
+	var down := 2 if near else 1
+	for i in down:
+		for j in across:
+			var q: Array = []
+			for e: Array in [[i, j], [i, j + 1], [i + 1, j + 1], [i + 1, j]]:
+				var u := float(e[0]) / down
+				var v := float(e[1]) / across
+				var b := a + (v - 0.5) * 2.0 * half
+				var o := out * (1.0 + 0.10 * sin(u * PI * 0.8))
+				q.append([Vector3(cos(b) * o, top - long * u, sin(b) * o), Vector3(cos(b), 0.35, sin(b)).normalized(), (1.02 - 0.26 * u) / LIGHT, Vector2(v, u)])
+			for m: int in [0, 1, 2, 0, 2, 3]:
+				s.point(q[m][0], q[m][1], q[m][2], LEAF, q[m][3], STRANDS)
+
 ## A broadleaf's crown on top of its trunk (at 0), a radius of 1: limbs forking
-## up out of the trunk, each into its own ball of leaves.
-static func _crown(s: Shape, r: RandomNumberGenerator, far: bool, name: StringName) -> void:
-	var lobes: Array = []   # [middle, radius]
-	if name == &"tall":
-		# A birch's: small lobes one above another round the leader.
+## up out of the trunk, each into its own clump of leaves.
+static func _crown(s: Shape, r: RandomNumberGenerator, level: int, name: StringName) -> void:
+	var lobes: Array = []   # [middle, radii]
+	var tall := name == &"tall"
+	if tall:
+		# A birch's: small clumps one above another round the leader.
 		for k in 7:
 			var a := k * 2.4 + r.randf_range(-0.4, 0.4)
 			var out := 0.52 * (1.0 - k / 8.5)
-			lobes.append([Vector3(cos(a) * out, -0.55 + k * 0.34, sin(a) * out), 0.54 - k * 0.035])
+			lobes.append([Vector3(cos(a) * out, -0.55 + k * 0.34, sin(a) * out), Vector3(1.0, 0.86, 1.0) * (0.56 - k * 0.035)])
 	else:
-		lobes.append([Vector3(0, 0.62, 0), 0.52])
+		lobes.append([Vector3(0, 0.62, 0), Vector3(1.0, 0.86, 1.0) * 0.56])
 		var turn := r.randf() * TAU
 		for k in 6:
 			var a := turn + TAU * k / 6.0 + r.randf_range(-0.25, 0.25)
-			lobes.append([Vector3(cos(a) * r.randf_range(0.50, 0.62), r.randf_range(0.18, 0.46), sin(a) * r.randf_range(0.50, 0.62)), r.randf_range(0.40, 0.48)])
-	var low := -0.1 if name != &"tall" else -0.8
-	var high := 1.0 if name != &"tall" else 1.5
+			lobes.append([Vector3(cos(a) * r.randf_range(0.50, 0.60), r.randf_range(0.18, 0.44), sin(a) * r.randf_range(0.50, 0.60)), Vector3(1.0, 0.86, 1.0) * r.randf_range(0.42, 0.50)])
+	var low := -0.8 if tall else -0.15
+	var high := 1.5 if tall else 1.0
 	for k in lobes.size():
 		var at: Vector3 = lobes[k][0]
-		var rad: float = lobes[k][1]
-		_lobe(s, r, at, rad, (6 if far else (20 if name == &"tall" else 25)), low, high, Vector3(0, -0.15, 0) if name != &"tall" else Vector3(0, at.y - 0.3, 0))
-		if not far:
-			var foot := Vector3(0, -0.12, 0) if name != &"tall" else Vector3(0, at.y - 0.5, 0)
-			var knee := foot.lerp(at, 0.5) + Vector3(0, -0.07 if k > 0 else 0.0, 0) + _shake(r, 0.03)
-			s.tube([foot, knee, at], [0.085, 0.055, 0.02] if name != &"tall" else [0.05, 0.035, 0.012], 5, 0.75, 0.6, 0.35)
-	if name == &"tall":
-		s.tube([Vector3(0, -0.9, 0), Vector3(0, 0.4, 0), Vector3(0.04, 1.5, 0)], [0.09, 0.055, 0.012], 4 if far else 6, 0.85, 0.7, 0.35)
+		var others := lobes.duplicate()
+		others.remove_at(k)
+		_lobe(s, r, at, lobes[k][1], 12, level, low, high, Vector3.DOWN, others)
+		if level == NEAR:
+			var foot := Vector3(0, at.y - 0.5, 0) if tall else Vector3(0, -0.12, 0)
+			var knee := foot.lerp(at, 0.5) + Vector3(0, -0.07 if k > 0 and not tall else 0.0, 0) + _shake(r, 0.03)
+			s.tube([foot, knee, at], [0.05, 0.035, 0.012] if tall else [0.085, 0.055, 0.02], 5, 0.75, 0.6, 0.35)
+	if tall:
+		s.tube([Vector3(0, -0.9, 0), Vector3(0, 0.4, 0), Vector3(0.04, 1.4, 0)], [0.09, 0.055, 0.012], 4 if level > NEAR else 6, 0.85, 0.7, 0.35)
 	if name == &"weeping":
 		# Curtains hanging from the rim, two deep.
-		var count := 11 if far else 30
+		var count: int = [20, 11, 5][level]
 		for k in count:
 			var a := TAU * k / count + r.randf_range(-0.1, 0.1)
-			var out := r.randf_range(0.70, 0.93) if k % 3 != 0 else r.randf_range(0.5, 0.7)
-			var d := Vector3(cos(a), 0, sin(a))
-			var l := r.randf_range(0.65, 1.45)
-			var wide := (0.72 if far else 0.40) * r.randf_range(0.8, 1.15)
-			s.card(d * out + Vector3(0, r.randf_range(0.34, 0.60), 0), Vector3(d.x * 0.07, -l, d.z * 0.07),
-				Vector3(-d.z, 0, d.x).rotated(Vector3.UP, r.randf_range(-0.35, 0.35)) * wide, (d + Vector3(0, 0.45, 0)).normalized(), 0.92, 0.7, STRANDS, 1, 0.0, true)
+			var inner := k % 3 == 0 and level < LOW
+			_curtain(s, a, 3.9 / count if not inner else 0.35, r.randf_range(0.45, 0.62) if inner else r.randf_range(0.80, 0.96),
+				r.randf_range(0.22, 0.42), r.randf_range(0.75, 1.25), level == NEAR)
 
 static func _palm(s: Shape, r: RandomNumberGenerator, far: bool) -> void:
 	var fronds := 9 if far else 19
@@ -493,6 +611,31 @@ static func branch(r0: float, r1: float, length: float, seed_value: int, cut: bo
 		out.append(s.mesh())
 	return out
 
+## A growing tree's trunk or branch comes off a shelf of ready-made ones, the
+## nearest in size, with how much to stretch it to fit: [shape, fit].
+static func trunk_piece(r0: float, taper: float, height: float, bark: int) -> Array:
+	var rk := roundi(log(maxf(r0, 0.01)) / log(1.18))
+	var hk := roundi(log(maxf(height, 0.05)) / log(1.18))
+	var tk := roundi(taper * 50.0)
+	var a := pow(1.18, rk)
+	var h := pow(1.18, hk)
+	var key := "trunk|%d|%d|%d|%d" % [rk, hk, tk, bark]
+	if not _pieces.has(key):
+		var made := trunk(a, a * tk / 50.0, h, bark, false)
+		_share(key, [made[0], made[1], made[1]])
+	return [_pieces[key], Vector3(r0 / a, height / h, r0 / a)]
+
+static func branch_piece(r0: float, length: float, variant: int) -> Array:
+	var rk := roundi(log(maxf(r0, 0.005)) / log(1.25))
+	var lk := roundi(log(maxf(length, 0.05)) / log(1.25))
+	var a := pow(1.25, rk)
+	var l := pow(1.25, lk)
+	var key := "branch|%d|%d|%d" % [rk, lk, variant % 3]
+	if not _pieces.has(key):
+		var made := branch(a, a * 0.7, l, variant % 3, false)
+		_share(key, [made[0], made[1], made[1]])
+	return [_pieces[key], Vector3(r0 / a, length / l, r0 / a)]
+
 # --- Colour -------------------------------------------------------------------------
 
 ## A shape's points in a tree's own colours. Snow and cut wood keep theirs.
@@ -506,8 +649,21 @@ static func tinted(c: PackedColorArray, uv2: PackedVector2Array, leaf: Color, ba
 			t = Color(0.95, 0.97, 1.0)
 		elif uv2[i].x == CUT_WOOD:
 			t = FRESH_CUT
+		if uv2[i].x == OWN_SKIN or uv2[i].x == OWN_PATCH or uv2[i].x == STRANDS or uv2[i].x == SNOW:
+			out[i] = _lit(t, s.r * LIGHT, s.a)
+			continue
 		out[i] = Color(minf(t.r * s.r, 1.0), minf(t.g * s.g, 1.0), minf(t.b * s.b, 1.0), s.a)
 	return out
+
+## A colour in light or shade as a painter would have it: the lights warmer,
+## the darks cooler.
+static func _lit(t: Color, light: float, what: float) -> Color:
+	var c := Color(t.r * light, t.g * light, t.b * light)
+	if light > 1.0:
+		c = c.lerp(Color(1.0, 0.9, 0.45), minf((light - 1.0) * 0.45, 0.3))
+	else:
+		c = c.lerp(Color(0.10, 0.17, 0.27), minf((1.0 - light) * 0.45, 0.4))
+	return Color(minf(c.r, 1.0), minf(c.g, 1.0), minf(c.b, 1.0), what)
 
 ## Which squares a shape's points wear on a given tree, and how much they glow.
 static func dressed(uv2: PackedVector2Array, leaf: int, bark: int, glow: float) -> PackedVector2Array:
@@ -515,7 +671,7 @@ static func dressed(uv2: PackedVector2Array, leaf: int, bark: int, glow: float) 
 	out.resize(uv2.size())
 	for i in uv2.size():
 		var l := uv2[i].x
-		out[i] = Vector2(bark if l == OWN_BARK else (leaf if l == OWN_LEAF else l), 0.0 if l == SNOW or l == CUT_WOOD else glow)
+		out[i] = Vector2(bark if l == OWN_BARK else (leaf if l == OWN_LEAF or l == OWN_PATCH else (leaf + NEEDLE_SKIN - NEEDLES if l == OWN_SKIN else l)), 0.0 if l == SNOW or l == CUT_WOOD else glow)
 	return out
 
 # --- Drawing ------------------------------------------------------------------------
@@ -686,11 +842,9 @@ void fragment() {
 		vec2 px = UV * 512.0;
 		float mip = max(0.0, 0.5 * log2(max(dot(dFdx(px), dFdx(px)), dot(dFdy(px), dFdy(px)))));
 		shape *= 1.0 + mip * 0.28;
-		// A card seen edge on is a streak, not leaves: it fades out first.
-		vec3 flat_n = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
-		shape *= smoothstep(0.06, 0.30, abs(dot(flat_n, VIEW)));
-		BACKLIGHT = c * 0.55 * fancy;
-	} else if (fancy > 0.5 && textured > 0.5) {
+		BACKLIGHT = c * 0.25 * fancy;
+	}
+	if (fancy > 0.5 && textured > 0.5) {
 		vec3 bump = texture(relief, at).xyz * 2.0 - 1.0;
 		// Which way the bark runs, from the surface itself.
 		vec3 dp1 = dFdx(VERTEX);

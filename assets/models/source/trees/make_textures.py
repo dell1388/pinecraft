@@ -1,6 +1,6 @@
 """Paints the trees' textures: assets/textures/trees/trees.png and trees_n.png.
 
-One picture of 5 x 4 squares each, which Godot imports as texture arrays (see
+One picture of 5 x 5 squares each, which Godot imports as texture arrays (see
 TreeLooks.gd for what square is which). Everything is painted here, by sums; the
 leaf and bark painters began as those of the "golden frontier" look samples.
 
@@ -19,7 +19,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "..", "..", "..", "textures", "trees")
 N = 1024
 SQUARE = 512
-COLS, ROWS = 5, 4
+COLS, ROWS = 5, 5
 
 
 def noise(beta, seed, ax=1., ay=1., lo=0, hi=1e9):
@@ -200,69 +200,102 @@ class Card:
         self.al[y0:y1, x0:x1][m] = 1
 
 
-TWIG = (.30, .20, .12)
+# Leaves laid like shingles, tips toward +x (down the tree), each row over the
+# one below it. (across, rows, how long in rows, width, how square the tip is)
+SCALE = {
+    "round": (4, 5, 2.1, 1.12, 2.2),
+    "point": (4, 5, 2.3, 1.10, 1.15),
+    "small": (6, 7, 2.1, 1.12, 2.0),
+    "petal": (5, 5, 2.0, 1.22, 2.6),
+    "needle": (7, 5, 2.4, .98, 1.5),
+    "snow": (4, 5, 2.0, 1.25, 2.4),
+}
 
 
-def bough(c):
-    # One bough, stem at left middle, sprays of needles both sides.
-    r = c.r
-    c.leaf(0, N / 2, 0, N * .97, N * .013, TWIG, .5)
-    for i in range(34):
-        t = i / 34
-        x = N * (.02 + .90 * t)
-        for s in (-1, 1):
-            a = s * (1.02 - .45 * t) + r.normal(0, .08)
-            L = N * (.44 * (1 - t) ** .75 + .07) * r.uniform(.74, 1.08)
-            for k in range(int(L / 4.6)):
-                u = k * 4.6
-                px, py = x + np.cos(a) * u, N / 2 + np.sin(a) * u
-                g = r.uniform(.70, 1.2) * (.62 + .75 * u / L)
-                for q in (-1, 1):
-                    c.leaf(px, py, a + q * r.uniform(.45, .75), N * .046, N * .0046, (.155 * g, .27 * g, .125 * g))
+class Paint:
+    """A square being painted at twice its size: light, height, cover."""
+    def __init__(self, base=0.):
+        self.n = SQUARE * 2
+        self.light = np.full((self.n, self.n), .45)
+        self.h = np.zeros((self.n, self.n))
+        self.al = np.full((self.n, self.n), base)
+
+    def scale(self, x, y, ang, L, W, power, tone, wrap):
+        """One leaf from (x, y) toward `ang`, L long, W wide in all."""
+        n = self.n
+        R = int(L + W) + 2
+        ix, iy = int(x), int(y)
+        yy, xx = np.mgrid[iy - R:iy + R, ix - R:ix + R]
+        dx, dy = xx - x, yy - y
+        u = (dx * np.cos(ang) + dy * np.sin(ang)) / L
+        v = (-dx * np.sin(ang) + dy * np.cos(ang)) / (W / 2)
+        k = np.clip((u - .45) / .55, 0, 1)
+        half = np.clip(1 - k ** power, 0, 1) ** (1 / power) * (.72 + .28 * S(-.05, .35, u))
+        m = (u > 0) & (u < 1) & (np.abs(v) < half)
+        m &= (xx >= 0) & (xx < n)
+        if not wrap:
+            m &= (yy >= 0) & (yy < n)
+        rim = np.clip(1 - np.minimum(half - np.abs(v), (1 - u) * 1.6) / .16, 0, 1)
+        light = tone * (.40 + .70 * S(.36, .92, u)) + .20 * rim - .10 * np.exp(-(v / .07) ** 2) * S(1., .6, u) + .05 * v
+        yw, xw = yy[m] % n, xx[m] % n
+        self.light[yw, xw] = light[m]
+        self.h[yw, xw] = (u * 1.5 - .45 * v * v + .25 * rim)[m]
+        self.al[yw, xw] = 1
+
+    def done(self, depth=5.):
+        s = lambda a: a.reshape(SQUARE, 2, SQUARE, 2).mean((1, 3))
+        al = s(self.al)
+        light = np.clip(s(self.light), .1, 2.2) ** 1.25
+        h = s(self.h)
+        gx = np.clip(np.roll(h, -1, 1) - np.roll(h, 1, 1), -.12, .12) * depth
+        gy = np.clip(np.roll(h, -1, 0) - np.roll(h, 1, 0), -.12, .12) * depth
+        l = np.sqrt(gx * gx + gy * gy + 1)
+        return np.repeat(light[..., None], 3, 2), al, np.dstack([-gx / l * .5 + .5, gy / l * .5 + .5, 1 / l * .5 + .5])
 
 
-def snow(c):
-    # What lies on a bough: the same shape, in clots along the sprays.
-    r = c.r
-    for i in range(30):
-        t = i / 30
-        x = N * (.05 + .86 * t)
-        for s in (-1, 1):
-            a = s * (1.02 - .45 * t) + r.normal(0, .06)
-            L = N * (.36 * (1 - t) ** .75 + .05) * r.uniform(.6, 1.)
-            for k in range(int(L / 20)):
-                if r.random() < .62:
-                    u = k * 20
-                    g = r.uniform(.9, 1.05)
-                    c.leaf(x + np.cos(a) * u, N / 2 + np.sin(a) * u, a, N * r.uniform(.05, .09), N * r.uniform(.010, .017), (g, g, g * 1.03), .8, 0)
+def scales(seed, shape, tile):
+    across, rows, long, wide, power = SCALE[shape]
+    r = np.random.default_rng(seed)
+    p = Paint(1. if tile else 0.)
+    n = p.n
+    if tile:
+        across, rows = across + 1, rows + 1
+        pitch, step = n / across, n / rows
+        tones = r.uniform(.86, 1.14, (rows, across)); turn = r.normal(0, .07, (rows, across))
+        # Rows beyond both ends, so those hanging in from above are there.
+        for i in reversed(range(-3, rows)):
+            for j in range(across):
+                p.scale(i * step, (j + .5 * (i % 2)) * pitch, turn[i % rows, j], step * long, pitch * wide, power, tones[i % rows, j], True)
+        return p.done()
+    pitch, step = n / (across + .70), n / (rows + long - .9)
+    for i in reversed(range(rows)):
+        # Narrow at the top, ragged at the foot.
+        for j in range(across + 1):
+            y = (j + .5 * (i % 2)) * pitch + pitch * .60
+            off = abs(y / n - .5) * 2
+            if y > n - pitch * .55 or off > .62 + .5 * (i + 1) / rows or (shape == "snow" and r.random() < .22):
+                continue
+            L = step * long * r.uniform(.86, 1.06) * (1.10 - .25 * off * off)
+            p.scale(i * step + r.uniform(0, .12) * step, y + r.normal(0, .03) * pitch, r.normal(0, .09) + (y / n - .5) * .30,
+                min(L, n - i * step - 6), pitch * wide, power, r.uniform(.84, 1.16) if shape != "snow" else r.uniform(.97, 1.05), False)
+    return p.done()
 
 
-def broad(c0, L, W, cnt, spread=.42, shape=None):
-    def f(c):
-        r = c.r
-        for i in range(9):
-            c.leaf(N / 2, N / 2, r.uniform(0, 6.28), N * spread, N * .007, TWIG, .4)
-        for i in range(cnt):
-            q = i / cnt
-            rad = N * spread * np.sqrt(r.random())
-            a = r.uniform(0, 6.28)
-            g = r.uniform(.62, 1.) + .42 * q
-            h = r.normal(0, .06)
-            col = (c0[0] * g * (1 + h), c0[1] * g, c0[2] * g * (1 - h))
-            x, y = N / 2 + np.cos(a) * rad, N / 2 + np.sin(a) * rad
-            ang = a + r.normal(0, .9)
-            l = N * L * r.uniform(.7, 1.2)
-            if shape == "maple":
-                for k, m in ((-1.9, .55), (1.9, .55), (-.95, .85), (.95, .85), (0, 1.)):
-                    c.leaf(x, y, ang + k, l * m, N * W, col, .75)
-            elif shape == "flower":
-                l *= .55
-                for k in range(5):
-                    c.leaf(x, y, ang + k * 1.2566, l, l * .42, col, .62, .04)
-                c.leaf(x - l * .16, y, 0, l * .32, l * .16, (c0[0] * .7, c0[1] * .32, c0[2] * .36))
-            else:
-                c.leaf(x, y, ang, l, N * W, col, .8)
-    return f
+def strands(seed):
+    # Willow whips: strings of leaves hanging from the top edge down (+y).
+    r = np.random.default_rng(seed)
+    p = Paint()
+    n = p.n
+    for i in range(8):
+        x = n * (i + .5) / 8 + r.normal(0, n * .012)
+        L = n * r.uniform(.62, .97)
+        step = n * .062 * r.uniform(.85, 1.2)
+        start = r.uniform(-1, 0) * step
+        for k in reversed(range(int(L / step))):
+            px = np.clip(x + np.sin(k * .55 + i) * n * .010, n * .05, n * .95)
+            for q in (-1, 1):
+                p.scale(px, start + k * step, np.pi / 2 + q * r.uniform(.30, .52), step * 1.9, n * r.uniform(.056, .070), 1.4, r.uniform(.84, 1.16), False)
+    return p.done()
 
 
 def frond(c):
@@ -275,21 +308,6 @@ def frond(c):
             g = r.uniform(.72, 1.2)
             c.leaf(x, N / 2, s * (1. - .55 * t) + r.normal(0, .06), N * .47 * np.sin(np.pi * (.12 + .80 * t)) ** .7,
                 N * .0105, (.33 * g, .45 * g, .17 * g), .6)
-
-
-def strands(c):
-    # Long hanging whips of narrow leaves, from the top edge down.
-    r = c.r
-    for i in range(26):
-        x = N * r.uniform(.06, .94)
-        L = N * r.uniform(.55, .97)
-        bend = r.normal(0, .035)
-        for k in range(int(L / 13)):
-            u = k * 13
-            px = x + np.sin(u / N * 2.4 + i) * N * .018 + bend * u
-            g = r.uniform(.66, 1.15) * (.72 + .5 * u / N)
-            for q in (-1, 1):
-                c.leaf(px, u, np.pi / 2 + q * r.uniform(.25, .6), N * r.uniform(.040, .058), N * .0072, (.36 * g, .42 * g, .15 * g), .8)
 
 
 def finish_leaf(seed, paint):
@@ -341,17 +359,23 @@ JOBS = [
     ("bark", lambda: smooth(61)),  # 6 baobab, maple, ebony
     ("bark", lambda: dead(71)),  # 7 dead wood
     ("bark", lambda: char(81)),  # 8 charcoal
-    ("leaf", (90, bough)),                                   # 9 needles
-    ("leaf", (91, broad((.33, .40, .13), .070, .021, 560))),  # 10 oak
-    ("leaf", (92, broad((.62, .36, .13), .062, .011, 330, .40, "maple"))),  # 11 maple
-    ("leaf", (97, broad((.27, .35, .14), .046, .014, 640))),  # 12 small leaves
-    ("leaf", (98, broad((.62, .50, .55), .060, .02, 520, .42, "flower"))),  # 13 blossom
+    ("scales", (90, "needle", False)),  # 9 needles
+    ("scales", (91, "round", False)),   # 10 oak
+    ("scales", (92, "point", False)),   # 11 maple
+    ("scales", (97, "small", False)),   # 12 small leaves
+    ("scales", (98, "petal", False)),   # 13 blossom
     ("leaf", (93, frond)),                                   # 14 palm frond
-    ("leaf", (99, strands)),                                 # 15 hanging strands
-    ("leaf", (90, snow)),                                    # 16 snow on a bough
+    ("strands", 99),                                         # 15 hanging strands
+    ("scales", (95, "snow", False)),    # 16 snow on a bough
     ("bark", lambda: cap(101)),  # 17 mushroom skin
     ("bark", lambda: gills(111)),  # 18 gills
     ("white", None),
+    # The skin of a clump, under its loose leaves: the same leaves, tiling.
+    ("scales", (190, "needle", True)),  # 20
+    ("scales", (191, "round", True)),   # 21
+    ("scales", (192, "point", True)),   # 22
+    ("scales", (197, "small", True)),   # 23
+    ("scales", (198, "petal", True)),   # 24
 ]
 
 
@@ -360,6 +384,10 @@ def make(i):
     if kind == "white":
         one = np.ones((SQUARE, SQUARE))
         return np.dstack([one] * 3), one, np.dstack([one * .5, one * .5, one])
+    if kind == "scales":
+        return scales(*what)
+    if kind == "strands":
+        return strands(what)
     return finish_bark(what()) if kind == "bark" else finish_leaf(*what)
 
 

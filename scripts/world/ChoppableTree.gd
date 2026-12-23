@@ -157,11 +157,11 @@ static func stand_in(kind: Dictionary) -> Mesh:
 	var top := r * float(kind.taper)
 	parts.append([TreeLooks.trunk(r, top, h, look.bark, false)[1], Transform3D(Basis(), Vector3(0, h * 0.5, 0)), leaf])
 	if look.crown != &"":
-		parts.append([TreeLooks.far_of(TreeLooks.piece(look.crown)),
+		parts.append([TreeLooks.far_of(TreeLooks.piece(look.crown), TreeLooks.LOW),
 			_crown_place(look, h, r, top, float(kind.crown[0])), leaf])
 	if look.crown != &"conifer" and look.crown != &"conifer_snow":
 		var n := int(kind.branches[0])
-		var tufts := mini(n, 7 if look.crown == &"" else (3 if look.crown == &"weeping" else 5))
+		var tufts := mini(n, 7 if look.crown == &"" else 3)
 		for k in tufts:
 			var t := lerpf(float(kind.start), 0.98, float(k) / maxf(1.0, tufts - 1.0))
 			var pitch := (float(kind.pitch[0]) + float(kind.pitch[1])) * 0.5
@@ -172,7 +172,7 @@ static func stand_in(kind: Dictionary) -> Mesh:
 			var base := Vector3(0, h * t, 0)
 			parts.append([TreeLooks.branch(br, br * 0.7, l, k, false)[1], Transform3D(_basis_from_up(dir), base + dir * l * 0.5), leaf])
 			var place := _tuft_place(look, style, base, dir, l, br, float(kind.foliage), 0.0, h)
-			parts.append([TreeLooks.far_of(TreeLooks.piece(place[0])), place[1], accent if accent.a > 0.0 and k % 3 == 1 else leaf])
+			parts.append([TreeLooks.far_of(TreeLooks.piece(place[0]), TreeLooks.LOW), place[1], accent if accent.a > 0.0 and k % 3 == 1 else leaf])
 	var made := _new_arrays()
 	for part: Array in parts:
 		_add_shape(made, part[0], part[1], part[2], bark, look, glow)
@@ -216,7 +216,7 @@ static func _tuft_place(look: Dictionary, style: StringName, base: Vector3, dir:
 		var low := h * float(look.from)
 		var reach := float(look.wide) * h * TreeLooks.conifer_reach(clampf((base.y - low) / (h * 1.20 - low), 0.0, 1.0)) * 1.12
 		var out := Vector3(dir.x, -0.05, dir.z).normalized()
-		return [&"bough", Transform3D(_basis_from_up(out) * Basis.from_scale(Vector3.ONE * reach), base)]
+		return [&"bough", Transform3D(_basis_from_up(out) * Basis.from_scale(Vector3.ONE * maxf(reach, length * 1.05)), base)]
 	var rad := maxf(radius * foliage * 0.85, length * 0.5) * float(look.get("tuft", 1.0))
 	return [&"drape" if look.crown == &"weeping" else &"clump",
 		Transform3D(Basis(Vector3.UP, turn) * Basis.from_scale(Vector3(rad, rad * float(look.get("flat", 0.9)), rad)), tip + dir * rad * 0.15)]
@@ -358,7 +358,7 @@ func _build() -> void:
 	# The foot of the trunk, turned a random way.
 	_flare_mesh = _add_shape_node(TreeLooks.piece(_look.get("roots", &"roots"), _rng.randi()), Transform3D(
 		Basis(Vector3.UP, _rng.randf_range(0.0, TAU)) * Basis.from_scale(Vector3.ONE * trunk_radius * float(_look.get("rooted", 1.0)) + Vector3(1, 0, 1) * trunk_radius * (1.0 - float(_look.get("rooted", 1.0))) * 0.6), Vector3.ZERO), _leaf_tint)
-	_trunk_mesh = _add_shape_node(null, Transform3D(), _leaf_tint)
+	_trunk_mesh = _add_shape_node(null, Transform3D(), Color.BLACK)
 	if _look.crown != &"":
 		var place := _crown_place(_look, trunk_height, trunk_radius, trunk_radius * trunk_taper, crown_spread)
 		place.basis = Basis(Vector3.UP, _rng.randf_range(0.0, TAU)) * place.basis
@@ -375,8 +375,8 @@ func _build() -> void:
 		var dir := Vector3(cos(yaw) * sin(pitch), cos(pitch), sin(yaw) * sin(pitch)).normalized()
 		var base := Vector3(0, height, 0)
 		var basis := _basis_from_up(dir)
-		var shapes := TreeLooks.branch(radius, radius * 0.7, length, i + int(yaw * 10.0), false)
-		var mesh := _add_shape_node(shapes[0], Transform3D(basis, base + dir * length * 0.5), _leaf_tint, shapes[1])
+		var made := TreeLooks.branch_piece(radius, length, i + int(yaw * 10.0))
+		var mesh := _add_shape_node(made[0], Transform3D(basis, base + dir * length * 0.5), Color.BLACK, made[1])
 		var tint := _leaf_tint
 		if leaf_accent.a > 0.0 and _rng.randf() < 0.45:
 			tint = leaf_accent
@@ -402,8 +402,12 @@ func _build() -> void:
 ## Rebuilds the trunk mesh and collider from the current height, after a cut has
 ## shortened the tree.
 func _refresh_trunk() -> void:
-	var shapes := TreeLooks.trunk(trunk_radius, trunk_radius * trunk_taper, trunk_height, _look.bark, _topped())
-	_set_shape(_trunk_mesh, shapes[0], shapes[1])
+	if _topped():
+		var shapes := TreeLooks.trunk(trunk_radius, trunk_radius * trunk_taper, trunk_height, _look.bark, true)
+		_set_shape(_trunk_mesh, shapes[0], shapes[1])
+	else:
+		var made := TreeLooks.trunk_piece(trunk_radius, trunk_taper, trunk_height, _look.bark)
+		_set_shape(_trunk_mesh, made[0], TreeLooks.far_of(made[0]), made[1])
 	_trunk_mesh.position = Vector3(0, trunk_height * 0.5, 0)
 	var cyl := _trunk_shape.shape as CylinderShape3D
 	cyl.radius = trunk_radius
@@ -447,7 +451,7 @@ static func set_fancy(on: bool) -> void:
 ## Merged meshes by species and seed: the same seed grows the same tree, so a
 ## tree that goes back to being a note and is built again reuses its mesh.
 static var _merged_cache: Dictionary = {}
-const MERGED_CACHE_MAX := 4000
+const MERGED_CACHE_MAX := 1500
 var _form_seed: int = 0
 
 ## Bakes every visible part into one mesh with its colour in the vertices, and
@@ -513,7 +517,7 @@ func _bake(far: bool) -> ArrayMesh:
 		if mi == null or not mi.visible or not mi.has_meta(&"shape"):
 			continue
 		var shape: Mesh = mi.get_meta(&"far") if far else mi.get_meta(&"shape")
-		_add_shape(made, shape, mi.transform, mi.get_meta(&"leaf"), _bark_tint, _look, leaf_glow)
+		_add_shape(made, shape, mi.transform * _fit_of(mi), mi.get_meta(&"leaf"), _bark_tint, _look, leaf_glow)
 	if (made[Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty():
 		return null
 	var mesh := ArrayMesh.new()
@@ -528,6 +532,7 @@ static func _new_arrays() -> Array:
 	made[Mesh.ARRAY_COLOR] = PackedColorArray()
 	made[Mesh.ARRAY_TEX_UV] = PackedVector2Array()
 	made[Mesh.ARRAY_TEX_UV2] = PackedVector2Array()
+	made[Mesh.ARRAY_INDEX] = PackedInt32Array()
 	return made
 
 ## A shared shape's lists, and those lists already in a tree's colours, worked
@@ -535,16 +540,32 @@ static func _new_arrays() -> Array:
 static var _shape_cache: Dictionary = {}
 static var _tint_cache: Dictionary = {}
 static var _dress_cache: Dictionary = {}
-const TINT_CACHE_MAX := 1500
+## A shared shape's triangles as they are numbered when it starts at a given
+## point. Shared shapes are filled up to a multiple of PAD points, so the same
+## few starts come up over and over.
+static var _index_cache: Dictionary = {}
+const PAD := 128
+const INDEX_CACHE_MAX := 4000
+const TINT_CACHE_MAX := 3000
 
 ## Adds a shape to `made`, in a tree's colours, bark and leaves.
 static func _add_shape(made: Array, shape: Mesh, at: Transform3D, leaf: Color, bark: Color, look: Dictionary, glow: float) -> void:
 	var lists: Array = _shape_cache[shape] if _shape_cache.has(shape) else shape.surface_get_arrays(0)
+	var start: int = (made[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+	var index: PackedInt32Array
 	var colors: PackedColorArray
 	var squares: PackedVector2Array
 	if _is_piece(shape):
-		_shape_cache[shape] = lists
+		if not _shape_cache.has(shape):
+			_fill_up(lists)
+			_shape_cache[shape] = lists
 		var id := shape.get_instance_id()
+		var spot := Vector2i(id & 0x7fffffff, start)
+		if not _index_cache.has(spot):
+			if _index_cache.size() >= INDEX_CACHE_MAX:
+				_index_cache.clear()
+			_index_cache[spot] = _numbered(lists[Mesh.ARRAY_INDEX], start)
+		index = _index_cache[spot]
 		var key := "%d|%s|%s" % [id, leaf.to_html(false), bark.to_html(false)]
 		if not _tint_cache.has(key):
 			if _tint_cache.size() >= TINT_CACHE_MAX:
@@ -556,6 +577,7 @@ static func _add_shape(made: Array, shape: Mesh, at: Transform3D, leaf: Color, b
 			_dress_cache[worn] = TreeLooks.dressed(lists[Mesh.ARRAY_TEX_UV2], look.leaf, look.bark, glow)
 		squares = _dress_cache[worn]
 	else:
+		index = _numbered(lists[Mesh.ARRAY_INDEX], start)
 		colors = TreeLooks.tinted(lists[Mesh.ARRAY_COLOR], lists[Mesh.ARRAY_TEX_UV2], leaf, bark)
 		squares = TreeLooks.dressed(lists[Mesh.ARRAY_TEX_UV2], look.leaf, look.bark, glow)
 	made[Mesh.ARRAY_VERTEX].append_array(at * (lists[Mesh.ARRAY_VERTEX] as PackedVector3Array))
@@ -563,6 +585,24 @@ static func _add_shape(made: Array, shape: Mesh, at: Transform3D, leaf: Color, b
 	made[Mesh.ARRAY_COLOR].append_array(colors)
 	made[Mesh.ARRAY_TEX_UV].append_array(lists[Mesh.ARRAY_TEX_UV])
 	made[Mesh.ARRAY_TEX_UV2].append_array(squares)
+	made[Mesh.ARRAY_INDEX].append_array(index)
+
+static func _numbered(index: PackedInt32Array, start: int) -> PackedInt32Array:
+	if start == 0:
+		return index
+	var out := index.duplicate()
+	for i in out.size():
+		out[i] += start
+	return out
+
+## Repeats the last point until there is a multiple of PAD.
+static func _fill_up(lists: Array) -> void:
+	for kind: int in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_COLOR, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2]:
+		var list: Variant = lists[kind]
+		var last: Variant = list[list.size() - 1]
+		while list.size() % PAD != 0:
+			list.append(last)
+		lists[kind] = list
 
 ## One of the shared shapes, near or far, rather than this tree's own trunk or
 ## branch.
@@ -594,7 +634,7 @@ static func _basis_from_up(up: Vector3) -> Basis:
 
 ## One part of the tree, kept as a bare shape until the tree is cut and its
 ## parts have to be drawn one by one.
-func _add_shape_node(shape: Mesh, xform: Transform3D, leaf: Color, far: Mesh = null) -> MeshInstance3D:
+func _add_shape_node(shape: Mesh, xform: Transform3D, leaf: Color, fit: Vector3 = Vector3.ONE) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.transform = xform
 	mi.set_meta(&"leaf", leaf)
@@ -602,21 +642,27 @@ func _add_shape_node(shape: Mesh, xform: Transform3D, leaf: Color, far: Mesh = n
 	mi.material_override = merged_material()
 	add_child(mi)
 	if shape != null:
-		_set_shape(mi, shape, far if far != null else TreeLooks.far_of(shape))
+		_set_shape(mi, shape, TreeLooks.far_of(shape), fit)
 	return mi
 
-func _set_shape(mi: MeshInstance3D, shape: Mesh, far: Mesh) -> void:
+## `fit`: how much the shape is stretched to this part's size. Kept off the
+## node itself, whose scale the chopping plays with.
+func _set_shape(mi: MeshInstance3D, shape: Mesh, far: Mesh, fit: Vector3 = Vector3.ONE) -> void:
+	mi.set_meta(&"fit", fit)
 	mi.set_meta(&"shape", shape)
 	mi.set_meta(&"far", far)
 	if touched or _unmerged:
 		_dress(mi)
+
+static func _fit_of(mi: MeshInstance3D) -> Transform3D:
+	return Transform3D(Basis.from_scale(mi.get_meta(&"fit", Vector3.ONE)), Vector3.ZERO)
 
 ## Gives a part a mesh of its own, in this tree's colours.
 func _dress(mi: MeshInstance3D) -> void:
 	if not mi.has_meta(&"shape"):
 		return
 	var made := _new_arrays()
-	_add_shape(made, mi.get_meta(&"shape"), Transform3D(), mi.get_meta(&"leaf"), _bark_tint, _look, leaf_glow)
+	_add_shape(made, mi.get_meta(&"shape"), _fit_of(mi), mi.get_meta(&"leaf"), _bark_tint, _look, leaf_glow)
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, made)
 	mi.mesh = mesh
