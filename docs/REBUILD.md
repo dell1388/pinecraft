@@ -71,14 +71,12 @@ of 53 kg logs moved them up to 0.22 m.
 - Race tracks and time trials, against friends or your own best, one lap or
   five, with a ghost car of your best lap and leaderboards. **(owner)**
 - A separate bracket for each type of car, and within each type for each engine
-  level. **(owner)** So a time only ever ranks against the same car with the same
-  engine: the key is track, laps, vehicle id and engine level, for leaderboards,
-  best times and ghosts alike. The engine level is the one fitted when the race
-  starts. In a multiplayer race everyone may start together, and results are
+  level, going by the gearbox fitted (the `transmission` track, levels 1 to 4).
+  **(owner)** So a time only ever ranks against the same car with the same gearbox:
+  the key is track, laps, vehicle id and `part_levels.get(&"transmission", 1)`, for
+  leaderboards, best times and ghosts alike. The level is the one fitted when the
+  race starts. In a multiplayer race everyone may start together, and results are
   shown by bracket. **(proposed)**
-  There is no engine upgrade in the game yet, only `transmission` and `tyres`.
-  Read `part_levels.get(&"engine", 1)`, so brackets work now and split by
-  themselves once an `engine` track exists. Whether to add one is an open question.
 - Tracks: Redsand Raceway (desert circuit), Spine Hillclimb, Frostreach Ice Run,
   Greenwood Sprint. **(proposed)**
 
@@ -164,8 +162,6 @@ Item physics comes first because bridges, dams and two-player carry stand on it.
 
 ## Still open for the owner
 
-- Engine levels for the race brackets: add an engine upgrade track (level 1 being
-  today's engine), or use the gearbox level that exists?
 - How many players a server should hold, which decides how many plots there are.
 - Whether there is any danger apart from weather and land, such as animals.
 - How heavy big logs should feel: carried slowly by one, or two players, winch or
