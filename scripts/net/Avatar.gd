@@ -83,7 +83,12 @@ func is_on_floor() -> bool:
 	return _floor_t > 0.1
 
 func water_depth() -> float:
-	return maxf(0.0, Terrain.WATER_LEVEL - global_position.y)
+	var land := Climate.terrain
+	var level := land.lake_level(global_position.x, global_position.z) if is_instance_valid(land) else Terrain.WATER_LEVEL
+	# Under a raised lake's bed is a cave, not the lake.
+	if level > Terrain.WATER_LEVEL and global_position.y < land.height_at(global_position.x, global_position.z) - 1.5:
+		return 0.0
+	return maxf(0.0, level - global_position.y)
 
 func swimming() -> bool:
 	return water_depth() > Player.WADE_DEPTH

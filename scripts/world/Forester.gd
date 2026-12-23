@@ -73,7 +73,8 @@ const TREELINE := Vector2(120.0, 165.0)
 const HOME_WOOD := {"near": 95.0, "far": 175.0, "radius": 34.0, "trees": 70}
 
 var terrain: Terrain
-var land: Ostars
+## The drawn country (Ostars or ThreeSteps).
+var land: RefCounted
 ## name -> species dictionary
 var kinds: Dictionary = {}
 ## name -> PackedVector3Array of spots (filled by `grow`)
@@ -92,7 +93,7 @@ var _patches := FastNoiseLite.new()
 var _taken: Dictionary = {}           ## Vector2i -> Array of Vector2
 var _rng := RandomNumberGenerator.new()
 
-func _init(p_terrain: Terrain, p_land: Ostars, species: Array, seed_value: int = 20260929) -> void:
+func _init(p_terrain: Terrain, p_land: RefCounted, species: Array, seed_value: int = 20260929) -> void:
 	terrain = p_terrain
 	land = p_land
 	for kind in species + OWN_SPECIES:
@@ -115,7 +116,7 @@ func wood_at(x: float, z: float) -> float:
 	if biome == Terrain.Biome.ICE:
 		return 0.0
 	var h := terrain.height_at(x, z)
-	var region := land.region_at(x, z)
+	var region: Dictionary = land.region_at(x, z)
 	var wet_ok := biome == Terrain.Biome.SWAMP
 	if h < (-0.6 if wet_ok else 1.0):
 		return 0.0
@@ -124,7 +125,7 @@ func wood_at(x: float, z: float) -> float:
 		return 0.0
 	var wood := float(region.wood)
 	# Thick along the rivers: willows and birches, or palms in the desert.
-	var rd := land.river_distance(x, z)
+	var rd: float = land.river_distance(x, z)
 	if rd < 80.0:
 		var bank := 1.0 - smoothstep(12.0, 80.0, rd)
 		var most := 0.45 if biome == Terrain.Biome.DESERT else 0.8
@@ -140,7 +141,7 @@ func wood_at(x: float, z: float) -> float:
 
 ## The kinds of tree at a point and how common each is.
 func mix_at(x: float, z: float) -> Dictionary:
-	var region := land.region_at(x, z)
+	var region: Dictionary = land.region_at(x, z)
 	var mix: Dictionary = (region.mix as Dictionary).duplicate()
 	var biome := terrain.biome_at(x, z)
 	if land.river_distance(x, z) < 60.0:

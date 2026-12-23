@@ -20,6 +20,7 @@ them, keep the numbers in `data/`, and expect them to change.
 - It needs more direction and purpose. **(owner)** The town growing round your
   yard as orders are filled is the long goal. **(proposed)**
 - The map being extended is Pinecraft Isles. **(owner)** Ostars has to keep working.
+- A third map, Three Steps, is being built beside them. **(owner, 2026-12-23)**
 
 ## Survival
 

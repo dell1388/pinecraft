@@ -399,11 +399,12 @@ func _free_chunk(key: Vector2i) -> void:
 ## `roads`: see _roads_by.
 func _growth(x: float, z: float, h: float, col: Color, sites: PackedFloat32Array,
 		caves: PackedFloat32Array, roads: PackedFloat32Array) -> Vector2:
-	if h < Terrain.WATER_LEVEL + 0.05 or terrain.is_blocked(x, z):
+	var level := terrain.lake_level(x, z)
+	if h < level + 0.05 or terrain.is_blocked(x, z):
 		return Vector2.ZERO
 	# How open the ground is here: 0 at the edge of whatever is kept clear,
 	# 1 a few metres off it.
-	var open := smoothstep(0.05, 0.7, h - Terrain.WATER_LEVEL)
+	var open := smoothstep(0.05, 0.7, h - level)
 	for i in range(0, roads.size(), 5):
 		var ax := roads[i]
 		var az := roads[i + 1]

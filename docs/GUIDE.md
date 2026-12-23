@@ -257,7 +257,7 @@ its cell grid and a hazard-striped edge.
 
 ## The maps
 
-There are two, picked on the New Game page; each save slot remembers its own,
+There are three, picked on the New Game page; each save slot remembers its own,
 and a co-op guest builds whichever the host is playing.
 
 - **Pinecraft Isles** - the home island and five more, with the town, the
@@ -266,6 +266,26 @@ and a co-op guest builds whichever the host is playing.
 - **Ostars, the Known Continent** - drawn after the owner's map, with its own
   forests, ore by how hard the country is, and three traders instead of one
   sell yard.
+- **Three Steps** - a large country (6 km of sea and land) round three lakes,
+  each lower than the last, with a waterfall between each and the next.
+
+### Three Steps
+
+Drawn by `tools/maps/three_steps.py` (needs numpy, scipy and pillow), which
+writes `data/maps/three_steps.bin`: height, standing water, biome, region and
+distance to water every 6 m. `scripts/world/ThreeSteps.gd` reads it, and holds
+the rivers, falls, roads, sites, tracks and region names. After changing the
+land, run the script and copy the falls it prints into `ThreeSteps.FALLS`.
+
+- **Water above the sea**: the High Lake is at 56 m, the Middle Lake at 16 m
+  and the Low Lake at sea level. `Terrain.lake_level(x, z)` is the still
+  water's level at a place; use it, not 0, for anything about water.
+- **Five race tracks**: Lakeside Circuit (asphalt), Frostpan (ice), Redrock
+  Rally and Bogtrotter (loops), and Watchman Climb (one way, uphill).
+- **Checks**: `scenes/shot.tscn -- --map=steps --shot=stepsreport` lists roads,
+  bridges and works; `--shot=steps` takes pictures (`--only=03,05` for some);
+  `RACE_MAP=steps` runs the race probe on its tracks.
+- **Still to come**: obstacles, towns, places to visit, and more life.
 
 ### Ostars
 

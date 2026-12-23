@@ -122,6 +122,10 @@ var works_done: Dictionary = {}
 ## outer}, a pool with no inner) or a brook ({from, to, half, end}), each with
 ## its `surface` height and how far it has been `lowered` (a dam upstream).
 var inland: Array[Dictionary] = []
+## The level of lakes and rivers lying above the sea, one number per grid point
+## (far below the ground where there is none), or empty on a map without any.
+## Drawn with the sea, bridged and kept clear of like it (see ThreeSteps).
+var standing := PackedFloat32Array()
 ## The land as it lay before the newer places were shaped, which is what the
 ## caves were dug under and are still planned from (see `before_works`).
 var _old_heights := PackedFloat32Array()
@@ -403,12 +407,23 @@ func water_depth(x: float, z: float) -> float:
 ## The height of the water over a point: the sea's, or a pool's or brook's
 ## where one stands above it.
 func water_surface(x: float, z: float) -> float:
-	var top := WATER_LEVEL
+	var top := lake_level(x, z)
 	for w in inland:
 		var y := _inland_surface(w, x, z)
 		if y > top:
 			top = y
 	return top
+
+## The level of the open water at a point - a raised lake's or river's, or the
+## sea's - whether or not the ground there is under it.
+func lake_level(x: float, z: float) -> float:
+	if standing.is_empty():
+		return WATER_LEVEL
+	return maxf(WATER_LEVEL, standing[_index(int(round(_grid_coord(x))), int(round(_grid_coord(z))))])
+
+## The same at a grid point.
+func level_of(index: int) -> float:
+	return WATER_LEVEL if standing.is_empty() else maxf(WATER_LEVEL, standing[index])
 
 func _inland_surface(w: Dictionary, x: float, z: float) -> float:
 	var y := float(w.surface)
@@ -476,7 +491,7 @@ func points_in_biomes(wanted: Array, step: int = 2, max_water: float = 0.0) -> P
 				continue
 			if _road_mask[index] != 0:
 				continue
-			if _heights[index] <= WATER_LEVEL - max_water:
+			if _heights[index] <= level_of(index) - max_water:
 				continue
 			var x := -half_extent + float(ix) * CELL
 			var z := -half_extent + float(iz) * CELL
@@ -1188,7 +1203,7 @@ func points_in_feature(name: String, step: int = 1) -> PackedVector3Array:
 		while z <= c.y + r:
 			var x := c.x - r
 			while x <= c.x + r:
-				if Vector2(x - c.x, z - c.y).length() <= r and height_at(x, z) > WATER_LEVEL + 0.2:
+				if Vector2(x - c.x, z - c.y).length() <= r and height_at(x, z) > lake_level(x, z) + 0.2:
 					out.append(Vector3(x, height_at(x, z), z))
 				x += CELL * float(step)
 			z += CELL * float(step)
@@ -1360,7 +1375,7 @@ func _grade_roads(list: Array) -> void:
 			if d <= ROAD_HALF_WIDTH:
 				_road_core[index] = 1
 			# A bridged road leaves the water alone: the deck goes over it.
-			if bridged and _heights[index] < WATER_LEVEL - 0.05:
+			if bridged and _heights[index] < level_of(index) - 0.05:
 				continue
 			var target := _profile_height(profile, near[index].y, span)
 			# On a levelled place the road lies on it: no cut under it.
@@ -1390,7 +1405,7 @@ func _grade_roads(list: Array) -> void:
 		for index in under:
 			if laid[index] != 0:
 				continue
-			if bridged and _heights[index] < WATER_LEVEL - 0.05:
+			if bridged and _heights[index] < level_of(index) - 0.05:
 				continue
 			_heights[index] = minf(_heights[index], float(under[index]) - ROAD_SINK)
 		# RoadSurface lays the carriageway at the profile's height.
@@ -1408,7 +1423,7 @@ func _find_bridges(path: Array, span: float) -> void:
 	var along := 0.0
 	while along <= span:
 		var p := _point_along(path, along)
-		var wet := height_at(p.x, p.z) < WATER_LEVEL - 0.1
+		var wet := height_at(p.x, p.z) < lake_level(p.x, p.z) - 0.1
 		if wet:
 			if start < 0.0:
 				start = along
@@ -1594,7 +1609,7 @@ func _nearest_road_point(point: Vector3) -> Dictionary:
 		var along := span if at_end else clampf(hit.y, 30.0, span - 30.0)
 		var p := _point_along(path, along)
 		var d := Vector2(p.x - point.x, p.z - point.z).length()
-		if d >= best_d or height_at(p.x, p.z) <= WATER_LEVEL + 0.3:
+		if d >= best_d or height_at(p.x, p.z) <= lake_level(p.x, p.z) + 0.3:
 			continue
 		best_d = d
 		var ahead := _point_along(path, minf(span, along + 6.0))
@@ -1686,6 +1701,7 @@ func _drive_path(plan: Array, heading: Vector3) -> Array:
 	var travelled := 0.0
 	var max_turn := step / ROAD_MIN_RADIUS
 	var end: Vector3 = plan[plan.size() - 1]
+	var gained_at := 0.0
 	while travelled < span * 3.0 + 200.0:
 		# How far down the plan we are: the nearest point a little either side
 		# of where we were, never going back.
@@ -1699,6 +1715,12 @@ func _drive_path(plan: Array, heading: Vector3) -> Array:
 				best_d = d
 				best = s
 			s += 1.0
+		if best > progress:
+			gained_at = travelled
+		elif travelled - gained_at > ROAD_MIN_RADIUS * TAU * 0.6:
+			# Circling a spot it cannot turn tightly enough to pass (the plan
+			# doubles back there): on to what comes after it.
+			best = minf(span, progress + step)
 		progress = best
 		var to_end := Vector2(end.x - pos.x, end.z - pos.z).length()
 		if progress >= span - 1.0 or to_end < 10.0:
@@ -1759,7 +1781,7 @@ func _wet_between(a: Vector2, b: Vector2) -> bool:
 	var n := maxi(1, int(a.distance_to(b) / 5.0))
 	for i in n + 1:
 		var p := a.lerp(b, float(i) / float(n))
-		if height_at(p.x, p.y) < WATER_LEVEL + 0.3 or water_depth(p.x, p.y) > 0.0 and not _in_build_site(p.x, p.y):
+		if height_at(p.x, p.y) < lake_level(p.x, p.y) + 0.3 or water_depth(p.x, p.y) > 0.0 and not _in_build_site(p.x, p.y):
 			return true
 		for ring in _no_road:
 			if p.distance_to(ring[0]) < float(ring[1]):
@@ -1784,9 +1806,10 @@ func _route_on(a: Vector3, b: Vector3, lo: Vector2, nx: int, nz: int, grade: flo
 			var x := lo.x + float(ix) * ROUTE_STEP
 			var z := lo.y + float(iz) * ROUTE_STEP
 			var h := height_at(x, z)
-			wet[id] = int(h < WATER_LEVEL + 0.3)
+			var level := lake_level(x, z)
+			wet[id] = int(h < level + 0.3)
 			# Across water the deck or the causeway is level, whatever the bed.
-			heights[id] = maxf(h, WATER_LEVEL + 0.8)
+			heights[id] = maxf(h, level + 0.8)
 			var rough := absf(height_at(x + ROUTE_STEP * 0.5, z) - height_at(x - ROUTE_STEP * 0.5, z)) \
 				+ absf(height_at(x, z + ROUTE_STEP * 0.5) - height_at(x, z - ROUTE_STEP * 0.5))
 			# Rough ground costs more, and a slow wander in the cost makes a road
@@ -1870,9 +1893,13 @@ func _road_profile(path: Array, span: float, floor_h: float = -INF, hold_end: fl
 	var out := PackedFloat32Array()
 	var steps := maxi(2, int(ceil(span / CELL)))
 	var ds := span / float(steps)
+	# Over a raised lake or river the road keeps clear of that, not of the sea.
+	var floors := PackedFloat32Array()
 	for i in steps + 1:
 		var point := _point_along(path, span * float(i) / float(steps))
-		out.append(maxf(floor_h, height_at(point.x, point.z)))
+		var level := lake_level(point.x, point.z)
+		floors.append(maxf(floor_h, level + 0.8) if level > WATER_LEVEL else floor_h)
+		out.append(maxf(floors[i], height_at(point.x, point.z)))
 	var w := maxi(1, int(round(PROFILE_REACH / ds)))
 	for pass_index in 3:
 		var sums := PackedFloat64Array()
@@ -1889,7 +1916,7 @@ func _road_profile(path: Array, span: float, floor_h: float = -INF, hold_end: fl
 			smoothed[i] = float(sums[i + r + 1] - sums[i - r]) / float(2 * r + 1)
 		out = smoothed
 	for i in out.size():
-		out[i] = maxf(out[i], floor_h)
+		out[i] = maxf(out[i], floors[i])
 	var n := out.size() - 1
 	var start_h := _road_level_near(path[0], path)
 	if is_nan(start_h):
@@ -2256,6 +2283,8 @@ func _build_plates(mat: Material) -> void:
 					for ix in range(x0, x1):
 						if _wet(ix, iz):
 							_quad_into(water, ix, iz, ix + 1, iz + 1, WATER_LEVEL - 0.02)
+	if not standing.is_empty():
+		_standing_into(water)
 	_build_sheets(PackedVector3Array(), water)
 
 ## One plate's colour, from where it is and which way it faces: grass, sand,
@@ -2360,6 +2389,49 @@ func _flat_mesh(verts: PackedVector3Array, mat: Material, label: String) -> Mesh
 func _wet(ix: int, iz: int) -> bool:
 	return minf(minf(_heights[_index(ix, iz)], _heights[_index(ix + 1, iz)]),
 		minf(_heights[_index(ix, iz + 1)], _heights[_index(ix + 1, iz + 1)])) < WATER_LEVEL
+
+## The raised lakes and rivers, cell by cell: each corner at its own level, so
+## a river slopes. Where the level drops all at once - at a waterfall - the cell
+## is cut along the lip, the upper water on one side and the lower on the other.
+func _standing_into(out: PackedVector3Array) -> void:
+	for iz in _cells:
+		for ix in _cells:
+			var at := [_index(ix, iz), _index(ix + 1, iz), _index(ix + 1, iz + 1), _index(ix, iz + 1)]
+			var low := INF
+			var high := -INF
+			var wet := false
+			for i: int in at:
+				low = minf(low, standing[i])
+				high = maxf(high, standing[i])
+				wet = wet or _heights[i] < standing[i]
+			if not wet or low <= WATER_LEVEL:
+				continue
+			var x := -half_extent + float(ix) * CELL
+			var z := -half_extent + float(iz) * CELL
+			var corners := [Vector3(x, standing[at[0]], z), Vector3(x + CELL, standing[at[1]], z),
+				Vector3(x + CELL, standing[at[2]], z + CELL), Vector3(x, standing[at[3]], z + CELL)]
+			if high - low < FALL_STEP:
+				for c in [0, 2, 3, 0, 1, 2]:
+					out.append(corners[c])
+				continue
+			for lip in shaper.get("FALLS"):
+				if absf(float(lip.top) - high) > 1.0 or (lip.at as Vector2).distance_to(Vector2(x, z)) > 60.0:
+					continue
+				_cut_at_lip(out, x, z, lip)
+
+## A drop in the water's level bigger than this between neighbours is a fall.
+const FALL_STEP := 1.5
+
+func _cut_at_lip(out: PackedVector3Array, x: float, z: float, lip: Dictionary) -> void:
+	var cell := PackedVector2Array([Vector2(x, z), Vector2(x + CELL, z), Vector2(x + CELL, z + CELL), Vector2(x, z + CELL)])
+	var flow := (lip.flow as Vector2).normalized()
+	var side := flow.orthogonal() * 200.0
+	for part in [[-200.0, float(lip.top)], [200.0, float(lip.foot)]]:
+		var at: Vector2 = lip.at
+		var beyond := PackedVector2Array([at - side, at + side, at + side + flow * part[0], at - side + flow * part[0]])
+		for piece in Geometry2D.intersect_polygons(cell, beyond):
+			for i in Geometry2D.triangulate_polygon(piece):
+				out.append(Vector3(piece[i].x, part[1], piece[i].y))
 
 ## A flat, face-up rectangle of grid cells at height `y`.
 func _quad_into(out: PackedVector3Array, ix0: int, iz0: int, ix1: int, iz1: int, y: float) -> void:
@@ -2466,6 +2538,8 @@ func _toon_ground(ix: int, iz: int, height: float, biome: Biome) -> Color:
 	var color: Color = TOON_GROUND[biome]
 	if height < WATER_LEVEL - 0.3:
 		return TOON_BEACH.darkened(0.2)
+	if not standing.is_empty() and height < level_of(_index(ix, iz)) - 0.3:
+		return color.lerp(TOON_ROCK[biome], 0.7).darkened(0.25)
 	# Sand only right at the water's edge: low ground away from the water is
 	# still grass (the plain round home sits barely above the sea).
 	if height < 0.9 and biome != Biome.SWAMP and biome != Biome.SNOW and _near_water(ix, iz):
@@ -2582,7 +2656,7 @@ func _site_score(p: Vector3, radius: float) -> float:
 		if i > 0:
 			var a := TAU * float(i) / 8.0
 			q += Vector3(cos(a), 0.0, sin(a)) * radius
-		if is_road(q.x, q.z) or height_at(q.x, q.z) < WATER_LEVEL + 0.3:
+		if is_road(q.x, q.z) or height_at(q.x, q.z) < lake_level(q.x, q.z) + 0.3:
 			return -INF
 		var h := height_at(q.x, q.z)
 		lo = minf(lo, h)
@@ -2788,6 +2862,8 @@ func map_image(px_per_cell: int = 2) -> Image:
 			var color: Color
 			if height < WATER_LEVEL - 0.05:
 				color = Color(0.20, 0.42, 0.60).darkened(clampf(-height * 0.08, 0.0, 0.3))
+			elif not standing.is_empty() and height < level_of(_index(ix, iz)) - 0.05:
+				color = Color(0.26, 0.50, 0.68).darkened(clampf((level_of(_index(ix, iz)) - height) * 0.08, 0.0, 0.3))
 			else:
 				color = _face_color(ix, iz, height, normal) if not _plated() \
 					else _map_color(ix, iz, height)

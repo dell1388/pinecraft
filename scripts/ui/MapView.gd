@@ -87,11 +87,11 @@ func _draw() -> void:
 	var fixed := [
 		["Plot", world.get("plot").global_position, Color(0.55, 0.85, 0.50)],
 	]
-	# A map with no buildings (Ostars) has none of the rest.
-	if not WorldMap.is_ostars():
+	# The quarry is the islands' own.
+	if not WorldMap.is_drawn():
 		fixed.append(["Quarry", World.QUARRY_CENTRE, Color(0.80, 0.70, 0.62)])
-	# On Ostars the yards are the traders' (points of interest, below).
-	for extra in [["Sell Yard", null if WorldMap.is_ostars() else world.get("depot"), Color(0.98, 0.80, 0.30)],
+	# On a drawn map the yards are the traders' (points of interest, below).
+	for extra in [["Sell Yard", null if WorldMap.is_drawn() else world.get("depot"), Color(0.98, 0.80, 0.30)],
 			["Hardware Store", world.get("store"), Color(0.55, 0.78, 1.0)],
 			["Vehicle Dealer", world.get("dealer_store"), Color(0.45, 0.9, 0.95)],
 			["Machine Works", world.get("works_store"), Color(0.95, 0.6, 0.35)],

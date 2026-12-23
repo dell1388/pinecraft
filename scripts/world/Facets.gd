@@ -161,7 +161,7 @@ func _needs(x0: int, z0: int, x1: int, z1: int, size: int) -> int:
 			var i := terrain._index(ix, iz)
 			if terrain._road_mask[i] != 0 or _rivers[i] != 0:
 				road = true
-			if terrain._heights[i] < Terrain.WATER_LEVEL:
+			if terrain._heights[i] < terrain.level_of(i):
 				wet = true
 			else:
 				dry = true

@@ -62,15 +62,16 @@ const ORES := [
 ]
 
 var terrain: Terrain
-var land: Ostars
+## The drawn country (Ostars or ThreeSteps).
+var land: RefCounted
 
-func _init(p_terrain: Terrain, p_land: Ostars) -> void:
+func _init(p_terrain: Terrain, p_land: RefCounted) -> void:
 	terrain = p_terrain
 	land = p_land
 
 ## How hard the country is at a point.
 func hardness(x: float, z: float) -> float:
-	var region := land.region_at(x, z)
+	var region: Dictionary = land.region_at(x, z)
 	var h := terrain.height_at(x, z)
 	var hard: float = float(HARD.get(int(region.kind), 1.0))
 	hard += clampf(h / CLIMB, 0.0, CLIMB_MOST)

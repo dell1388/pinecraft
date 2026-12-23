@@ -141,7 +141,7 @@ var _discover_timer: float = 0.0
 func _ground_for_items(p: Vector3) -> float:
 	if network != null and network.contains(p, 2.0):
 		return -INF
-	if absf(p.x) > MAP_HALF or absf(p.z) > MAP_HALF:
+	if absf(p.x) > WorldMap.half() or absf(p.z) > WorldMap.half():
 		return -INF
 	var ground := terrain.height_at(p.x, p.z)
 	if p.y < ground - 1.0 and _on_cave_rock(p):
@@ -337,7 +337,9 @@ func _ready() -> void:
 	await _stage(LOAD_STAGES[2][0], LOAD_STAGES[2][1])
 	await _build_quarry()
 	await _detail("Dropping starmetal into the crater where it fell")
-	if WorldMap.is_ostars():
+	if WorldMap.is_steps():
+		_build_rare_ore()
+	elif WorldMap.is_ostars():
 		_build_kael()
 	else:
 		_build_crater()
@@ -346,7 +348,7 @@ func _ready() -> void:
 	await _build_caves()
 	_lap("cave fields")
 	await _stage(LOAD_STAGES[4][0], LOAD_STAGES[4][1])
-	if WorldMap.is_ostars():
+	if WorldMap.is_drawn():
 		await _detail("Opening the shops, and the traders' yards: Old Bjorn, Dusty and Granny Opal")
 		_build_ostars_places()
 		_build_waysides()
@@ -578,6 +580,9 @@ static func _arterial(angle: float, onward: Array) -> Array:
 ## bridge, and roads that are quicker to drive. The build sites are levelled out
 ## of it first, so a factory floor is never on a slope.
 func _build_terrain() -> void:
+	if WorldMap.is_steps():
+		await _build_steps_terrain()
+		return
 	if WorldMap.is_ostars():
 		await _build_ostars_terrain()
 		return
@@ -789,8 +794,8 @@ func _keep_waysides_clear() -> void:
 				for k in 7:
 					var p := c + back * (float(f.radius) + float(k) * 5.0)
 					terrain.mark_blocked(Vector3(p.x, 0, p.y), 7.0)
-	var at: Vector3 = FOOTBRIDGE[WorldMap.current][0]
-	terrain.mark_blocked(at, 24.0)
+	if FOOTBRIDGE.has(WorldMap.current):
+		terrain.mark_blocked(FOOTBRIDGE[WorldMap.current][0], 24.0)
 
 func _build_waysides() -> void:
 	for w in WAYSIDES:
@@ -805,6 +810,8 @@ func _build_waysides() -> void:
 			var c: Vector2 = f.centre
 			_add_wayside(Wayside.Sort.POND if String(f.kind) == "pond" else Wayside.Sort.FALLS,
 				String(f.name), Vector3(c.x, Terrain.WATER_LEVEL, c.y), 0.0, 0, f)
+	if not FOOTBRIDGE.has(WorldMap.current):
+		return
 	var bridge: Array = FOOTBRIDGE[WorldMap.current]
 	_add_wayside(Wayside.Sort.FOOTBRIDGE, "Old Footbridge", bridge[0], bridge[1], 0)
 
@@ -823,11 +830,12 @@ func _build_map_edge() -> void:
 	bounds.name = "MapEdge"
 	bounds.collision_layer = Layers.WORLD
 	bounds.collision_mask = 0
+	var half := WorldMap.half()
 	for spec in [
-		[Vector3(0, 20.0, -MAP_HALF), Vector3(MAP_HALF * 2.0, 80.0, 2.0)],
-		[Vector3(0, 20.0, MAP_HALF), Vector3(MAP_HALF * 2.0, 80.0, 2.0)],
-		[Vector3(-MAP_HALF, 20.0, 0), Vector3(2.0, 80.0, MAP_HALF * 2.0)],
-		[Vector3(MAP_HALF, 20.0, 0), Vector3(2.0, 80.0, MAP_HALF * 2.0)],
+		[Vector3(0, 20.0, -half), Vector3(half * 2.0, 80.0, 2.0)],
+		[Vector3(0, 20.0, half), Vector3(half * 2.0, 80.0, 2.0)],
+		[Vector3(-half, 20.0, 0), Vector3(2.0, 80.0, half * 2.0)],
+		[Vector3(half, 20.0, 0), Vector3(2.0, 80.0, half * 2.0)],
 	]:
 		var cs := CollisionShape3D.new()
 		var box := BoxShape3D.new()
@@ -840,20 +848,22 @@ func _build_map_edge() -> void:
 ## Ostars: the continent as drawn (see Ostars), with the plot levelled at
 ## home in the middle, roads out to its places (see ostars_roads), rock
 ## outcrops, the rivers, and the lava in Orodruin's crater.
-var ostars: Ostars
+## The drawn country the world is built from: an Ostars or a ThreeSteps, which
+## have the same tables and the same functions. Null on the islands.
+var country: RefCounted
 
 func _build_ostars_terrain() -> void:
 	terrain = Terrain.new()
 	terrain.name = "Terrain"
 	terrain.half_extent = MAP_HALF
 	terrain.noise_seed = 20260929
-	ostars = Ostars.new()
-	ostars.configure(terrain)
+	country = Ostars.new()
+	country.configure(terrain)
 	terrain.reserve_site(Vector3(0, PLOT_GROUND, 0), 56.0)
 	terrain.reserve_clear_square(Vector3(0, PLOT_GROUND, 0), 50.0, PLOT_GROUND, 10.0)
 	# The shops and the traders' yards, each levelled to the lie of its land.
-	for key in Ostars.SITES:
-		terrain.reserve_site(_ostars_site_centre(key), float(Ostars.SITES[key][2]))
+	for key in country.SITES:
+		terrain.reserve_site(_ostars_site_centre(key), float(country.SITES[key][2]))
 	terrain.roads = ostars_roads()
 	terrain.cave_count = 12
 	for zone in Ostars.CAVE_ZONES:
@@ -880,6 +890,55 @@ func _build_ostars_terrain() -> void:
 	landmarks.setup(terrain, 929)
 	add_child(landmarks)
 	await _detail("Filling Mt. Orodruin with lava")
+	_build_volcano()
+
+## Three Steps: the country as drawn (see ThreeSteps), with its lakes standing
+## at their own levels, the falls between them, and the ground laid out for the
+## race tracks and the frontier's places.
+func _build_steps_terrain() -> void:
+	terrain = Terrain.new()
+	terrain.name = "Terrain"
+	terrain.noise_seed = 20261223
+	country = ThreeSteps.new()
+	country.configure(terrain)
+	terrain.reserve_site(Vector3(0, PLOT_GROUND, 0), 56.0)
+	terrain.reserve_clear_square(Vector3(0, PLOT_GROUND, 0), 50.0, PLOT_GROUND, 10.0)
+	for key in country.SITES:
+		terrain.reserve_site(_ostars_site_centre(key), float(country.SITES[key][2]))
+	terrain.roads = ThreeSteps.roads()
+	terrain.works.assign(ThreeSteps.WORKS.duplicate(true))
+	terrain.cave_count = 12
+	for zone in country.CAVE_ZONES:
+		terrain.cave_zones.append({"centre": zone.centre, "radius": zone.radius * 0.92, "count": zone.mouths})
+	_ask_for_waysides()
+	terrain.cache_path = "user://terrain_cache_steps.bin"
+	if staged_load:
+		terrain.loading_hook = _detail
+	add_child(terrain)
+	if not terrain.generated:
+		await terrain.finished_generating
+	await _detail("Walling the edge of the map and building %d bridges" % terrain.bridges.size())
+	_build_map_edge()
+	_build_bridges()
+	_keep_waysides_clear()
+	FrontierBuilder.keep_clear(terrain)
+	Races.keep_clear(terrain)
+	await _detail("Letting the lakes over the falls")
+	for f in ThreeSteps.FALLS:
+		var falls := Waterfall.new()
+		falls.setup(f)
+		add_child(falls)
+	await _detail("Laying %d roads' surfaces, kerbs and markings" % terrain.road_paths.size())
+	var surface := RoadSurface.new()
+	surface.name = "RoadSurface"
+	surface.setup(terrain)
+	add_child(surface)
+	await _detail("Standing up the rock outcrops")
+	landmarks = Landmarks.new()
+	landmarks.name = "Landmarks"
+	landmarks.setup(terrain, 1223)
+	add_child(landmarks)
+	await _detail("Filling Ashmouth with lava")
 	_build_volcano()
 
 ## Ostars' roads: the drive from the plot down to the main street, which runs
@@ -920,17 +979,17 @@ static func _ostars_gate(key: String, radius: float) -> Vector3:
 	var p := c + home * (radius + 7.0)
 	return Vector3(p.x, 0, p.y)
 
-## The lava lake in Orodruin's crater, glowing, and smoke going up off it.
+## The lava lake in the volcano's crater, glowing, and smoke going up off it.
 func _build_volcano() -> void:
 	var node := Node3D.new()
-	node.name = "Orodruin"
-	var c: Vector2 = Ostars.VOLCANO.centre
-	node.position = Vector3(c.x, Ostars.lava_level(), c.y)
+	node.name = "Volcano"
+	var c: Vector2 = country.VOLCANO.centre
+	node.position = Vector3(c.x, country.lava_level(), c.y)
 	add_child(node)
 	var lava := MeshInstance3D.new()
 	lava.name = "Lava"
 	var disc := CylinderMesh.new()
-	var r := float(Ostars.VOLCANO.crater) * 0.78
+	var r := float(country.VOLCANO.crater) * 0.78
 	disc.top_radius = r
 	disc.bottom_radius = r
 	disc.height = 1.0
@@ -985,7 +1044,7 @@ func _build_bridges() -> void:
 ## different trees that both cut into oak, so the map can be varied without the
 ## economy growing a new material for every silhouette.
 func _build_forest() -> void:
-	if WorldMap.is_ostars():
+	if WorldMap.is_drawn():
 		await _build_ostars_forest()
 		return
 	var species := SPECIES
@@ -1040,9 +1099,9 @@ var forester: Forester
 const OSTARS_STOOD := 0.85
 
 func _build_ostars_forest() -> void:
-	await _detail("Working out how wooded Ostars is, region by region, and where the stands are")
-	forester = Forester.new(terrain, ostars, SPECIES)
-	var target := int(Balance.num("world.ostars_tree_count", 20000.0) / OSTARS_STOOD)
+	await _detail("Working out how wooded the country is, region by region, and where the stands are")
+	forester = Forester.new(terrain, country, SPECIES)
+	var target := int((Balance.num("world.steps_tree_count", 26000.0) if WorldMap.is_steps() else Balance.num("world.ostars_tree_count", 20000.0)) / OSTARS_STOOD)
 	var out := [0]
 	await Workers.one(func(): out[0] = forester.grow(target), "forester", _loading_tree())
 	var grown: int = out[0]
@@ -1606,7 +1665,7 @@ func _build_quarry() -> void:
 		{"item": &"ore_gold", "volume": [0.20, 1.4], "embed": [0.45, 0.70]},
 	]
 	var per_ore: int = maxi(1, rock_count / ores.size())
-	if WorldMap.is_ostars():
+	if WorldMap.is_drawn():
 		ores = []
 	else:
 		await _detail("Stocking the quarry with %d kinds of ore, bedded in the pit floor" % ores.size())
@@ -1626,7 +1685,7 @@ func _build_quarry() -> void:
 		rock_fields.append(field)
 
 	var step := 3 if MAP_HALF <= 400.0 else 4
-	if WorldMap.is_ostars():
+	if WorldMap.is_drawn():
 		await _build_ostars_ore(step)
 		return
 	for kind in WILD_ORE:
@@ -1690,11 +1749,11 @@ func _build_crater() -> void:
 ## Ostars' ore and gems, placed by the Prospector: each in its own country,
 ## the better ones in the harder country - higher, steeper, further out.
 func _build_ostars_ore(step: int) -> void:
-	await _detail("Prospecting Ostars: ore and gems by how hard the country is")
+	await _detail("Prospecting: ore and gems by how hard the country is")
 	var sizes := {}
 	for kind in WILD_ORE:
 		sizes[kind.item] = kind
-	var prospector := Prospector.new(terrain, ostars)
+	var prospector := Prospector.new(terrain, country)
 	var found: Array = []
 	await Workers.one(func(): found.append_array(prospector.survey(step)), "prospector", _loading_tree())
 	_lap("prospect")
@@ -1724,10 +1783,10 @@ var trade_posts: Array[TradePost] = []
 ## Where a place on Ostars is levelled round: a trader's whole footprint, or a
 ## shop's lot. Its height is left to the lie of the land (NAN).
 func _ostars_site_centre(key: String) -> Vector3:
-	var at: Array = Ostars.SITES[key]
+	var at: Array = country.SITES[key]
 	var c := Vector3(float(at[0]), NAN, float(at[1]))
 	if key in ["lumber", "metal", "gems"]:
-		var off := Basis(Vector3.UP, Ostars.facing(c.x, c.z)) * TradePost.FOOTPRINT_CENTRE
+		var off := Basis(Vector3.UP, country.facing(c.x, c.z)) * TradePost.FOOTPRINT_CENTRE
 		c.x += off.x
 		c.z += off.z
 	return c
@@ -1746,7 +1805,7 @@ func _build_ostars_places() -> void:
 		if kind.name == "Pine":
 			pine = kind
 	for pair in [["lumber", TradePost.Kind.LUMBER], ["metal", TradePost.Kind.METAL], ["gems", TradePost.Kind.GEMS]]:
-		var at: Array = Ostars.SITES[pair[0]]
+		var at: Array = country.SITES[pair[0]]
 		var tp := TradePost.new()
 		tp.setup(pair[1], manager, quests)
 		tp.ground = func(x: float, z: float) -> float: return terrain.height_at(x, z)
@@ -1755,18 +1814,18 @@ func _build_ostars_places() -> void:
 		if pair[1] == TradePost.Kind.LUMBER and not pine.is_empty():
 			tp.tree_builder = func(form_seed: int) -> Node3D: return _build_tree(pine.merged({"steady": true}), form_seed)
 		tp.position = terrain.place(Vector3(float(at[0]), 0.0, float(at[1])))
-		tp.rotation.y = Ostars.facing(float(at[0]), float(at[1]))
+		tp.rotation.y = country.facing(float(at[0]), float(at[1]))
 		add_child(tp)
 		trade_posts.append(tp)
 	depot = trade_posts[0].yard
 
 func _ostars_shop(node_name: String, id: StringName, key: String) -> Store:
-	var at: Array = Ostars.SITES[key]
+	var at: Array = country.SITES[key]
 	var shop := Store.new()
 	shop.name = node_name
 	shop.setup(manager, plot, 0, id)
 	shop.position = terrain.place(Vector3(float(at[0]), 0.0, float(at[1])))
-	shop.rotation.y = Ostars.facing(float(at[0]), float(at[1]))
+	shop.rotation.y = country.facing(float(at[0]), float(at[1]))
 	add_child(shop)
 	if Settings.flag(&"show_labels"):
 		Nameplate.landmark(shop, shop.store_name, 6.0)
@@ -1804,6 +1863,33 @@ func _build_kael() -> void:
 		add_child(opal)
 		opal.prefill()
 		rock_fields.append(opal)
+
+## Three Steps: starmetal on Ashmouth's upper slopes, and black opal on the
+## island in the High Lake, nowhere else.
+func _build_rare_ore() -> void:
+	for rare in ThreeSteps.RARE:
+		var pool := PackedVector3Array()
+		var x: float = rare.at.x - rare.to
+		while x <= rare.at.x + rare.to:
+			var z: float = rare.at.y - rare.to
+			while z <= rare.at.y + rare.to:
+				var d := Vector2(x, z).distance_to(rare.at)
+				if d >= rare.from and d <= rare.to and terrain.water_depth(x, z) <= 0.0 and not terrain.is_road(x, z):
+					pool.append(terrain.place(Vector3(x, 0.0, z)))
+				z += Terrain.CELL
+			x += Terrain.CELL
+		if pool.is_empty():
+			continue
+		var field := ResourceField.new()
+		field.name = "Rare_%s" % rare.item
+		field.quota = rare.quota
+		field.min_spacing = 8.0
+		field.refill_seconds = rare.refill
+		field.min_present = 1
+		field.setup([{"item": rare.item, "volume": rare.volume, "embed": rare.embed}], _build_rock, _from_pool(pool), _rng.randi())
+		add_child(field)
+		field.prefill()
+		rock_fields.append(field)
 
 ## Diamonds: a few, in one cavern only, the deepest one under the mountains.
 func _build_diamond_cavern() -> void:
@@ -1873,8 +1959,8 @@ func _build_caves() -> void:
 	network = CaveNetwork.new()
 	network.name = "Caves"
 	network.manager = manager
-	var zones: Array = Ostars.CAVE_ZONES if WorldMap.is_ostars() else CAVE_ZONES
-	var links: Array = [] if WorldMap.is_ostars() else CAVE_LINKS
+	var zones: Array = country.CAVE_ZONES if WorldMap.is_drawn() else CAVE_ZONES
+	var links: Array = [] if WorldMap.is_drawn() else CAVE_LINKS
 	await _detail("Planning %d cave networks under the land, and the deep passages between them" % zones.size())
 	await _plan_caves(zones, links)
 	_lap("cave plan")
@@ -1989,10 +2075,10 @@ func points_of_interest() -> Array[Dictionary]:
 	for tp in trade_posts:
 		out.append({"name": tp.title().capitalize(), "kind": "trade", "pos": tp.global_position, "reach": 45.0,
 			"color": Color(0.98, 0.72, 0.35), "known": true})
-	if WorldMap.is_ostars():
+	if WorldMap.is_drawn():
 		# The places on the owner's map: found by going there (each has its
 		# own reach - a forest is found at its edge, not its middle).
-		for place in Ostars.PLACES:
+		for place in country.PLACES:
 			var at := Vector3(float(place[1]), 0.0, float(place[2]))
 			at.y = terrain.height_at(at.x, at.z)
 			out.append({"name": String(place[0]), "kind": "place", "pos": at, "reach": float(place[3]),
@@ -2309,7 +2395,7 @@ func compass_markers() -> Array[Dictionary]:
 		{"name": "Summit Outfitters", "color": Color(0.7, 0.62, 1.0), "where": func():
 			return summit_store.global_position if summit_store != null else null},
 		{"name": "Quarry", "color": Color(0.80, 0.70, 0.62), "where": func():
-			return null if WorldMap.is_ostars() else QUARRY_CENTRE},
+			return null if WorldMap.is_drawn() else QUARRY_CENTRE},
 		{"name": "Home Woods", "color": Color(0.45, 0.80, 0.40), "where": func():
 			return starter_forest if starter_forest != Vector3.INF else null},
 		{"name": "Demo Lines", "color": Color(0.95, 0.55, 0.9), "where": func():
@@ -2538,8 +2624,8 @@ func _keep_grass_off_plot() -> void:
 
 ## The demo lines come and go with their setting.
 func _apply_showcase() -> void:
-	# Not on Ostars: nothing is built there.
-	var wanted := Settings.flag(&"demo_lines") and not WorldMap.is_ostars()
+	# Only on the islands, where there is room made for them.
+	var wanted := Settings.flag(&"demo_lines") and not WorldMap.is_drawn()
 	if wanted and showcase == null:
 		showcase = Showcase.new()
 		showcase.name = "Showcase"
@@ -2860,7 +2946,7 @@ func _rescue_fallen() -> void:
 		var fell := p.y < FELL_OUT_Y or (ground != -INF and p.y < ground - UNDER_GROUND)
 		if not fell:
 			continue
-		var at := Vector3(clampf(p.x, -MAP_HALF, MAP_HALF), 0.0, clampf(p.z, -MAP_HALF, MAP_HALF))
+		var at := Vector3(clampf(p.x, -WorldMap.half(), WorldMap.half()), 0.0, clampf(p.z, -WorldMap.half(), WorldMap.half()))
 		at.y = terrain.height_at(at.x, at.z) + v.spawn_height()
 		v.move_to(Transform3D(Basis.from_euler(Vector3(0, v.global_rotation.y, 0)), at))
 		hud.log_message("the %s fell through the ground - put back on top" % v.display_name.to_lower())

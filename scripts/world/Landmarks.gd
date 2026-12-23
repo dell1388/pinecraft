@@ -66,7 +66,7 @@ func _ready() -> void:
 
 func _place_at(p: Vector3, rng: RandomNumberGenerator) -> void:
 	var ground := terrain.height_at(p.x, p.z)
-	if ground < Terrain.WATER_LEVEL + 1.0:
+	if ground < terrain.lake_level(p.x, p.z) + 1.0:
 		return
 	var biome := terrain.biome_at(p.x, p.z)
 	var kind: Array = KINDS[biome]

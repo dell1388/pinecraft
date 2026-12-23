@@ -137,7 +137,7 @@ static func _paint_row(iz: int, terrain: Terrain, n: int, rows: Array) -> void:
 		var i := iz * n + ix
 		var h := terrain._heights[i]
 		var x := -terrain.half_extent + float(ix) * Terrain.CELL
-		if h < Terrain.WATER_LEVEL - 0.3:
+		if h < terrain.level_of(i) - 0.3:
 			row[ix * 3] = 255
 		elif h < 1.4 and terrain._biomes[i] != Terrain.Biome.SWAMP \
 				and terrain._near_water(mini(ix, n - 2), mini(iz, n - 2)):

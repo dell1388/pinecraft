@@ -5,6 +5,9 @@ extends Node
 ##   godot --headless --path . --fixed-fps 60 scenes/race_probe.tscn -- [vehicle]
 
 func _ready() -> void:
+	# RACE_MAP=steps for another map's tracks.
+	if OS.has_environment("RACE_MAP"):
+		WorldMap.forced = WorldMap.valid(OS.get_environment("RACE_MAP"))
 	var world: World = load("res://scenes/world.tscn").instantiate()
 	world.autosave = false
 	add_child(world)
