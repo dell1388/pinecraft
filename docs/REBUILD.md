@@ -110,10 +110,25 @@ Every car and every other asset is redesigned with new models. **(owner)** What 
 take from Age of Empires III is its **colours and its graphical fidelity**, not its
 style, its period or its shapes. **(owner)**
 
-- Vehicles look like the 1970s. **(owner)** Square steel bodies, two-tone paint,
-  chrome bumpers and grilles, steel wheels, vinyl benches. The pickup is the
-  pattern for the rest. No spoked wheels, brass lamps or running boards: that was
-  the lead's misreading, and the earlier truck pictures are out of date.
+- Vehicles follow the owner's 14-vehicle reference sheet, with the hard lines of a
+  1982 Jeep Comanche. **(owner)** Square cab, slot grille, square lamps, angular
+  arches, black bumpers, steel wheels, matte paint. All the trucks and the buggy
+  wear the one approved front end; no real maker's badge. Work machines are
+  mustard yellow, the bike, quad and buggy olive, trailers dark steel, the pickup
+  red and the stake truck faded red.
+- One source for both the pictures and the game: `assets/models/source/look3/fleet/`.
+  `fleet.py` draws a vehicle; `export.py` writes the game's model from it:
+  `blender -b --factory-startup -P export.py -- pickup`. It reads heights and
+  hinges from `data/vehicles.json`, so export again after changing a row.
+- Which is which: dirtbike = scout bike, quad = ATV, buggy = utility buggy, hauler =
+  stake truck, log_truck = service crane truck, dump_truck = heavy dump truck, loader =
+  wheel loader, crane_truck = mobile crane, trailer = high-cage, mower_trailer = stake
+  utility, log_trailer = timber, dump_trailer = towed dump, low_loader = flatbed.
+- The trucks grew bonnets, so they are longer than on `main` at 4dcebec: hauler 6.4 m
+  (was 5.0), log_truck 6.3 (5.4), dump_truck 7.9 (6.4), pickup 5.4 (4.4). Mass,
+  engine, grip and top speed are unchanged.
+- The timber trailer keeps one rear bogie; the sheet's front dolly axle is left out,
+  because a second fixed axle would drag sideways in every turn. **(proposed)**
 - Tools, machines, signs, shops and clothes match a 1970s backwoods logging country:
   painted steel, corrugated roofs, plywood, hand-painted signs. Timber cabins still
   fit; banners, castles and frontier brass do not. **(proposed)**

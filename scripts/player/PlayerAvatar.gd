@@ -303,11 +303,17 @@ static func seat_hips(v: Node3D) -> Vector3:
 			# The seat pad's top (see VehicleModel._quad), plus the thighs under him.
 			hips = Vector3(0, top + 0.20 + THIGH, 0.1)
 		"buggy":
-			hips = Vector3(-0.35, top + 0.15 + THIGH, 0.3)
+			# Down in the bucket seat, his head under the cage.
+			hips = Vector3(-0.38, top - 0.04 + THIGH, 0.3)
 		_:
 			var cab: Dictionary = spec.get("cab", {})
 			var roof := top + float(Hauler._vec(cab.get("size", [2.3, 0.95, 1.5])).y)
 			hips = Vector3(seat.x, roof - SEATED_HEIGHT - 0.04, seat.z + 0.1)
+			# A look 3 cab is a real one, with a bench and a roof lining.
+			var id := String(spec.get("id", ""))
+			if AssetLook.has(id):
+				var eye := AssetLook.mark(id, "eye")
+				hips = Vector3(eye.x, roof - SEATED_HEIGHT - 0.12, eye.z)
 	return hips - Vector3(0, HIP_HEIGHT, 0)
 
 func _update_tool() -> void:

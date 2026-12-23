@@ -222,6 +222,8 @@ func _run_all() -> void:
 	await _test(&"shop stock stays on the shelf however busy the world gets", test_shop_stock_kept)
 	# --- Item physics (rebuild/items) ---
 	await _test(&"what the player owns is never deleted, however many pieces there are", test_owned_never_recycled)
+	# --- The look ---
+	await _test(&"look 3 vehicles fit their wheels, bed and tailgate", test_look_vehicles)
 	await _test(&"a full bed stays aboard when the driver jumps out at speed", test_full_bed_driver_jumps)
 	await _test(&"a full bed of loose pieces does not stop the truck or burst", test_full_bed_loose_at_speed)
 	await _test(&"a trailer's full bed stays aboard when the driver jumps out at speed", test_full_trailer_driver_jumps)
@@ -6275,7 +6277,8 @@ func test_trailer_train() -> void:
 	var truck := Hauler.new()
 	truck.setup(manager, 0, &"hauler")
 	world.add_child(truck)
-	truck.global_position = Vector3(0, truck.spawn_height(), -10.0)
+	# Far enough up that the last trailer's own starting place is clear.
+	truck.global_position = Vector3(0, truck.spawn_height(), -14.0)
 	var first := Hauler.new()
 	first.setup(manager, 0, &"trailer")
 	world.add_child(first)
@@ -9023,6 +9026,73 @@ func test_bjorns_tree() -> void:
 		if tp.keeper.state == &"work":
 			break
 	check(tp.keeper.state == &"work", "Old Bjorn did not go back to work (%s)" % tp.keeper.state)
+	done()
+
+# --- The look ---------------------------------------------------------------
+
+## The new models are built from the same numbers as the colliders; this says
+## so if either one moves without the other being rebuilt.
+func test_look_vehicles() -> void:
+	_setup(false)
+	var seen := 0
+	for key: StringName in GameData.vehicles:
+		var id := String(key)
+		if not AssetLook.has(id):
+			continue
+		seen += 1
+		var v := Hauler.new()
+		v.setup(manager, 0, StringName(id))
+		world.add_child(v)
+		v.global_position = Vector3(float(seen) * 12.0, v.spawn_height(), 0)
+		await step(5)
+		var parts := AssetLook.parts(id)
+		check(parts.has("Body") and parts.has("Wheel"), "%s is missing its body or wheel" % id)
+		check(v._wheels.size() == v.wheel_offsets.size(), "%s has %d wheel models" % [id, v._wheels.size()])
+		var wheel: AABB = (parts["Wheel"] as Mesh).get_aabb()
+		check_near(wheel.size.x * 0.5, v.wheel_radius, 0.04, "%s wheel radius" % id)
+		check_near(wheel.size.y, v.wheel_width, 0.06, "%s wheel width" % id)
+		if v.bed_kind == &"sides":
+			check(v._tailgate_mesh != null, "%s has no tailgate" % id)
+			var gate: AABB = (parts["Tailgate"] as Mesh).get_aabb()
+			check_near(gate.size.y, v.wall_height, 0.08, "%s tailgate height" % id)
+		if v.bed_kind == &"tub":
+			var tub: AABB = (parts["Tub"] as Mesh).get_aabb()
+			check(v._tub_mesh != null and tub.size.z > v.bed_length and tub.size.x > v.bed_half_width * 2.0, "%s: the tub is smaller than its load" % id)
+		if v.has_ramps():
+			var ramp: AABB = (parts["Gate" if v.bed_kind == &"gate" else "Ramp"] as Mesh).get_aabb()
+			check(v.ramp_meshes.size() == v.ramp_xs().size(), "%s has %d ramps" % [id, v.ramp_meshes.size()])
+			check_near(ramp.end.z, v.ramp_length(), 0.12, "%s ramp length" % id)
+			check_near(ramp.size.x, v.ramp_width(), 0.15, "%s ramp width" % id)
+		if v.is_trailer:
+			check(v._stand_mesh != null, "%s has no leg to stand on" % id)
+		if v.loader != null:
+			check(v.loader._arms.size() == 1 and parts.has("Bucket"), "%s has no arms or bucket" % id)
+			# Its arms end where the bucket hangs.
+			var reach: AABB = (parts["Arms"] as Mesh).get_aabb()
+			check_near(-reach.position.z, v.loader.arm_length, 0.15, "%s arm length" % id)
+			check_near((parts["Bucket"] as Mesh).get_aabb().size.x, v.loader.width, 0.2, "%s bucket width" % id)
+		# The body sits on the ground it was drawn on, not in it.
+		var hull: AABB = (parts["Body"] as Mesh).get_aabb()
+		check(hull.position.y > -(v.wheel_radius - v._lowest_wheel_y() + Hauler.SAG), "%s's body reaches into the ground" % id)
+		if v.closed_cab():
+			# Behind the windscreen and in front of the bed, driver and camera both.
+			var eye := v.eye_point()
+			var hips := PlayerAvatar.seat_hips(v)
+			var cab := Hauler._vec(v.spec.cab.size)
+			var back := float(v.spec.cab.z) + cab.z * 0.5
+			check(eye.z < back and eye.z > back - 0.8, "%s: the eyes are not in the cab (z %.2f)" % [id, eye.z])
+			check(absf(hips.z - eye.z) < 0.2 and absf(hips.x - eye.x) < 0.1, "%s: the driver is not where the eyes are" % id)
+		var tris := 0
+		for part: String in parts:
+			var mesh := parts[part] as ArrayMesh
+			var n := v.wheel_offsets.size() if part == "Wheel" else 1
+			for i in mesh.get_surface_count():
+				tris += mesh.surface_get_array_index_len(i) / 3 * n
+				var name := mesh.surface_get_name(i)
+				check(AssetLook.material(name) != null and not name.is_empty(), "%s has a surface with no material name" % id)
+		check(tris <= 25000, "%s is %d triangles, over the 25k budget" % [id, tris])
+		v.queue_free()
+	check_eq(seen, GameData.vehicles.size(), "vehicles with a look 3 model")
 	done()
 
 # --- Survival and trucks --------------------------------------------------------

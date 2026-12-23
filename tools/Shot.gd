@@ -17,6 +17,9 @@ func _ready() -> void:
 	add_child(world)
 	for i in 30:
 		await get_tree().process_frame
+	# Hidden away, it must not wait on a screen that never asks for a frame.
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 0
 	var shot: String = args.get("shot", "home")
 	await call("shot_" + shot)
 	get_tree().quit()
@@ -1560,9 +1563,6 @@ func shot_ingame() -> void:
 ## Heat, cold, hunger and rough country: the cab view, the desert, a rest in
 ## the sun, and the grocery.
 func shot_survival() -> void:
-	# Hidden away, it must not wait on a screen that never asks for a frame.
-	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
-	Engine.max_fps = 0
 	var land := world.terrain
 	var spot := Vector3.INF
 	for ring in range(300, 2600, 40):
@@ -1801,3 +1801,85 @@ func _land_spots() -> Array:
 	out.append(["sunset", Vector3(-150, 3.0, 40), Vector3(150, 6, 150), 20.4])
 	out.append(["night", Vector3(60, 3.0, 120), Vector3(0, 2, 0), 23.5])
 	return out
+
+## The whole fleet parked on open ground, then somebody at the wheel of each
+## closed cab: from the door side, and from the driver's own eyes.
+func shot_fleet() -> void:
+	world.hud.visible = false
+	RenderingServer.render_loop_enabled = false
+	var t := world.terrain
+	# The flattest dry ground about, off the road.
+	var best := INF
+	var at := Vector3.ZERO
+	for gx in range(-400, 401, 20):
+		for gz in range(-400, 401, 20):
+			var low := INF
+			var high := -INF
+			var bad := false
+			for dx in range(-24, 25, 8):
+				for dz in range(-18, 19, 6):
+					var h := t.height_at(gx + dx, gz + dz)
+					low = minf(low, h)
+					high = maxf(high, h)
+					bad = bad or t.is_road(gx + dx, gz + dz) or t.water_depth(gx + dx, gz + dz) > 0.0
+			if not bad and high - low < best:
+				best = high - low
+				at = Vector3(gx, low, gz)
+	print("fleet at ", at, " flat to ", best)
+	world.player.global_position = at + Vector3(0, 1, 30)
+	for i in 60:
+		await get_tree().physics_frame
+	var rows := [["dirtbike", "quad", "buggy", "pickup", "mower_trailer", "trailer"], ["hauler", "log_truck", "dump_truck", "loader"], ["crane_truck", "dump_trailer", "low_loader", "log_trailer"]]
+	var gaps := [4.6, 6.0, 7.0]
+	var parked := {}
+	for r in rows.size():
+		for k in (rows[r] as Array).size():
+			var v := Hauler.new()
+			v.setup(world.manager, 0, StringName(rows[r][k]))
+			v.terrain = t
+			world.add_child(v)
+			var x: float = at.x + (float(k) - (rows[r].size() - 1) * 0.5) * gaps[r]
+			var z: float = at.z + 11.0 - 11.0 * r
+			v.global_transform = Transform3D(Basis(Vector3.UP, PI + 0.5), Vector3(x, t.height_at(x, z) + v.spawn_height() + 0.1, z))
+			parked[rows[r][k]] = v
+	for i in 120:
+		await get_tree().physics_frame
+	await _draw_now("fleet", at + Vector3(-9, 9.5, 29), at + Vector3(0, 0.5, 2))
+	for id in String(args.get("ids", "pickup,hauler,crane_truck,loader,buggy,quad,dirtbike")).split(","):
+		var v: Hauler = parked[id]
+		world.hauler = v
+		world.drive(v)
+		for i in 40:
+			await get_tree().physics_frame
+		var f := v.global_transform
+		var seat := f * v.eye_point()
+		await _draw_now("drive_" + id, seat + f.basis * Vector3(-3.6, 0.5, -1.8), seat + f.basis * Vector3(0, -0.4, 0))
+		# The game's own first-person view.
+		Settings.set_value(&"drive_first_person", true)
+		for i in 20:
+			await get_tree().process_frame
+		await _draw_now("eyes_" + id)
+		Settings.set_value(&"drive_first_person", false)
+		world.player.exit_vehicle()
+
+## Draws at once, from `from` toward `to`, or from the player's own camera.
+func _draw_now(name: String, from := Vector3.INF, to := Vector3.ZERO) -> void:
+	var cam: Camera3D = null
+	if from != Vector3.INF:
+		cam = Camera3D.new()
+		world.add_child(cam)
+		cam.fov = 50.0
+		cam.look_at_from_position(from, to)
+		cam.make_current()
+		await get_tree().process_frame
+		cam.make_current()
+	else:
+		world.player.camera.make_current()
+	for i in 6:
+		RenderingServer.force_draw(false)
+	var img := get_viewport().get_texture().get_image()
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("user://shots"))
+	img.save_png("user://shots/%s.png" % name)
+	print("saved ", name)
+	if cam != null:
+		cam.queue_free()

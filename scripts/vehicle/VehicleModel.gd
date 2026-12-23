@@ -21,6 +21,9 @@ const HEADLIGHT := Color(1.0, 0.95, 0.75)
 const TAIL := Color(1.0, 0.15, 0.1)
 
 static func dress(v: Hauler) -> void:
+	if AssetLook.has(String(v.vehicle_id)):
+		_look(v)
+		return
 	var g := Greeble.new()
 	g.layer_step = LAYER
 	match v.style:
@@ -63,6 +66,48 @@ static func dress(v: Hauler) -> void:
 		g.block(Vector3(0.16, 0.08, 0.06), h + Vector3(0, 0.02, -0.02), STEEL)
 	v.add_child(g.instance("Body"))
 	_wheels(v)
+
+## A vehicle with a model of its own (see AssetLook): the hull, whatever moves
+## on it (tailgate, tub, ramps, a trailer's leg), and the wheels. Built from
+## the same row of vehicles.json as the colliders.
+static func _look(v: Hauler) -> void:
+	var id := String(v.vehicle_id)
+	v.add_child(AssetLook.part(id, "Body", v.paint))
+	var gate := AssetLook.part(id, "Tailgate", v.paint)
+	if gate != null:
+		gate.position = Vector3(0, v.bed_floor, v.bed_back + 0.12)
+		v._tailgate_mesh = gate
+		v.add_child(gate)
+	var tub := AssetLook.part(id, "Tub", v.paint)
+	if tub != null:
+		v._tub_mesh = tub
+		v.add_child(tub)
+	v._stand_mesh = AssetLook.part(id, "Stand", v.paint)
+	if v._stand_mesh != null:
+		v.add_child(v._stand_mesh)
+	if v.has_ramps():
+		v.ramp_meshes.clear()
+		for x in v.ramp_xs():
+			var ramp := AssetLook.part(id, "Gate" if v.bed_kind == &"gate" else "Ramp", v.paint)
+			v.add_child(ramp)
+			v.ramp_meshes.append(ramp)
+	if AssetLook.has_mark(id, "smoke"):
+		v._smoke = _smoke(AssetLook.mark(id, "smoke"))
+		v.add_child(v._smoke)
+	var twins := AssetLook.parts(id).has("WheelRear")
+	for offset in v.wheel_offsets:
+		var o: Vector3 = offset
+		# The back axles of a heavy truck carry two tyres a side.
+		var wheel := AssetLook.part(id, "WheelRear" if twins and o.z > 0.0 else "Wheel", v.paint)
+		wheel.position = Vector3(o.x + signf(o.x) * 0.12, o.y, o.z)
+		wheel.rotation = wheel_turn(o)
+		v.add_child(wheel)
+		v._wheels.append(wheel)
+
+## How a wheel mesh, which stands on its Y with its outer face up, is laid on
+## its axle: the outer face outward, on whichever side it is.
+static func wheel_turn(offset: Vector3) -> Vector3:
+	return Vector3(0, 0, -PI * 0.5 if offset.x > 0.0 else PI * 0.5)
 
 # --- Bodies ----------------------------------------------------------------
 
@@ -206,6 +251,7 @@ static func _smoke(at: Vector3) -> CPUParticles3D:
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.albedo_texture = _puff()
 	m.vertex_color_use_as_albedo = true
 	q.material = m
 	p.mesh = q
@@ -225,6 +271,20 @@ static func _smoke(at: Vector3) -> CPUParticles3D:
 	ramp.set_color(1, Color(0.25, 0.25, 0.25, 0.0))
 	p.color_ramp = ramp
 	return p
+
+## A soft round puff, so smoke has no corners.
+static func _puff() -> Texture2D:
+	var fade := Gradient.new()
+	fade.set_color(0, Color.WHITE)
+	fade.set_color(1, Color(1, 1, 1, 0))
+	var t := GradientTexture2D.new()
+	t.gradient = fade
+	t.width = 32
+	t.height = 32
+	t.fill = GradientTexture2D.FILL_RADIAL
+	t.fill_from = Vector2(0.5, 0.5)
+	t.fill_to = Vector2(1.0, 0.5)
+	return t
 
 static func _trailer(v: Hauler, g: Greeble) -> void:
 	var size := v.body_size
