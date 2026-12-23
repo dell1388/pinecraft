@@ -250,6 +250,7 @@ func _run_all() -> void:
 	await _test(&"desert heat boils an engine without advanced cooling", test_trail_heat)
 	await _test(&"deep water floods the engine, and it can back out", test_trail_flood)
 	await _test(&"snow is slick without chains", test_trail_chains)
+	await _test(&"an ice road is slippery and chains grip it", test_ice_road)
 	await _test(&"overheated, you sit down until you cool off", test_vitals_heat)
 	await _test(&"shade, water, hat and cloak keep you cool", test_vitals_cooling)
 	await _test(&"cold slows you, fire and jackets warm you", test_vitals_cold)
@@ -9184,6 +9185,65 @@ func test_trail_chains() -> void:
 	truck.set_parts({})
 	await step(10)
 	check_near(truck.grip_scale(), plain, 0.0001, "bare mountain ground changed the grip")
+	_drop_land(land)
+	done()
+
+func test_ice_road() -> void:
+	_setup(false)
+	# Of the real tracks, the Ice Run and nothing else.
+	var icy := Frontier.ISLES.filter(func(w: Dictionary) -> bool: return String(w.get("style", "")) == "ice")
+	check(icy.size() == 1 and icy[0].name == "Frostreach Ice Run", "the ice roads are %s" % [icy.map(func(w: Dictionary) -> String: return w.name)])
+	var land := _fake_land(Terrain.Biome.SNOW)
+	land.road = true
+	var line := [Vector3(250, 0, 350), Vector3(250, 0, 150)]
+	land.road_paths.append({"path": line, "style": "dirt"})
+	var truck := _trail_truck(land)
+	var plain := truck.grip_scale()
+	await step(30)
+	check_near(truck.grip_scale(), plain, 0.0001, "a dirt road through snow is slick")
+	land.road_paths.clear()
+	land.road_paths.append({"path": line, "style": "ice"})
+	check(land.is_ice_road(254, 200) and not land.is_ice_road(262, 200) and not land.is_ice_road(250, 380),
+		"the ice is not where its road is")
+	await step(20)
+	check_near(truck.grip_scale(), plain * TruckTrail.ICE_ROAD_GRIP, 0.001, "the ice road is not slick")
+	truck.set_parts({&"snow_chains": 2})
+	await step(20)
+	check(truck.grip_scale() >= plain, "chains do not grip the ice road")
+	# The road laid there is one that boots slip on; other roads are not.
+	for style: String in ["ice", "track"]:
+		land.road_paths.clear()
+		land.road_paths.append({"path": line, "style": style})
+		var surface := RoadSurface.new()
+		surface.setup(land)
+		world.add_child(surface)
+		var body := surface.get_node_or_null("IceBody" if style == "ice" else "RoadBody")
+		check(body != null and body.has_meta(&"slippery") == (style == "ice"), "%s road underfoot is wrong" % style)
+		surface.free()
+	# A circuit's road closes on itself, with no gap where it began.
+	var ring: Array = []
+	for k in 41:
+		ring.append(Vector3(250 + cos(TAU * k / 40.0) * 45.0, 0, 250 + sin(TAU * k / 40.0) * 45.0))
+	ring[40] = ring[0]
+	land.road_paths.clear()
+	land.road_paths.append({"path": ring, "style": "ice"})
+	var round_it := RoadSurface.new()
+	round_it.setup(land)
+	world.add_child(round_it)
+	await step(2)
+	var missed := 0
+	var length := land._path_length(ring)
+	for k in 60:
+		var p := land._point_along(ring, fposmod(length - 3.0 + k * 0.1, length))
+		var out := Vector3(p.x - 250.0, 0, p.z - 250.0).normalized()
+		for off in [-4.5, 0.0, 4.5]:
+			var q: Vector3 = p + out * float(off)
+			var hit := world.get_world_3d().direct_space_state.intersect_ray(
+				PhysicsRayQueryParameters3D.create(q + Vector3(0, 5, 0), q - Vector3(0, 5, 0), Layers.WORLD))
+			if hit.is_empty() or not (hit.collider as Node).has_meta(&"slippery"):
+				missed += 1
+	check(missed == 0, "the ice has a gap where the circuit closes (%d of 180)" % missed)
+	round_it.free()
 	_drop_land(land)
 	done()
 

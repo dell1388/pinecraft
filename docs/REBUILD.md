@@ -97,8 +97,9 @@ of 53 kg logs moved them up to 0.22 m.
   race starts. In a multiplayer race everyone may start together, and results are
   shown by bracket. **(proposed)**
 - Tracks: Redsand Raceway (desert circuit), Spine Hillclimb, Frostreach Ice Run,
-  Greenwood Sprint. **(proposed)** The last two are single runs, end to end, with
-  no five-lap race; whether that will do is a question for the owner.
+  Greenwood Sprint. **(proposed)** The Ice Run is real, slippery ice, so snow
+  chains matter there; Greenwood Sprint and Spine Hillclimb are single runs, end to
+  end, with no five-lap race. **(owner)**
 
 Built so far: the seven places and the collapsed bridge, five groves of valuable
 wood, the four tracks with their races, ghosts and boards.
