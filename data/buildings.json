@@ -366,7 +366,7 @@
       "size": [
         4,
         1,
-        6
+        8
       ],
       "blurb": "Spawns your hauler, and brings it back when it is lost.",
       "vehicle": "hauler"
@@ -406,7 +406,7 @@
       "size": [
         4,
         1,
-        6
+        7
       ],
       "blurb": "Spawns your pickup. Brings it back when it is lost."
     },
@@ -445,7 +445,7 @@
       "size": [
         4,
         1,
-        8
+        9
       ],
       "blurb": "Spawns your dump truck. Brings it back when it is lost."
     },
@@ -521,7 +521,7 @@
       "vehicle": "low_loader",
       "cost": 14000,
       "size": [
-        4,
+        5,
         1,
         10
       ],
