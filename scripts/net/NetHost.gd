@@ -580,4 +580,5 @@ func _view_of(p: Player) -> Dictionary:
 	if p.driving() and is_instance_valid(p.vehicle):
 		veh = int(_ids.get(_key_of(p.vehicle, "v"), -1))
 	return {"t": "view", "prompt": p.last_prompt, "slot": p.selected_slot, "veh": veh, "pas": p.passenger,
-		"carry": [p.carried_count(), p.carried_volume()], "drag": p.dragged != null}
+		"carry": [p.carried_count(), p.carried_volume()], "drag": p.dragged != null,
+		"pace": snappedf(p.drag_pace(), 0.01)}
