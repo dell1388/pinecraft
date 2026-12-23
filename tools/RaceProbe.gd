@@ -50,7 +50,7 @@ func _ready() -> void:
 		var slide := 0.0
 		var sideways := 0
 		var widest := 0.0
-		while started and not t.racers.is_empty() and ticks < 60 * 90:
+		while started and not t.racers.is_empty() and ticks < 60 * 150:
 			# Aim up the road, slower into bends.
 			var best := INF
 			var p := v.global_position
