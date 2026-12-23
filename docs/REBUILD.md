@@ -70,6 +70,12 @@ of 53 kg logs moved them up to 0.22 m.
   its engine. **(owner)**
 - Race tracks and time trials, against friends or your own best, one lap or
   five, with a ghost car of your best lap and leaderboards. **(owner)**
+- A separate bracket for each type of car, and within each type for each engine
+  level. **(owner)** So a time only ever ranks against the same car with the same
+  engine: the key is track, laps, vehicle id and engine level, for leaderboards,
+  best times and ghosts alike. The engine level is the one fitted when the race
+  starts. In a multiplayer race everyone may start together, and results are
+  shown by bracket. **(proposed)**
 - Tracks: Redsand Raceway (desert circuit), Spine Hillclimb, Frostreach Ice Run,
   Greenwood Sprint. **(proposed)**
 
