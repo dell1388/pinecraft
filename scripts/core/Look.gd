@@ -76,6 +76,15 @@ static func material(name: String, paint := Color.WHITE) -> StandardMaterial3D:
 			m.metallic = 0.7
 			m.roughness = 0.36
 			_bump(m, "iron_n", 0.5)
+		"chrome":
+			m.albedo_color = Color("#d9dcdd")
+			m.metallic = 1.0
+			m.roughness = 0.16
+			_bump(m, "iron_n", 0.12)
+		"glassy":
+			m.albedo_color = Color("#8fa3ad")
+			m.metallic = 0.9
+			m.roughness = 0.06
 		"rubber":
 			m.albedo_color = Color("#23211f")
 			m.roughness = 0.88
@@ -87,9 +96,9 @@ static func material(name: String, paint := Color.WHITE) -> StandardMaterial3D:
 			m.albedo_texture = _texture(tex)
 			m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 			m.roughness = 0.86
-			_bump(m, tex + "_n", 1.0)
+			_bump(m, tex + "_n", 0.3 if painted else 1.0)
 			if painted:
-				m.roughness = 0.42
+				m.roughness = 0.4
 				m.metallic_specular = 0.55
 				m.vertex_color_is_srgb = true
 				if name == "paint":
