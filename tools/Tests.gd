@@ -225,6 +225,21 @@ func _run_all() -> void:
 	await _test(&"one stick of TNT sets off the rest, and throws you far", test_tnt_chain)
 	await _test(&"full automated base stays in budget", test_full_base)
 
+	# --- Survival and trucks
+	await _test(&"rough country leaves ordinary driving exactly alone", test_trail_neutral)
+	await _test(&"sand: slow, bogs down, comes free by itself", test_trail_sand)
+	await _test(&"dune tires and roads: sand is no trouble", test_trail_dune_tires)
+	await _test(&"desert heat boils an engine without advanced cooling", test_trail_heat)
+	await _test(&"deep water floods the engine, and it can back out", test_trail_flood)
+	await _test(&"snow is slick without chains", test_trail_chains)
+	await _test(&"overheated, you sit down until you cool off", test_vitals_heat)
+	await _test(&"shade, water, hat and cloak keep you cool", test_vitals_cooling)
+	await _test(&"cold slows you, fire and jackets warm you", test_vitals_cold)
+	await _test(&"hungry, you work at a fifth of the speed", test_vitals_hunger)
+	await _test(&"the grocery sells food you can eat", test_grocery)
+	await _test(&"heat, hunger and food are saved, and old saves load", test_vitals_save)
+	await _test(&"driving from the cab, and back to behind", test_cab_view)
+
 	_say("")
 	if _failures.is_empty():
 		_say("PASS - %d checks" % _checks)
@@ -8646,4 +8661,400 @@ func test_bjorns_tree() -> void:
 		if tp.keeper.state == &"work":
 			break
 	check(tp.keeper.state == &"work", "Old Bjorn did not go back to work (%s)" % tp.keeper.state)
+	done()
+
+# --- Survival and trucks --------------------------------------------------------
+
+## Flat land that is whatever a test says it is.
+class FakeLand extends Terrain:
+	var biome: Terrain.Biome = Terrain.Biome.WOODLAND
+	var road := false
+	var deep := 0.0
+	var deep_from := -INF       ## water only beyond this far along -Z
+	func height_at(_x: float, _z: float) -> float:
+		return 0.0
+	func biome_at(_x: float, _z: float) -> Terrain.Biome:
+		return biome
+	func water_depth(_x: float, z: float) -> float:
+		return deep if -z > deep_from else 0.0
+	func is_road(_x: float, _z: float) -> bool:
+		return road
+	func in_clear_zone(_x: float, _z: float, _pad: float = 0.0) -> bool:
+		return false
+
+func _fake_land(biome: Terrain.Biome) -> FakeLand:
+	var land := FakeLand.new()
+	land.biome = biome
+	Climate.terrain = land
+	Climate.sun = null
+	return land
+
+func _drop_land(land: FakeLand) -> void:
+	Climate.terrain = null
+	_teardown()
+	land.free()
+
+func _trail_truck(land: Terrain) -> Hauler:
+	# Room to drive: the usual ground is only 90 m across.
+	var wide := StaticBody3D.new()
+	wide.collision_layer = Layers.WORLD
+	var shape := CollisionShape3D.new()
+	var slab := BoxShape3D.new()
+	slab.size = Vector3(900, 2, 900)
+	shape.shape = slab
+	wide.add_child(shape)
+	wide.position.y = -1.0
+	world.add_child(wide)
+	var truck := Hauler.new()
+	truck.setup(manager, 0)
+	truck.terrain = land
+	truck.position = Vector3(250, truck.spawn_height(), 250)
+	world.add_child(truck)
+	truck.driver = Node3D.new()
+	world.add_child(truck.driver)
+	return truck
+
+func test_trail_neutral() -> void:
+	# The same drive twice, with the rough-country code and with it switched
+	# off (no land under it): the truck ends in the same place to the millimetre.
+	var ends: Array = []
+	var land := _fake_land(Terrain.Biome.WOODLAND)
+	# (The very first drive after starting up is a hair different: not counted.)
+	for on in [false, true, false]:
+		_setup(false)
+		var truck := _trail_truck(land if on else null)
+		await step(60)
+		Input.action_press("move_forward")
+		await step(150)
+		Input.action_press("move_left")
+		await step(40)
+		Input.action_release("move_left")
+		Input.action_release("move_forward")
+		check(truck.trail.grip == 1.0 and truck.trail.speed == 1.0, "ordinary ground changes the driving")
+		check(not truck.trail.dead() and truck.trail.line() == "", "the truck is in trouble on ordinary ground")
+		ends.append([truck.global_position, truck.linear_velocity])
+	check((ends[1][0] as Vector3).distance_to(Vector3(250, ends[1][0].y, 250)) > 10.0, "the truck did not drive")
+	check_near((ends[1][0] as Vector3).distance_to(ends[2][0]), 0.0, 0.0001, "it does not drive as it did")
+	check_near((ends[1][1] as Vector3).distance_to(ends[2][1]), 0.0, 0.0001, "its speed is not what it was")
+	_drop_land(land)
+	done()
+
+func test_trail_sand() -> void:
+	_setup(false)
+	var land := _fake_land(Terrain.Biome.DESERT)
+	var truck := _trail_truck(land)
+	truck.trail.rng.seed = 4
+	truck.trail._next_bog = 999.0
+	await step(60)
+	Input.action_press("move_forward")
+	await step(200)
+	var pace := truck.linear_velocity.length()
+	check(pace > 2.0 and pace < truck.max_speed * TruckTrail.SAND_SPEED * 1.15, "on sand it does %.1f m/s" % pace)
+	truck.trail._next_bog = 0.01
+	await step(3)
+	check(truck.trail.stuck > 0.0, "it never bogged down")
+	await step(50)
+	check(truck.linear_velocity.length() < pace * 0.4, "stuck, it still does %.1f m/s" % truck.linear_velocity.length())
+	await step(90)
+	check_eq(truck.trail.stuck, 0.0, "still stuck after two seconds")
+	await step(120)
+	check(truck.linear_velocity.length() > pace * 0.7, "it did not get going again (%.1f)" % truck.linear_velocity.length())
+	Input.action_release("move_forward")
+	_drop_land(land)
+	done()
+
+func test_trail_dune_tires() -> void:
+	_setup(false)
+	var land := _fake_land(Terrain.Biome.DESERT)
+	var truck := _trail_truck(land)
+	truck.trail._next_bog = 0.0
+	truck.set_parts({&"dune_tires": 2})
+	await step(60)
+	Input.action_press("move_forward")
+	await step(200)
+	check(truck.trail.speed == 1.0 and truck.trail.grip == 1.0, "dune tires still struggle on sand")
+	check_eq(truck.trail.stuck, 0.0, "bogged down on dune tires")
+	truck.set_parts({})
+	land.road = true
+	await step(20)
+	check(truck.trail.speed == 1.0 and truck.trail.stuck == 0.0, "a desert road drives like sand")
+	Input.action_release("move_forward")
+	_drop_land(land)
+	done()
+
+func test_trail_heat() -> void:
+	_setup(false)
+	var land := _fake_land(Terrain.Biome.DESERT)
+	land.road = true
+	var truck := _trail_truck(land)
+	await step(30)
+	truck.trail.heat = 0.99
+	Input.action_press("move_forward")
+	await step(120)
+	check(truck.trail.boiled, "the engine never boiled over (%.2f)" % truck.trail.heat)
+	await step(500)
+	check(truck.linear_velocity.length() < 1.0, "it drives on with the engine boiled over (%.1f)" % truck.linear_velocity.length())
+	await step(60 * 12)
+	check(not truck.trail.boiled, "it never cooled down")
+	await step(60)
+	check(truck.linear_velocity.length() > 1.0, "cooled down, it does not drive")
+	truck.set_parts({&"cooling": 2})
+	truck.trail.heat = 0.9
+	await step(60)
+	check(truck.trail.heat < 0.9, "advanced cooling does not keep up")
+	Input.action_release("move_forward")
+	_drop_land(land)
+	done()
+
+func test_trail_flood() -> void:
+	_setup(false)
+	var land := _fake_land(Terrain.Biome.WOODLAND)
+	var truck := _trail_truck(land)
+	# A ford is fine; a stream is not.
+	land.deep = 0.45
+	await step(60)
+	Input.action_press("move_forward")
+	await step(40)
+	check(not truck.trail.flooded, "a ford floods the engine")
+	land.deep = 1.6
+	land.deep_from = -truck.global_position.z + 8.0
+	await step(240)
+	check(truck.trail.flooded, "deep water does not flood the engine")
+	check(truck.linear_velocity.length() < 1.0, "it drives on under water (%.1f)" % truck.linear_velocity.length())
+	Input.action_release("move_forward")
+	Input.action_press("move_back")
+	await step(60 * 8)
+	Input.action_release("move_back")
+	check(not truck.trail._under, "it could not back out")
+	await step(60 * 5)
+	check(not truck.trail.flooded, "the engine never dried out")
+	_drop_land(land)
+	done()
+
+func test_trail_chains() -> void:
+	_setup(false)
+	var land := _fake_land(Terrain.Biome.SNOW)
+	var truck := _trail_truck(land)
+	var plain := truck.grip_scale()
+	await step(30)
+	check_near(truck.grip_scale(), plain * TruckTrail.SNOW_GRIP, 0.001, "snow is not slick")
+	truck.set_parts({&"snow_chains": 2})
+	await step(10)
+	check(truck.grip_scale() > plain, "chains do not grip snow")
+	land.biome = Terrain.Biome.MOUNTAIN
+	await step(10)
+	check(truck.grip_scale() > plain, "chains do not help in the mountains")
+	truck.set_parts({})
+	await step(10)
+	check_near(truck.grip_scale(), plain, 0.0001, "bare mountain ground changed the grip")
+	_drop_land(land)
+	done()
+
+func test_vitals_heat() -> void:
+	_setup()
+	var land := _fake_land(Terrain.Biome.DESERT)
+	var p := _make_player()
+	world.add_child(p)
+	await step(30)
+	var v := PlayerState.vitals
+	check(p.survival.air > 0.7, "the desert is not hot (%.2f)" % p.survival.air)
+	check(v.heat > 0.0, "standing in the desert does not heat you")
+	v.heat = 0.999
+	await step(60)
+	check(p.resting(), "overheated, and still on their feet")
+	var at := p.global_position
+	Input.action_press("move_forward")
+	await step(60)
+	Input.action_release("move_forward")
+	check(p.global_position.distance_to(at) < 0.05, "walked off while overheated")
+	check(p.camera.position.y < 1.2, "the view did not sit down")
+	await step(60 * 12)
+	check(not p.resting(), "never got up again")
+	check_near(p.camera.position.y, 1.65, 0.01, "the view did not stand up")
+	_drop_land(land)
+	done()
+
+func test_vitals_cooling() -> void:
+	_setup()
+	var land := _fake_land(Terrain.Biome.DESERT)
+	var p := _make_player()
+	p.terrain = land
+	world.add_child(p)
+	await step(60)
+	# A roof is shade.
+	var roof := StaticBody3D.new()
+	roof.collision_layer = Layers.WORLD
+	var cs := CollisionShape3D.new()
+	var slab := BoxShape3D.new()
+	slab.size = Vector3(8, 0.3, 8)
+	cs.shape = slab
+	roof.add_child(cs)
+	world.add_child(roof)
+	roof.global_position = Vector3(0, 4, 0)
+	await step(5)
+	p.survival.sense()
+	check(p.survival.air < Vitals.HEAT_COMFORT, "shade does not help (%.2f)" % p.survival.air)
+	roof.queue_free()
+	await step(3)
+	p.survival.sense()
+	check(p.survival.air > 0.7, "the shade stayed when the roof went")
+	# Clothes: a hat slows it, a cloak stops it.
+	var gains: Array[float] = []
+	for level in [1, 2, 3]:
+		var v := Vitals.new()
+		v.tick(10.0, 0.8, float(GameData.upgrade_level(&"sun_gear", level).cool))
+		gains.append(v.heat)
+	check(gains[0] > gains[1] and gains[1] > gains[2], "sun gear does not help: %s" % str(gains))
+	check_eq(gains[2], 0.0, "a cloak still lets you overheat")
+	# Water: wading cools you and fills the canteen, and a drink helps.
+	var mine := PlayerState.vitals
+	PlayerState.levels[&"canteen"] = 2
+	land.deep = 0.5
+	mine.heat = 0.5
+	p.survival.sense()
+	check(p.survival.wet and mine.sips == 3, "the canteen did not fill (%d)" % mine.sips)
+	land.deep = 0.0
+	mine.heat = 0.9
+	mine.consume()
+	check(mine.heat < 0.5 and mine.sips == 2, "a drink did not help")
+	_drop_land(land)
+	done()
+
+func test_vitals_cold() -> void:
+	_setup()
+	var land := _fake_land(Terrain.Biome.SNOW)
+	var p := _make_player()
+	world.add_child(p)
+	await step(30)
+	var v := PlayerState.vitals
+	check(p.survival.air < -0.6 and v.cold > 0.0, "the snow is not cold")
+	check_near(Vitals.new().pace(), 1.0, 0.0001, "warm, and still slowed")
+	v.cold = 1.0
+	var from := p.global_position
+	Input.action_press("move_forward")
+	await step(60)
+	var slow := p.global_position.distance_to(from)
+	# A fire: it warms you through, and you are back to full speed.
+	var fire := Node3D.new()
+	world.add_child(fire)
+	fire.global_position = p.global_position
+	Climate.mark(fire, 0.9, 60.0)
+	v.cold = 0.02
+	await step(60)
+	from = p.global_position
+	await step(60)
+	var quick := p.global_position.distance_to(from)
+	Input.action_release("move_forward")
+	check(slow < quick * 0.65, "frozen %.1f m against %.1f m warm" % [slow, quick])
+	check_eq(v.cold, 0.0, "the fire did not warm them")
+	check(not p.resting(), "the cold sat them down")
+	var dressed := Vitals.new()
+	dressed.tick(10.0, -0.85, 0.0, float(GameData.upgrade_level(&"warm_gear", 2).warm))
+	check_eq(dressed.cold, 0.0, "a warm jacket does not keep out the snow")
+	_drop_land(land)
+	done()
+
+func test_vitals_hunger() -> void:
+	_setup()
+	var p := _make_player()
+	world.add_child(p)
+	await step(3)
+	var v := PlayerState.vitals
+	p._swing_cd = 100.0
+	await step(60)
+	var fed_work := 100.0 - p._swing_cd
+	v.fed = 0.0
+	p._swing_cd = 100.0
+	await step(60)
+	check_near((100.0 - p._swing_cd) / fed_work, 0.2, 0.01, "hungry work is not a fifth as fast")
+	check(not p.resting(), "hunger stopped them")
+	v.add_food(&"apple")
+	v.add_food(&"feast")
+	v.consume()
+	check(v.well_fed() and v.food_count() == 1 and v.pack.has(&"apple"), "starving, they did not have the feast")
+	check(v.consume().contains("not hungry") and v.food_count() == 1, "ate on a full stomach")
+	var hours := Vitals.new()
+	hours.tick(Vitals.HUNGER_SECONDS * 0.5, 0.0)
+	check_near(hours.fed, 0.5, 0.01, "hunger comes on at the wrong pace")
+	done()
+
+func test_grocery() -> void:
+	_setup()
+	check_eq(GameData.load_errors.size(), 0, "data errors: %s" % str(GameData.load_errors))
+	var shop := Store.new()
+	shop.setup(manager, plot, 0, &"grocery")
+	world.add_child(shop)
+	await step(30)
+	var slot := {}
+	for s in shop.slots:
+		if s.target == &"sandwich":
+			slot = s
+	check(not slot.is_empty() and slot.item != null, "no sandwiches on the shelf")
+	check_eq(shop.price_of(slot), int(GameData.food(&"sandwich").cost), "the sandwich is mispriced")
+	var box: LooseItem = slot.item
+	box.teleport(Transform3D(Basis(), shop.till_position() + Vector3(0, 0.5, 0)))
+	await step(10)
+	check_eq(int(shop.buy().bought), 1, "the till did not sell it")
+	var p := _make_player()
+	world.add_child(p)
+	await step(2)
+	shop.open_box(box, p.kit_of())
+	check_eq(int(PlayerState.vitals.pack.get(&"sandwich", 0)), 1, "the sandwich is not in the pack")
+	done()
+
+func test_vitals_save() -> void:
+	_setup()
+	var path := "user://test_survival.json"
+	var v := PlayerState.vitals
+	v.fed = 0.4
+	v.cold = 0.3
+	v.sips = 2
+	v.add_food(&"stew", 2)
+	check(SaveSystem.save_game(plot, null, path), "saving failed")
+	v.reset()
+	check(SaveSystem.load_game(plot, null, path), "loading failed")
+	check(is_equal_approx(v.fed, 0.4) and is_equal_approx(v.cold, 0.3) and v.sips == 2 and int(v.pack.get(&"stew", 0)) == 2,
+		"it came back as %s" % str(v.to_dict()))
+	# A save from before any of this.
+	var doc: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+	doc.erase("survival")
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string(JSON.stringify(doc))
+	f.close()
+	check(SaveSystem.load_game(plot, null, path), "an old save does not load")
+	check(v.fed == 1.0 and v.food_count() == 0, "an old save does not start fresh")
+	# What a guest has is their own, and goes with their kit.
+	var kit := PlayerKit.new()
+	kit.vitals.add_food(&"apple", 3)
+	var again := PlayerKit.new()
+	again.from_dict(kit.to_dict())
+	check_eq(int(again.vitals.pack.get(&"apple", 0)), 3, "a guest's food was lost")
+	check_eq(v.food_count(), 0, "a guest's food is the host's")
+	SaveSystem.delete_save(path)
+	done()
+
+func test_cab_view() -> void:
+	_setup(false)
+	var was := Settings.flag(&"drive_first_person")
+	var truck := Hauler.new()
+	truck.setup(manager, 0)
+	world.add_child(truck)
+	truck.global_position = Vector3(0, truck.spawn_height(), 0)
+	var p := _make_player()
+	world.add_child(p)
+	await step(30)
+	p.enter_vehicle(truck)
+	Settings.set_value(&"drive_first_person", false)
+	await step(20)
+	check(p.camera.global_position.distance_to(truck.global_position) > 4.0, "the chase view is not behind the truck")
+	Settings.set_value(&"drive_first_person", true)
+	await step(5)
+	check(p.cab_view(), "no cab view")
+	check(p.camera.global_position.distance_to(truck.global_transform * truck.eye_point()) < 0.3, "the eyes are not in the cab")
+	check((-p.camera.global_transform.basis.z).dot(-truck.global_transform.basis.z) > 0.95, "not looking ahead")
+	p.exit_vehicle()
+	await step(5)
+	check(p._dash == null and truck.get_node_or_null("Dash") == null, "the dashboard was left behind")
+	check_near(p.camera.position.y, 1.65, 0.02, "the eyes did not come back")
+	Settings.set_value(&"drive_first_person", was)
 	done()

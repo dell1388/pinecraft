@@ -20,6 +20,7 @@ static var FLOOD_DRY: float = Balance.num("trail.flood_dry", 4.0)
 const LOOK_EVERY := 0.1
 const BOG_GRIP := 0.06           ## what the spinning wheels have, stuck
 const BOG_DRAG := 3.0            ## how hard the sand holds, per second
+const WATER_DRAG := 0.9          ## and deep water
 
 var truck: Hauler
 var ground: StringName = &""     ## &"" firm, or &"sand", &"snow", &"ice", &"mountain"
@@ -122,7 +123,20 @@ func _engine(delta: float, running: bool) -> void:
 		boiled = false
 		_say("the engine has cooled - off you go")
 
+## Slows the truck and whatever it tows, by this share of its speed a second.
+func _hold_back(drag: float) -> void:
+	var kg := 0.0
+	var v := truck
+	var guard := 0
+	while v != null and is_instance_valid(v) and guard < 8:
+		kg += v.lift_mass()
+		v = v.towing
+		guard += 1
+	truck.apply_central_force(-truck.linear_velocity * Vector3(1, 0, 1) * kg * drag)
+
 func _water(delta: float, running: bool) -> void:
+	if _under and truck.linear_velocity.length() > 0.5:
+		_hold_back(WATER_DRAG)
 	if _under and running:
 		_dry = FLOOD_DRY
 		if not flooded:
@@ -141,16 +155,8 @@ func _water(delta: float, running: bool) -> void:
 func _bog(delta: float, running: bool) -> void:
 	if stuck > 0.0:
 		stuck -= delta
-		var kg := 0.0
-		var v := truck
-		var guard := 0
-		while v != null and is_instance_valid(v) and guard < 8:
-			kg += v.lift_mass()
-			v = v.towing
-			guard += 1
-		var flat := truck.linear_velocity * Vector3(1, 0, 1)
-		truck.apply_central_force(-flat * kg * BOG_DRAG \
-			+ truck.global_transform.basis.x * _slide * truck.mass)
+		_hold_back(BOG_DRAG)
+		truck.apply_central_force(truck.global_transform.basis.x * _slide * truck.mass)
 		if stuck <= 0.0:
 			stuck = 0.0
 			_next_bog = rng.randf_range(BOG_EVERY.x, BOG_EVERY.y)
