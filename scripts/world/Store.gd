@@ -487,19 +487,24 @@ func box_line(item: LooseItem) -> String:
 
 func _palette() -> Dictionary:
 	if store_id == &"general":
-		return {"wall": Color(0.62, 0.58, 0.52), "trim": Color(0.32, 0.30, 0.28), "floor": Color(0.62, 0.52, 0.38),
+		return {"wall": Color(0.80, 0.70, 0.52), "trim": Color(0.34, 0.24, 0.17), "floor": Color(0.62, 0.52, 0.38),
 			"tile": Color(0.56, 0.46, 0.33), "sign": Color(0.20, 0.34, 0.24), "sign_text": Color(0.98, 0.88, 0.55),
-			"awning": Color(0.82, 0.22, 0.18), "shelf": Color(0.84, 0.84, 0.82), "brick": Color(0.66, 0.66, 0.66)}
-	return {"wall": Color(0.42, 0.44, 0.50), "trim": Color(0.18, 0.18, 0.22), "floor": Color(0.36, 0.30, 0.26),
+			"awning": Color(0.82, 0.22, 0.18), "shelf": Color(0.84, 0.84, 0.82), "brick": Color(0.80, 0.70, 0.52)}
+	return {"wall": Color(0.36, 0.50, 0.52) if store_id != &"works" else Color(0.62, 0.42, 0.24), "trim": Color(0.18, 0.18, 0.22), "floor": Color(0.55, 0.54, 0.52),
 		"tile": Color(0.30, 0.25, 0.22), "sign": Color(0.12, 0.16, 0.30), "sign_text": Color(0.98, 0.80, 0.35),
-		"awning": Color(0.16, 0.26, 0.52), "shelf": Color(0.72, 0.74, 0.78), "brick": Color(0.52, 0.54, 0.60)}
+		"awning": Color(0.16, 0.26, 0.52), "shelf": Color(0.72, 0.74, 0.78), "brick": Color(0.36, 0.50, 0.52) if store_id != &"works" else Color(0.62, 0.42, 0.24)}
 
 func _build() -> void:
 	_g = Greeble.new()
 	var pal := _palette()
 	var half_x := extents.x * 0.5
 	var half_z := extents.z * 0.5
+	# The hardware store is a clapboard building; the others are iron sheds on
+	# a concrete floor.
+	var timber := store_id == &"general"
+	_g.stuff = Greeble.Stuff.WOOD if timber else Greeble.Stuff.STONE
 	_slab(Vector3(extents.x, 0.2, extents.z), Vector3(0, 0.1, 0), pal.floor, true)
+	_g.stuff = Greeble.Stuff.WOOD if timber else Greeble.Stuff.SHEET
 	# Three walls and a wide doorway on the +Z side, so the shop is a room you
 	# walk into rather than a pad you walk over.
 	_slab(Vector3(extents.x, WALL_HEIGHT, 0.3), Vector3(0, WALL_HEIGHT * 0.5, -half_z), pal.brick, true)
@@ -518,16 +523,23 @@ func _build() -> void:
 	var ramp_len := sqrt(run * run + rise * rise)
 	var ramp_basis := Basis(Vector3.RIGHT, slope)
 	var ramp_at := Vector3(0, 0.2 - rise * 0.5, half_z + run * 0.5) - ramp_basis.y * thick * 0.5
+	_g.stuff = Greeble.Stuff.WOOD if timber else Greeble.Stuff.STONE
 	_slab_at(Vector3(door + 0.4, thick, ramp_len), Transform3D(ramp_basis, ramp_at), pal.floor.darkened(0.08))
+	_g.stuff = Greeble.Stuff.WOOD if timber else Greeble.Stuff.SHEET
 	for side in [-1.0, 1.0]:
 		_slab(Vector3(side_w, WALL_HEIGHT, 0.3), Vector3(side * (half_x - side_w * 0.5), WALL_HEIGHT * 0.5, half_z), pal.wall, true)
-	_slab(Vector3(extents.x, 0.3, extents.z), Vector3(0, WALL_HEIGHT + 0.15, 0), pal.trim, true)
-	# Brick coursing on the inside walls, and a timber beam round the top.
-	for k in 8:
-		var y := 0.5 + float(k) * 0.55
-		_g.block(Vector3(extents.x - 0.4, 0.04, 0.02), Vector3(0, y, -half_z + 0.16), pal.brick.darkened(0.12))
+	_g.stuff = Greeble.Stuff.WOOD
+	_slab(Vector3(extents.x, 0.3, extents.z), Vector3(0, WALL_HEIGHT + 0.15, 0), pal.trim.lightened(0.15), true)
+	_g.stuff = Greeble.Stuff.AUTO
+	# Studs up the inside walls, and a timber beam round the top.
+	var stud := Color(0.62, 0.46, 0.28)
+	var bays_x := int(extents.x / 2.4)
+	var bays_z := int(extents.z / 2.4)
+	for k in bays_x + 1:
+		_g.block(Vector3(0.10, WALL_HEIGHT, 0.06), Vector3(-half_x + 0.3 + float(k) * (extents.x - 0.6) / float(bays_x), WALL_HEIGHT * 0.5, -half_z + 0.17), stud)
+	for k in bays_z + 1:
 		for side in [-1.0, 1.0]:
-			_g.block(Vector3(0.02, 0.04, extents.z - 0.4), Vector3(side * (half_x - 0.16), y, 0), pal.brick.darkened(0.12))
+			_g.block(Vector3(0.06, WALL_HEIGHT, 0.10), Vector3(side * (half_x - 0.17), WALL_HEIGHT * 0.5, -half_z + 0.3 + float(k) * (extents.z - 0.6) / float(bays_z)), stud)
 	_g.frame(Vector3(extents.x - 0.3, 0.3, extents.z - 0.3), Transform3D(Basis(), Vector3(0, WALL_HEIGHT - 0.15, 0)), 0.3, Color(0.62, 0.46, 0.28))
 
 	_lay_out_sections()
@@ -617,9 +629,13 @@ func _lay_out_sections() -> void:
 		var width := _bay_width(i, sections.size())
 		var color := BoxArt._color(section.get("color", [0.5, 0.5, 0.5]))
 		# Back panel and the sign.
+		_g.stuff = Greeble.Stuff.PLAIN
 		_g.box(Vector3(width, 3.2, 0.05), frame * Transform3D(Basis(), Vector3(0, 1.8, 0.03)), color.lerp(Color.WHITE, 0.75))
+		_g.stuff = Greeble.Stuff.AUTO
 		_g.box(Vector3(width * 0.8 + 0.24, 1.25, 0.12), frame * Transform3D(Basis(), Vector3(0, 3.9, 0.25)), color)
-		_g.box(Vector3(width * 0.8, 1.05, 0.14), frame * Transform3D(Basis(), Vector3(0, 3.9, 0.26)), Color(0.9, 0.9, 0.92))
+		_g.stuff = Greeble.Stuff.PLAIN
+		_g.box(Vector3(width * 0.8, 1.05, 0.14), frame * Transform3D(Basis(), Vector3(0, 3.9, 0.26)), Color(0.95, 0.93, 0.87))
+		_g.stuff = Greeble.Stuff.AUTO
 		var title := String(section.get("title", ""))
 		var fit := int(minf(210.0, width * 0.8 * 0.92 / (float(maxi(1, title.length())) * 0.62 * 0.0045)))
 		_label(title, frame * Vector3(0, 3.9, 0.34), frame.basis, fit, color, 0)
@@ -731,11 +747,69 @@ func _storefront(half_x: float, half_z: float, pal: Dictionary) -> void:
 		var at := Vector3(-half_x + 1.2 + float(i % 2) * 0.9, 0.4 + float(i / 2) * 0.8, half_z + 0.9)
 		_g.box(Vector3(0.8, 0.8, 0.8), Transform3D(Basis(Vector3.UP, 0.2 * float(i)), at), Color(0.58, 0.44, 0.26))
 		_g.frame(Vector3(0.8, 0.8, 0.8), Transform3D(Basis(Vector3.UP, 0.2 * float(i)), at), 0.06, Color(0.38, 0.27, 0.15))
-	for ix in int(extents.x / 2.0):
-		for iz in int(extents.z / 2.0):
-			if (ix + iz) % 2 == 0:
-				continue
-			_g.block(Vector3(1.96, 0.01, 1.96), Vector3(-half_x + 1.0 + float(ix) * 2.0, 0.205, -half_z + 1.0 + float(iz) * 2.0), pal.tile)
+	_roof(half_x, half_z, pal)
+
+## A low pitched roof of iron sheet over the lot, its gables, the windows
+## either side of the door, and what hangs on the walls of a building that is
+## used. Looks only: the shop is solid just where it was.
+func _roof(half_x: float, half_z: float, pal: Dictionary) -> void:
+	var over := 0.7
+	var foot := WALL_HEIGHT + 0.62
+	var rise := half_z * 0.30
+	var run := half_z + over
+	var tilt := atan2(rise, run)
+	var iron: Color = Color(0.50, 0.24, 0.17) if store_id == &"general" else Color(0.56, 0.60, 0.62)
+	_g.stuff = Greeble.Stuff.SHEET
+	for s: float in [-1.0, 1.0]:
+		_g.box(Vector3(extents.x + over * 2.0, 0.10, run / cos(tilt) + 0.1),
+			Transform3D(Basis(Vector3.RIGHT, s * tilt), Vector3(0, foot + rise * 0.5, s * run * 0.5)), iron)
+	_g.stuff = Greeble.Stuff.AUTO
+	_g.pipe(Vector3(-half_x - over, foot + rise + 0.05, 0), Vector3(half_x + over, foot + rise + 0.05, 0), 0.13, iron.darkened(0.2), 8)
+	for s: float in [-1.0, 1.0]:
+		# Gable boards, their edge, and a louvred vent.
+		_g.stuff = Greeble.Stuff.WOOD
+		var gable: Color = (pal.wall as Color).darkened(0.05)
+		_g.tri(Vector3(s * half_x, foot - 0.05, -half_z), Vector3(s * half_x, foot - 0.05, half_z), Vector3(s * half_x, foot + rise * 0.93, 0), Vector3(s, 0, 0), gable)
+		for e: float in [-1.0, 1.0]:
+			_g.box(Vector3(0.07, 0.3, run / cos(tilt)), Transform3D(Basis(Vector3.RIGHT, e * tilt), Vector3(s * (half_x + over), foot + rise * 0.5 - 0.12, e * run * 0.5)), pal.trim)
+		_g.stuff = Greeble.Stuff.AUTO
+		_g.vent(1.5, 0.9, Transform3D(Basis(Vector3.UP, s * PI * 0.5), Vector3(s * (half_x + 0.01), foot + rise * 0.36, 0)), pal.trim, 6)
+		# Gutters along the eaves, and a pipe down from each.
+		var gutter := Color(0.52, 0.54, 0.54)
+		var out := s * (half_z + 0.26)
+		_g.pipe(Vector3(-half_x - over, foot - 0.02, s * (run + 0.05)), Vector3(half_x + over, foot - 0.02, s * (run + 0.05)), 0.09, gutter, 6)
+		_g.pipe(Vector3(half_x - 0.45, foot - 0.02, s * (run + 0.05)), Vector3(half_x - 0.45, foot - 0.55, out), 0.06, gutter, 6)
+		_g.pipe(Vector3(half_x - 0.45, foot - 0.55, out), Vector3(half_x - 0.45, 0.1, out), 0.06, gutter, 6)
+	# Shop windows on the front, in white frames with a sill, and three small
+	# ones high in the back wall.
+	var wide := minf(half_x - 3.0 - 2.2, 5.0)
+	for s: float in [-1.0, 1.0]:
+		_window(Transform3D(Basis(), Vector3(s * (3.0 + (half_x - 3.0) * 0.5 + 0.3), 2.35, half_z + 0.16)), Vector2(wide, 1.9), 3)
+	for k in 3:
+		_window(Transform3D(Basis(Vector3.UP, PI), Vector3((float(k) - 1.0) * half_x * 0.6, 3.2, -half_z - 0.16)), Vector2(1.8, 1.1), 2)
+	# The meter, an extractor fan, and a stove pipe through the roof.
+	var box := Color(0.46, 0.49, 0.48)
+	_g.block(Vector3(0.14, 0.7, 0.45), Vector3(half_x + 0.22, 1.7, half_z * 0.8), box)
+	_g.pipe(Vector3(half_x + 0.22, 2.05, half_z * 0.8), Vector3(half_x + 0.22, foot - 0.1, half_z * 0.8), 0.03, box, 6)
+	_g.block(Vector3(0.2, 1.0, 1.0), Vector3(-half_x - 0.24, 3.6, -half_z * 0.75), box)
+	_g.vent(0.8, 0.8, Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(-half_x - 0.35, 3.6, -half_z * 0.75)), box, 5)
+	var chimney := Vector3(-half_x * 0.55, foot + rise * 0.55, -half_z * 0.4)
+	_g.pipe(chimney - Vector3(0, 0.4, 0), chimney + Vector3(0, 1.7, 0), 0.17, Color(0.36, 0.36, 0.36), 10)
+	_g.prism(10, 0.34, 0.03, 0.22, Transform3D(Basis(), chimney + Vector3(0, 1.8, 0)), Color(0.36, 0.36, 0.36))
+
+func _window(at: Transform3D, size: Vector2, panes: int) -> void:
+	var white := Color(0.86, 0.84, 0.77)
+	_g.stuff = Greeble.Stuff.GLASS
+	_g.box(Vector3(size.x, size.y, 0.05), at, Color(0.2, 0.26, 0.3))
+	_g.stuff = Greeble.Stuff.WOOD
+	for s: float in [-1.0, 1.0]:
+		_g.box(Vector3(size.x + 0.24, 0.13, 0.14), at * Transform3D(Basis(), Vector3(0, s * size.y * 0.5, 0.03)), white)
+		_g.box(Vector3(0.13, size.y + 0.1, 0.12), at * Transform3D(Basis(), Vector3(s * size.x * 0.5, 0, 0.03)), white)
+	_g.box(Vector3(size.x + 0.4, 0.07, 0.30), at * Transform3D(Basis(), Vector3(0, -size.y * 0.5 - 0.09, 0.09)), white)
+	for k in range(1, panes):
+		_g.box(Vector3(0.06, size.y, 0.08), at * Transform3D(Basis(), Vector3(-size.x * 0.5 + size.x * float(k) / float(panes), 0, 0.03)), white)
+	_g.box(Vector3(size.x, 0.05, 0.07), at * Transform3D(Basis(), Vector3(0, size.y * 0.18, 0.03)), white)
+	_g.stuff = Greeble.Stuff.AUTO
 
 func _slab(size: Vector3, pos: Vector3, color: Color, collide: bool) -> void:
 	if collide:

@@ -19,24 +19,24 @@ extends Node3D
 ##   limits: [flex lo, flex hi, twist, side]  (radians; flex is about x,
 ##           forward for arms and hips, back for knees)
 const BONES := {
-	&"torso": {"part": &"Torso", "parent": &"", "shape": ["capsule", 0.33, 0.8, Vector3(0, 0.36, 0)], "mass": 40.0},
-	&"head": {"part": &"Head", "parent": &"torso", "shape": ["capsule", 0.2, 0.52, Vector3(0, 0.16, -0.06)], "mass": 6.0,
+	&"torso": {"part": &"Torso", "parent": &"", "shape": ["capsule", 0.2, 0.66, Vector3(0, 0.24, 0)], "mass": 40.0},
+	&"head": {"part": &"Head", "parent": &"torso", "shape": ["capsule", 0.12, 0.34, Vector3(0, 0.19, -0.01)], "mass": 6.0,
 		"limits": [-0.6, 0.8, 0.9, 0.5]},
-	&"arm_l": {"part": &"Arm_L", "parent": &"torso", "shape": ["capsule", 0.11, 0.32, Vector3(0, -0.12, 0)], "mass": 4.0,
+	&"arm_l": {"part": &"Arm_L", "parent": &"torso", "shape": ["capsule", 0.07, 0.36, Vector3(0, -0.13, 0)], "mass": 4.0,
 		"limits": [-1.3, 2.8, 0.9, 1.6]},
-	&"arm_r": {"part": &"Arm_R", "parent": &"torso", "shape": ["capsule", 0.11, 0.32, Vector3(0, -0.12, 0)], "mass": 4.0,
+	&"arm_r": {"part": &"Arm_R", "parent": &"torso", "shape": ["capsule", 0.07, 0.36, Vector3(0, -0.13, 0)], "mass": 4.0,
 		"limits": [-1.3, 2.8, 0.9, 1.6]},
-	&"fore_l": {"part": &"Elbow_L", "parent": &"arm_l", "shape": ["capsule", 0.1, 0.44, Vector3(0, -0.2, 0)], "mass": 3.0,
+	&"fore_l": {"part": &"Elbow_L", "parent": &"arm_l", "shape": ["capsule", 0.06, 0.42, Vector3(0, -0.18, 0)], "mass": 3.0,
 		"limits": [0.0, 2.4, 0.0, 0.0]},
-	&"fore_r": {"part": &"Elbow_R", "parent": &"arm_r", "shape": ["capsule", 0.1, 0.44, Vector3(0, -0.2, 0)], "mass": 3.0,
+	&"fore_r": {"part": &"Elbow_R", "parent": &"arm_r", "shape": ["capsule", 0.06, 0.42, Vector3(0, -0.18, 0)], "mass": 3.0,
 		"limits": [0.0, 2.4, 0.0, 0.0]},
-	&"thigh_l": {"part": &"Leg_L", "parent": &"torso", "shape": ["capsule", 0.13, 0.36, Vector3(0, -0.14, 0)], "mass": 8.0,
+	&"thigh_l": {"part": &"Leg_L", "parent": &"torso", "shape": ["capsule", 0.09, 0.46, Vector3(0, -0.2, 0)], "mass": 8.0,
 		"limits": [-0.7, 2.2, 0.5, 0.8]},
-	&"thigh_r": {"part": &"Leg_R", "parent": &"torso", "shape": ["capsule", 0.13, 0.36, Vector3(0, -0.14, 0)], "mass": 8.0,
+	&"thigh_r": {"part": &"Leg_R", "parent": &"torso", "shape": ["capsule", 0.09, 0.46, Vector3(0, -0.2, 0)], "mass": 8.0,
 		"limits": [-0.7, 2.2, 0.5, 0.8]},
-	&"shin_l": {"part": &"Knee_L", "parent": &"thigh_l", "shape": ["capsule", 0.12, 0.4, Vector3(0, -0.17, 0)], "mass": 5.0,
+	&"shin_l": {"part": &"Knee_L", "parent": &"thigh_l", "shape": ["capsule", 0.075, 0.44, Vector3(0, -0.19, 0)], "mass": 5.0,
 		"limits": [-2.4, 0.0, 0.0, 0.0], "foot": true},
-	&"shin_r": {"part": &"Knee_R", "parent": &"thigh_r", "shape": ["capsule", 0.12, 0.4, Vector3(0, -0.17, 0)], "mass": 5.0,
+	&"shin_r": {"part": &"Knee_R", "parent": &"thigh_r", "shape": ["capsule", 0.075, 0.44, Vector3(0, -0.19, 0)], "mass": 5.0,
 		"limits": [-2.4, 0.0, 0.0, 0.0], "foot": true},
 }
 const ORDER: Array[StringName] = [&"torso", &"head", &"arm_l", &"arm_r", &"fore_l", &"fore_r",
@@ -85,9 +85,9 @@ func build(parts_of: Callable, velocity: Vector3, owner_player: Node) -> bool:
 			# The boot, out in front of the shin.
 			var fs := CollisionShape3D.new()
 			var box := BoxShape3D.new()
-			box.size = Vector3(0.27, 0.14, 0.44)
+			box.size = Vector3(0.12, 0.1, 0.29)
 			fs.shape = box
-			fs.position = Vector3(0, -0.34, -0.06)
+			fs.position = Vector3(0, -0.45, -0.06)
 			body.add_child(fs)
 		body.set_meta("player", owner_player)
 		add_child(body)

@@ -207,6 +207,37 @@ func shot_loader() -> void:
 		await get_tree().physics_frame
 	await look(at + Vector3(-6, 3.5, -7), at + Vector3(0, 1, -1.5))
 	await snap("loader_grapple")
+	# A log on the tines, clamped, and the arms up.
+	var l := v.loader
+	l.tilt = 0.15
+	for i in 10:
+		await get_tree().physics_frame
+	world.manager.spawn(&"wood_pine", Transform3D(LooseItem.lying_basis(PI * 0.5), l.bucket.global_transform * Vector3(0, 0.35, -l.depth * 0.6)), 0, Vector3.ZERO, Solid.cylinder(0.24, 0.22, 3.4))
+	for i in 50:
+		await get_tree().physics_frame
+	print("fleet at ", l.set_locked(true))
+	for i in 150:
+		l.drive(1.0, 0.0, 1.0 / 60.0)
+		await get_tree().physics_frame
+	await look(at + Vector3(-5, 2.6, -6.5), at + Vector3(0, 1.5, -3.0))
+	await snap("loader_grapple_log")
+	await look(at + Vector3(3.6, 3.4, -7.4), at + Vector3(0, 1.7, -3.6))
+	await snap("loader_grapple_front")
+	l.set_locked(false)
+	v.queue_free()
+	v = Hauler.new()
+	v.setup(world.manager, 0, &"loader")
+	world.add_child(v)
+	at += Vector3(9, 0, 0)
+	at.y = world.terrain.height_at(at.x, at.z)
+	v.global_position = at + Vector3(0, v.spawn_height(), 0)
+	for i in 30:
+		await get_tree().physics_frame
+	v.loader.set_locked(true)
+	for i in 60:
+		await get_tree().physics_frame
+	await look(at + Vector3(-4.5, 2.8, -6.5), at + Vector3(0, 1, -2.5))
+	await snap("loader_bucket")
 
 func shot_fell() -> void:
 	var trees: Array = world.trees()
@@ -1511,6 +1542,27 @@ func shot_traders() -> void:
 		print("bjorn: ", lumber.keeper.state, " says '", lumber.keeper.saying(), "'")
 
 ## The isles' yard hand and the trading posts' traders.
+## All five people in a row on the plot, close to, from the front and the side.
+func shot_people() -> void:
+	var p := world.player
+	await _stand(p)
+	_pose_cam(p)
+	var at := p.global_position
+	var roles := [NpcFigure.Role.LUMBERMAN, NpcFigure.Role.MINER, NpcFigure.Role.HELPER, NpcFigure.Role.GRANNY]
+	for i in roles.size():
+		var f := NpcFigure.new(roles[i], "x")
+		f.stationary = true
+		world.add_child(f)
+		f.global_transform = p.global_transform.translated_local(Vector3((1.15 if i > 1 else 1.05) * [-2.0, -1.0, 1.0, 2.1][i], 0, 0))
+	await _frames(60)
+	var b := p.global_transform.basis
+	await look(at + b * Vector3(0.3, 1.5, -4.2), at + b * Vector3(0, 0.95, 0))
+	await snap("people")
+	await look(at + b * Vector3(-0.35, 1.62, -1.15), at + b * Vector3(0, 1.5, 0))
+	await snap("people_face")
+	await look(at + b * Vector3(2.0, 1.4, 3.2), at + b * Vector3(0, 0.95, 0))
+	await snap("people_back")
+
 func shot_yardkeep() -> void:
 	var k: NpcFigure = world.depot.npc
 	world.player.global_position = k.global_transform * Vector3(0, 1.0, -4.0)
@@ -1819,20 +1871,109 @@ func shot_land() -> void:
 		world._sky_repaint = 0.0
 		for i in 12:
 			await get_tree().process_frame
-		# What the spot costs the graphics card, over a second or so.
-		var view := get_viewport().get_viewport_rid()
-		RenderingServer.viewport_set_measure_render_time(view, true)
-		var gpu := 0.0
-		var cpu := 0.0
-		for i in 70:
-			await get_tree().process_frame
-			if i >= 10:
-				gpu += RenderingServer.viewport_get_measured_render_time_gpu(view) / 60.0
-				cpu += RenderingServer.viewport_get_measured_render_time_cpu(view) / 60.0
-		print("LAND %-8s gpu %.2f ms  cpu %.2f ms  %d draws  %dk tris" % [s[0], gpu, cpu,
-			int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
-			int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)) / 1000])
+		await _cost(String(s[0]))
 		await snap("land_" + String(s[0]))
+
+## What a view costs the graphics card, over a second or so.
+func _cost(what: String) -> void:
+	var view := get_viewport().get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(view, true)
+	var gpu := 0.0
+	var cpu := 0.0
+	for i in 70:
+		await get_tree().process_frame
+		if i >= 10:
+			gpu += RenderingServer.viewport_get_measured_render_time_gpu(view) / 60.0
+			cpu += RenderingServer.viewport_get_measured_render_time_cpu(view) / 60.0
+	print("LAND %-8s gpu %.2f ms  cpu %.2f ms  %d draws  %dk tris" % [what, gpu, cpu,
+		int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
+		int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)) / 1000])
+
+## Everything made by hand, from the same spots every time: shops, traders,
+## machines, places, ore, tools and people. --shot=props [--only=<name>,...].
+func shot_props() -> void:
+	if args.has("plain"):
+		Settings.set_value(&"shaders", false, false)
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 0
+	world.hud.visible = false
+	world.player.set_physics_process(false)
+	_set_hour(16.5)
+	var t := world.terrain
+	var views: Array = []
+	for p in [[world.store, "store"], [world.dealer_store, "dealer"], [world.works_store, "works"]]:
+		var s: Store = p[0]
+		if s == null:
+			continue
+		views.append([p[1], s.global_transform * Vector3(9, 4.0, s.extents.z * 0.5 + 16.0), s.global_transform * Vector3(0, 2.0, 0)])
+		views.append([p[1] + "_in", s.global_transform * Vector3(0, 3.0, 3.0), s.global_transform * Vector3(0, 0.8, -s.extents.z * 0.5)])
+	for tp in world.trade_posts:
+		var kind := String(TradePost.Kind.keys()[tp.kind]).to_lower()
+		views.append([kind, tp.global_transform * Vector3(6.0, 5.0, 22.0), tp.global_transform * Vector3(2.0, 2.0, 0.0)])
+		views.append([kind + "_who", tp.keeper.global_transform * Vector3(1.6, 1.7, -3.2), tp.keeper.global_transform * Vector3(0, 1.0, 0)])
+	for name: String in ["Abandoned Mine Camp", "Redsand Oasis", "Ranger Station", "Summit Shrine", "Smugglers' Dock", "Star Crater Dig"]:
+		if not t.works_done.has(name):
+			continue
+		var g: Dictionary = t.works_done[name]
+		var front := FrontierBuilder.way_in(t, g)
+		var reach := minf(float(g.get("outer", g.reach)), 60.0)
+		var from: Vector3 = g.at + front * reach * 0.75 - Vector3.UP.cross(front) * 4.0
+		from.y = maxf(t.height_at(from.x, from.z), g.at.y - 3.0) + 2.4
+		views.append([name.get_slice(" ", 0).to_lower(), from, g.at + Vector3(0, 2.0, 0)])
+	var way := world.plot.global_position + Vector3(0, 0, 40)
+	way.y = t.height_at(way.x, way.z)
+	views.append(["home", way + Vector3(6, 4, 0), world.plot.global_position + Vector3(0, 1, 0)])
+	# The two demo lines, ore, loose pieces and the tools, on the plot.
+	var plot := world.plot.global_position
+	var show := Showcase.new()
+	show.setup(world.manager)
+	world.add_child(show)
+	show.global_position = plot + Vector3(0, 0.6, -6)
+	views.append(["machines", plot + Vector3(11, 5.5, 10), plot + Vector3(0, 1.6, -5)])
+	views.append(["machine", plot + Vector3(-3.0, 2.6, 7), plot + Vector3(-7, 1.6, -1)])
+	var ores := [&"ore_iron", &"ore_copper", &"ore_gold", &"ore_silver", &"ore_magnetite", &"gem_amethyst", &"gem_opal", &"stone_granite"]
+	var yard := plot + Vector3(-60, 0, 10)
+	for i in ores.size():
+		if GameData.item(ores[i]) == null:
+			continue
+		var rock := OreRock.new()
+		rock.manager = world.manager
+		rock.ore_item = ores[i]
+		rock.seed_form(100 + i)
+		rock.volume = 1.4
+		world.add_child(rock)
+		var at := yard + Vector3(float(i % 4) * 3.6, 0, float(i / 4) * 4.0)
+		rock.global_position = Vector3(at.x, t.height_at(at.x, at.z), at.z)
+	var loose := [[&"wood_pine", Solid.cylinder(0.25, 0.22, 2.4)], [&"wood_oak", Solid.cylinder(0.3, 0.3, 1.6)],
+		[&"lumber_pine", Solid.box(Vector3(0.25, 0.08, 2.2))], [&"lumber_oak", Solid.box(Vector3(0.4, 0.4, 1.8))], [&"ore_iron", Solid.chunk(0.5)]]
+	for i in loose.size():
+		var at := yard + Vector3(float(i) * 2.4, 0, 8.0)
+		at.y = t.height_at(at.x, at.z) + 0.5
+		var piece := world.manager.spawn(loose[i][0], Transform3D(Basis(), at), 0, Vector3.ZERO, loose[i][1])
+		if piece != null:
+			piece.freeze = true
+	var tools: Array = GameData.tools.keys()
+	for i in mini(tools.size(), 10):
+		var mi := MeshInstance3D.new()
+		mi.mesh = ToolModel.mesh(GameData.tools[tools[i]])
+		world.add_child(mi)
+		var at := yard + Vector3(float(i) * 0.5 + 2.0, 0, 11.0)
+		mi.global_position = Vector3(at.x, t.height_at(at.x, at.z) + 0.6, at.z)
+	yard.y = t.height_at(yard.x, yard.z)
+	views.append(["ore", yard + Vector3(5.4, 4.6, 11.0), yard + Vector3(5.4, 0.4, 1.5)])
+	views.append(["loose", yard + Vector3(5.0, 2.6, 12.6), yard + Vector3(4.8, 0.4, 7.6)])
+	views.append(["tools", yard + Vector3(4.3, 1.5, 13.6), yard + Vector3(4.3, 0.9, 11.0)])
+	for v in views:
+		if args.has("only") and not (String(args["only"]).split(",") as Array).has(v[0]):
+			continue
+		world.player.global_position = v[1]
+		world.grass.refresh()
+		world.grass.build_around(v[1])
+		await look(v[1], v[2])
+		for i in 60:
+			await get_tree().process_frame
+		await _cost(v[0])
+		await snap("props_" + String(v[0]))
 
 func _set_hour(h: float) -> void:
 	Economy.day_time = fposmod(h - 6.0, 24.0) / 24.0 * Economy.day_length()
@@ -1905,6 +2046,8 @@ func shot_fleet() -> void:
 	for i in 120:
 		await get_tree().physics_frame
 	await _draw_now("fleet", at + Vector3(-9, 9.5, 29), at + Vector3(0, 0.5, 2))
+	if args.has("hours"):
+		_set_hour(float(args["hours"]))
 	for id in String(args.get("ids", "pickup,hauler,crane_truck,loader,buggy,quad,dirtbike")).split(","):
 		var v: Hauler = parked[id]
 		world.hauler = v
@@ -1913,7 +2056,7 @@ func shot_fleet() -> void:
 			await get_tree().physics_frame
 		var f := v.global_transform
 		var seat := f * v.eye_point()
-		await _draw_now("drive_" + id, seat + f.basis * Vector3(-3.6, 0.5, -1.8), seat + f.basis * Vector3(0, -0.4, 0))
+		await _draw_now("drive_" + id, seat + f.basis * Vector3(-1.9, 0.35, -1.5), seat + f.basis * Vector3(0, -0.3, -0.1))
 		# The game's own first-person view.
 		Settings.set_value(&"drive_first_person", true)
 		for i in 20:

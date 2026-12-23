@@ -76,6 +76,7 @@ func _ensure_floor() -> void:
 	_floor_mesh.mesh = BoxMesh.new()
 	_floor_material = ShaderMaterial.new()
 	_floor_material.shader = _pad_shader()
+	_floor_material.set_shader_parameter(&"rock", load("res://assets/textures/look3/land/rock.webp"))
 	_floor_mesh.material_override = _floor_material
 	_floor_body.add_child(_floor_mesh)
 	add_child(_floor_body)
@@ -115,11 +116,12 @@ static func _pad_shader() -> Shader:
 	_shader_cache.code = """
 shader_type spatial;
 render_mode cull_back;
-uniform vec3 base : source_color = vec3(0.31, 0.33, 0.29);
+uniform vec3 base : source_color = vec3(0.50, 0.49, 0.46);
 uniform vec3 line : source_color = vec3(0.88, 0.90, 0.80);
 uniform float grid_strength = 0.10;
 uniform float half_extent = 22.0;
 uniform float snap = 0.25;
+uniform sampler2D rock : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 varying vec3 local_pos;
 varying vec3 local_normal;
 
@@ -139,7 +141,12 @@ void fragment() {
 		// A little unevenness in the concrete, in tiles.
 		vec2 tile = floor(local_pos.xz / 4.0);
 		float n = fract(sin(dot(tile, vec2(12.9898, 78.233))) * 43758.5453);
-		c *= 0.94 + n * 0.08;
+		c *= 0.90 + n * 0.12;
+		// Poured concrete: mottled, stained, a joint round every slab.
+		c *= mix(0.72, 1.22, smoothstep(0.08, 0.42, texture(rock, local_pos.xz / 3.7).g));
+		c *= mix(0.80, 1.10, smoothstep(0.12, 0.34, texture(rock, local_pos.zx / 17.0).g));
+		vec2 joint = abs(fract(local_pos.xz / 4.0 - 0.5) - 0.5) * 4.0;
+		c *= mix(0.55, 1.0, smoothstep(0.008, 0.03 + fwidth(local_pos.x), min(joint.x, joint.y)));
 		float fine = grid_line(local_pos.xz, 1.0);
 		float major = grid_line(local_pos.xz / 4.0, 1.6);
 		// The snapping grid inside each metre, faint, and only up close in

@@ -277,6 +277,7 @@ func _rebuild() -> void:
 		_shape = CollisionShape3D.new()
 		add_child(_shape)
 	var g := Greeble.new()
+	g.greys = Greeble.Stuff.STONE
 	if gem:
 		# A gem: a big dodecahedron of the stone itself, cloudy in its matrix,
 		# with smaller bright ones breaking out of it.

@@ -39,6 +39,7 @@ var depth: float = 1.1
 var height: float = 0.8
 var arm_x: float = 0.7              ## each arm's distance from the centre line
 const PLATE := 0.08
+const FITTINGS := "forks"           ## the model with the log forks and the clamps
 
 var vehicle: Hauler
 var bucket: AnimatableBody3D
@@ -175,6 +176,9 @@ func set_attachment(kind: StringName) -> void:
 
 ## The grapple: tines, a toothed back rack, and a cross tube.
 func _dress_grapple() -> MeshInstance3D:
+	var model := _fitting("Rack", "GrappleMesh")
+	if model != null:
+		return model
 	var g := Greeble.new()
 	g.layer_step = VehicleModel.LAYER
 	var steel := Color(0.36, 0.37, 0.40)
@@ -189,6 +193,14 @@ func _dress_grapple() -> MeshInstance3D:
 	for y in [0.1, height * 0.7, height * 1.3]:
 		g.box(Vector3(width * 0.95, 0.1, 0.1), Transform3D(Basis(), Vector3(0, y, PLATE * 0.5)), paint.darkened(0.15))
 	return g.instance("GrappleMesh")
+
+## A look 3 loader's forks and clamps, made to the size of its bucket.
+func _fitting(part: String, called: String) -> MeshInstance3D:
+	if not (AssetLook.has(String(vehicle.vehicle_id)) and AssetLook.has(FITTINGS)):
+		return null
+	var model := AssetLook.part(FITTINGS, part, vehicle.paint)
+	model.name = called
+	return model
 
 func _dress_bucket() -> MeshInstance3D:
 	var id := String(vehicle.vehicle_id)
@@ -211,6 +223,9 @@ func _dress_bucket() -> MeshInstance3D:
 ## The thumb, drawn in its closed pose: tines out along the top of the
 ## bucket, hooked down at their tips, on a cross tube at the hinge.
 func _dress_thumb() -> MeshInstance3D:
+	var model := _fitting("Clamp" if attachment == &"grapple" else "Thumb", "ThumbMesh")
+	if model != null:
+		return model
 	var g := Greeble.new()
 	g.layer_step = VehicleModel.LAYER
 	var steel := VehicleModel.DARK

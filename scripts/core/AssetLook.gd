@@ -53,6 +53,59 @@ static func mark(id: String, name: String, fallback := Vector3.ZERO) -> Vector3:
 	var at: Variant = (_marks.get(id, {}) as Dictionary).get(name)
 	return Vector3(at[0], at[1], at[2]) if at is Array else fallback
 
+## What a thing without a model of its own is made of (see piece.gdshader).
+enum Piece { STONE, WOOD, METAL, EARTH, CLOTH, LEATHER, HAIR, PLAID, PLAIN }
+
+const PIECE_MAPS := {"wood": "wood_new", "wood_n": "wood_new_n", "iron": "iron", "iron_n": "iron_n",
+	"rock": "land/rock", "rock_n": "land/rock_n", "dirt": "land/dirt", "canvas_n": "canvas_n", "leather_n": "leather_n"}
+
+static var _piece_shader: Shader
+
+static func piece(kind: Piece, color := Color.WHITE) -> ShaderMaterial:
+	if _piece_shader == null:
+		_piece_shader = load("res://scripts/core/piece.gdshader")
+	var m := ShaderMaterial.new()
+	m.shader = _piece_shader
+	m.set_shader_parameter(&"color", color)
+	m.set_shader_parameter(&"kind", kind)
+	for t: String in PIECE_MAPS:
+		m.set_shader_parameter(t, _texture(PIECE_MAPS[t]))
+	return m
+
+## What people wear, by the name of the material in their model. Anything not
+## here (a lens, a lamp, an eye) keeps the plain material it came with.
+const WORN := {
+	"Plaid": Piece.PLAID, "N_GreenPlaid": Piece.PLAID,
+	"PlaidDark": Piece.CLOTH, "Denim": Piece.CLOTH, "Beanie": Piece.CLOTH, "N_Dress": Piece.CLOTH, "N_DressDark": Piece.CLOTH,
+	"N_Slipper": Piece.CLOTH, "N_Apron": Piece.CLOTH, "N_Stocking": Piece.CLOTH, "N_Shawl": Piece.CLOTH, "N_ShawlDark": Piece.CLOTH,
+	"N_Cushion": Piece.CLOTH, "N_Yarn": Piece.CLOTH, "N_Tee": Piece.CLOTH, "N_Work": Piece.CLOTH, "N_Canvas": Piece.CLOTH,
+	"N_Cap": Piece.CLOTH, "N_Vis": Piece.CLOTH, "N_GreenDark": Piece.CLOTH, "N_Shirt": Piece.CLOTH, "N_Overall": Piece.CLOTH, "N_OverallDark": Piece.CLOTH,
+	"Mitten": Piece.LEATHER, "Boot": Piece.LEATHER, "Belt": Piece.LEATHER, "N_Yellow": Piece.LEATHER, "N_BootBlack": Piece.LEATHER,
+	"N_BootBrown": Piece.LEATHER, "N_Tan": Piece.LEATHER, "N_Leather": Piece.LEATHER, "N_Gauntlet": Piece.LEATHER,
+	"Beard": Piece.HAIR, "N_Hair": Piece.HAIR, "N_Ginger": Piece.HAIR, "N_GreyBeard": Piece.HAIR, "N_DarkHair": Piece.HAIR, "N_Fur": Piece.HAIR,
+	"Brass": Piece.METAL, "N_Steel": Piece.METAL, "N_Iron": Piece.METAL, "N_Wood": Piece.WOOD, "N_WoodDark": Piece.WOOD,
+	"Skin": Piece.PLAIN, "SkinOld": Piece.PLAIN,
+}
+
+static var _worn: Dictionary = {}
+
+## Gives everything under `root` its cloth, leather, hair and so on.
+static func dress(root: Node) -> void:
+	for n in root.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		if mi.mesh == null:
+			continue
+		for i in mi.mesh.get_surface_count():
+			var was := mi.mesh.surface_get_material(i) as BaseMaterial3D
+			if was == null or not WORN.has(was.resource_name):
+				continue
+			var m := _worn.get(was.resource_name) as ShaderMaterial
+			if m == null:
+				m = piece(WORN[was.resource_name], was.albedo_color)
+				m.resource_name = was.resource_name
+				_worn[was.resource_name] = m
+			mi.set_surface_override_material(i, m)
+
 static func _texture(name: String) -> Texture2D:
 	return load(TEXTURES % name) as Texture2D
 

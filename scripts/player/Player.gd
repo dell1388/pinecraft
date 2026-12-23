@@ -1940,7 +1940,7 @@ const CRUSHED_SECONDS := 4.5
 ## The tumbling body's middle, above his feet (a plain capsule, when there is
 ## no model to make a ragdoll of); a ragdoll's body is held at the hips.
 const TUMBLE_HIPS := 0.9
-const RAGDOLL_HIPS := 0.62
+const RAGDOLL_HIPS := PlayerAvatar.HIP_HEIGHT
 ## A knock this hard (m/s) knocks his hat off.
 const BIG_KNOCK := 13.0
 

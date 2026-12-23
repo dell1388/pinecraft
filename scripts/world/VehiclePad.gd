@@ -206,9 +206,8 @@ func _slab(size: Vector3, pos: Vector3, color: Color) -> void:
 	bm.size = size
 	mi.mesh = bm
 	mi.position = pos
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = color
-	mat.roughness = 0.9
+	var mat := AssetLook.piece(AssetLook.Piece.STONE, color)
+	mat.set_shader_parameter(&"half_size", size * 0.5)
 	mi.material_override = mat
 	add_child(mi)
 
