@@ -212,7 +212,7 @@ static func _tuft_place(look: Dictionary, style: StringName, base: Vector3, dir:
 	var tip := base + dir * length
 	if style == &"bare":
 		return [&"twigs", Transform3D(_basis_from_up(dir) * Basis.from_scale(Vector3.ONE * maxf(length * 0.9, 0.5)), tip)]
-	if TreeLooks.is_cone(look):
+	if look.get("hang", &"") == &"bough":
 		# A bough like those round it, only a little longer.
 		var low := h * float(look.from)
 		var reach := float(look.wide) * h * TreeLooks.reach(look.crown, clampf((base.y - low) / (h * 1.20 - low), 0.0, 1.0)) * 1.12
@@ -408,7 +408,7 @@ func _refresh_trunk() -> void:
 		var shapes := TreeLooks.trunk(trunk_radius, trunk_radius * trunk_taper, trunk_height, _look.bark, true)
 		_set_shape(_trunk_mesh, shapes[0], shapes[1])
 	else:
-		var made := TreeLooks.trunk_piece(trunk_radius, trunk_taper, trunk_height, _look.bark)
+		var made := TreeLooks.trunk_piece(trunk_radius, trunk_taper, trunk_height, _look.bark + (TreeLooks.PEEL if _look.has("peel") else 0))
 		_set_shape(_trunk_mesh, made[0], TreeLooks.far_of(made[0]), made[1])
 	_trunk_mesh.position = Vector3(0, trunk_height * 0.5, 0)
 	var cyl := _trunk_shape.shape as CylinderShape3D

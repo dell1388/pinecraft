@@ -43,7 +43,7 @@ const KINDS := {
 	"Redwood": {"bark": BARK_FIBRE, "leaf": NEEDLES, "crown": &"redwood", "wide": 0.15, "from": 0.46, "hang": &"bough", "roots": &"buttress"},
 	"Frostbark": {"bark": BARK_BIRCH, "leaf": NEEDLES, "crown": &"frost", "wide": 0.25, "from": 0.16, "hang": &"bough"},
 	"Oak": {"bark": BARK_OAK, "leaf": OAK, "crown": &"crown", "wide": 1.1, "tuft": 1.15},
-	"Willow": {"bark": BARK_FIBRE, "leaf": SMALL, "crown": &"willow", "wide": 1.2, "hang": &"locks"},
+	"Willow": {"bark": BARK_FIBRE, "leaf": SMALL, "crown": &"willow", "wide": 1.2, "hang": &"tears"},
 	"Ironwood": {"bark": BARK_OAK, "leaf": SMALL, "crown": &"vase", "wide": 1.40, "tuft": 1.15},
 	"Desert Ironwood": {"bark": BARK_FIBRE, "leaf": SMALL, "crown": &"", "flat": 0.55, "tuft": 1.35},
 	"Birch": {"bark": BARK_BIRCH, "leaf": SMALL, "crown": &"tall", "wide": 1.15, "tuft": 1.2},
@@ -58,7 +58,7 @@ const KINDS := {
 	"Dead Snag": {"bark": BARK_DEAD, "leaf": SMALL, "crown": &"splinter"},
 	"Glowcap": {"bark": BARK_SMOOTH, "leaf": CAP, "crown": &"cap", "roots": &"caplets"},
 	"Whisperbark": {"bark": BARK_BIRCH, "leaf": SMALL, "crown": &"tall", "wide": 1.35, "tuft": 1.15},
-	"Bog Cypress": {"bark": BARK_FIBRE, "leaf": NEEDLES, "crown": &"cypress", "wide": 1.25, "hang": &"mossy", "roots": &"knees"},
+	"Bog Cypress": {"bark": BARK_FIBRE, "leaf": OAK, "crown": &"cypress", "wide": 1.45, "hang": &"flakes", "roots": &"stilts", "peel": true},
 	"Charred Snag": {"bark": BARK_CHAR, "leaf": SMALL, "crown": &"splinter"},
 }
 ## The same for a tree with no kind of its own, by how its leaves are drawn.
@@ -86,6 +86,9 @@ class Shape:
 	var c := PackedColorArray()
 	var uv := PackedVector2Array()
 	var uv2 := PackedVector2Array()
+
+	## Leaves lie on clumps in loose flakes that stand off, not close scales.
+	var flaky := false
 
 	func point(p: Vector3, nrm: Vector3, shade: float, what: float, tex: Vector2, layer: float) -> void:
 		v.append(p)
@@ -219,26 +222,24 @@ static func _make(name: StringName, variant: int, level: int) -> ArrayMesh:
 	var s := Shape.new()
 	var r := RandomNumberGenerator.new()
 	r.seed = hash(name) + variant * 101
+	s.flaky = name in [&"cypress", &"flakes"]
 	match name:
 		&"pine", &"spruce", &"redwood", &"frost":
 			_conifer(s, r, level, name)
 		&"willow":
-			_willow(s, r, level)
+			_tears(s, r, level)
+		&"tears":
+			var drops: int = [3, 3, 2][level]
+			for k in drops:
+				var a := k * TAU / drops
+				_tear(s, r, Vector3(cos(a) * 0.45, 0.35, sin(a) * 0.45), 0.85, r.randf_range(1.3, 1.9), level, 0.86)
 		&"cypress":
 			_cypress(s, r, level)
 		&"vase":
 			_vase(s, r, level)
-		&"locks":
-			_lobe(s, r, Vector3.ZERO, Vector3(0.80, 0.55, 0.80), 5, level, -0.8, 0.9)
-			for k: int in ([4, 3, 2][level] as int):
-				_lock(s, r, Vector3.ZERO, k * 2.4 + r.randf_range(-0.2, 0.2), 0.05, 0.45, r.randf_range(0.72, 0.95), r.randf_range(1.0, 2.0), 0.46, level, 0.92)
-		&"mossy":
-			_lobe(s, r, Vector3.ZERO, Vector3(1.0, 0.78, 1.0), 9, level, -0.8, 0.9)
-			for k: int in ([5, 3, 0][level] as int):
-				_beard(s, r, Vector3(cos(k * 2.4), -0.25, sin(k * 2.4)) * 0.74, r.randf_range(0.9, 1.7), 0.36, level, 0.82)
 		&"bough":
 			_bough(s, r, Vector3.ZERO, Vector3.UP, Vector3.BACK, 1.0, 0.30, 0.42, 0.17, 0.0, level, 0.62, 1.0, false)
-		&"clump":
+		&"clump", &"flakes":
 			_lobe(s, r, Vector3.ZERO, Vector3(1.0, 0.84, 1.0), 12, level, -0.8, 0.9)
 		&"drape":
 			_lobe(s, r, Vector3.ZERO, Vector3(1.0, 0.84, 1.0), 9, level, -0.8, 0.9)
@@ -255,7 +256,7 @@ static func _make(name: StringName, variant: int, level: int) -> ArrayMesh:
 			_splinter(s, r, far)
 		&"twigs":
 			_twigs(s, r, far)
-		&"roots", &"buttress", &"caplets", &"knees":
+		&"roots", &"buttress", &"caplets", &"knees", &"stilts":
 			_roots(s, r, far, name)
 	return s.mesh()
 
@@ -404,9 +405,10 @@ static func _bough(s: Shape, r: RandomNumberGenerator, root: Vector3, d: Vector3
 					s.point(q[j][0], q[j][1], q[j][2], LEAF, q[j][3], m[0])
 
 ## A solid swept along a path, lens-shaped across, its leaves running along
-## it, with a ragged layer on its outer face. `out`: which way it faces.
-static func _swept(s: Shape, path: Array, wide: Array, thick: float, out: Vector3, level: int, top: float, foot: float) -> void:
-	var sides: int = [4, 3, 3][level]
+## it, with a ragged layer on its outer face; that layer alone with no `sides`. `out`: which way it faces.
+static func _swept(s: Shape, path: Array, wide: Array, thick: float, out: Vector3, level: int, top: float, foot: float, sides: int = -1) -> void:
+	if sides < 0:
+		sides = [4, 3, 3][level]
 	var last := path.size() - 1
 	var frames: Array = []
 	var run := 0.0
@@ -421,7 +423,7 @@ static func _swept(s: Shape, path: Array, wide: Array, thick: float, out: Vector
 			var q: Array = []
 			for e: Array in [[i, k], [i, k + 1], [i + 1, k + 1], [i + 1, k]]:
 				var f: Array = frames[e[0]]
-				var a := TAU * float(e[1] % sides) / sides + PI * 0.5
+				var a := TAU * float(e[1] % maxi(sides, 1)) / maxi(sides, 1) + PI * 0.5
 				var t := minf(thick, float(f[3]) * 0.8)
 				q.append([f[0] + f[1] * cos(a) * f[3] * 0.5 + f[2] * sin(a) * t * 0.5, (f[1] * cos(a) / maxf(f[3], 0.01) + f[2] * sin(a) / maxf(t, 0.01)).normalized(),
 					float(f[5]) * (0.84 + 0.14 * sin(a)), Vector2(float(f[4]) * 1.5, float(e[1]) / sides * 2.0)])
@@ -436,83 +438,63 @@ static func _swept(s: Shape, path: Array, wide: Array, thick: float, out: Vector
 				var f: Array = frames[e[0]]
 				var v := float(e[1]) - 1.0
 				var w := maxf(float(f[3]), 0.09) * 0.66
-				q.append([f[0] + f[1] * v * w + f[2] * (thick * (0.62 - 0.5 * v * v)) + (Vector3(0, -0.09, 0) if e[0] == last else Vector3.ZERO),
+				q.append([f[0] + f[1] * v * w + f[2] * (minf(thick, float(f[3]) * 0.8) * (0.62 - 0.5 * v * v)) + (Vector3(0, -0.09, 0) if e[0] == last else Vector3.ZERO),
 					(f[2] + f[1] * v * 0.8).normalized(), minf(float(f[5]) * 1.03, 1.0), Vector2(float(f[4]) * 1.25, v * 0.5 + 0.5)])
 			for j: int in [0, 1, 2, 0, 2, 3]:
 				s.point(q[j][0], q[j][1], q[j][2], LEAF, q[j][3], OWN_PATCH)
 
-## A willow's lock of leaves: up out of the crown, over, and down to a point.
-## It leaves `at` in direction `a`, `from` out and `high` up, turns over at
-## `out` and ends `down` below.
-static func _lock(s: Shape, r: RandomNumberGenerator, at: Vector3, a: float, from: float, high: float, out: float, down: float, wide: float, level: int, light: float) -> void:
-	var d := Vector3(cos(a), 0, sin(a))
-	var sway := Vector3(-d.z, 0, d.x) * r.randf_range(-0.10, 0.10)
-	var p0 := d * from + Vector3(0, high, 0)
-	var p1 := d * out * 0.80 + Vector3(0, high + 0.16, 0)
-	var p2 := d * out * 1.08 + Vector3(0, high * 0.35, 0)
-	var p3 := d * out * r.randf_range(0.92, 1.02) + sway + Vector3(0, -down, 0)
-	var n: int = [5, 3, 2][level]
+## A head of a willow's leaves, like a great drop hanging from `at`.
+static func _tear(s: Shape, r: RandomNumberGenerator, at: Vector3, wide: float, long: float, level: int, light: float) -> void:
+	var out := Vector3(at.x, 0, at.z)
+	out = out.normalized() if out.length() > 0.01 else Vector3.BACK
 	var path: Array = []
 	var widths: Array = []
-	for i in n + 1:
-		var t := float(i) / n
-		var u := 1.0 - t
-		path.append(at + p0 * u * u * u + p1 * 3.0 * u * u * t + p2 * 3.0 * u * t * t + p3 * t * t * t)
-		widths.append(wide * (0.55 + 0.45 * smoothstep(0.0, 0.35, t)) * (1.0 - 0.86 * smoothstep(0.55, 1.0, t)))
-	_swept(s, path, widths, wide * 0.5, d + Vector3(0, 0.3, 0), level, light, light * 0.70)
+	for q: Array in ([[0.0, 0.10], [0.12, 0.66], [0.32, 0.98], [0.58, 0.80], [0.84, 0.32], [1.0, 0.03]] if level == NEAR else [[0.0, 0.2], [0.25, 1.0], [0.65, 0.75], [1.0, 0.05]] if level == MID else [[0.0, 0.3], [0.40, 1.1], [1.0, 0.05]]):
+		path.append(at + Vector3(0, -long * q[0], 0) + out * 0.10 * sin(float(q[0]) * PI))
+		widths.append(wide * float(q[1]))
+	_swept(s, path, widths, wide, out, level, light, light * 0.72, [6, 5, 3][level])
+	if level == NEAR:
+		for side: float in [-1.1, 1.1]:
+			_swept(s, path.slice(1, 5), widths.slice(1, 5), wide, out.rotated(Vector3.UP, side), level, light, light * 0.76, 0)
+
+## A willow on top of its trunk (at 0), a radius of 1: rings of such drops
+## round a low dome.
+static func _tears(s: Shape, r: RandomNumberGenerator, level: int) -> void:
+	var turn := r.randf() * TAU
+	_lobe(s, r, Vector3(0, 0.72, 0), Vector3(0.44, 0.34, 0.44), 9, level, -0.3, 1.1)
+	for ring: Array in [[8, 0.74, 0.36, 0.52, 1.30, 0.84], [6, 0.42, 0.66, 0.54, 1.00, 0.95]]:
+		var n: int = ring[0] if level < LOW else 4
+		for k in n:
+			var a := turn + float(ring[2]) * 2.0 + TAU * (k + r.randf_range(-0.12, 0.12)) / n
+			var at := Vector3(cos(a) * ring[1], float(ring[2]) + r.randf_range(-0.08, 0.08), sin(a) * ring[1])
+			if level < LOW:
+				s.tube([Vector3(0, -0.1, 0), at * 0.6 + Vector3(0, 0.05, 0), at], [0.07, 0.045, 0.02], 4, 0.8, 0.7, 0.35)
+			_tear(s, r, at, float(ring[3]) * r.randf_range(0.88, 1.10), float(ring[4]) * r.randf_range(0.80, 1.15), level, ring[5])
+
+## A swamp cypress on top of its trunk (at 0), a radius of 1: a low, wide,
+## close dome, to go on stilts.
+static func _cypress(s: Shape, r: RandomNumberGenerator, level: int) -> void:
+	var turn := r.randf() * TAU
+	var heads: Array = [[Vector3(0, 0.62, 0), Vector3(0.50, 0.32, 0.50)]]
+	for ring: Array in [[7, 0.70, 0.12, 0.36, 0.28], [4, 0.36, 0.42, 0.40, 0.30]]:
+		for k in int(ring[0]):
+			var a := turn + float(ring[2]) * 3.0 + TAU * k / float(ring[0]) + r.randf_range(-0.12, 0.12)
+			heads.append([Vector3(cos(a) * ring[1], float(ring[2]) + r.randf_range(-0.07, 0.07), sin(a) * ring[1]), Vector3(ring[3], ring[4], ring[3]) * r.randf_range(0.9, 1.12)])
+	for k in heads.size():
+		var at: Vector3 = heads[k][0]
+		if level == LOW and k % 2 == 1:
+			continue
+		if level < LOW and k < 8:
+			s.tube([Vector3(0, -0.35, 0), Vector3(at.x * 0.5, at.y * 0.4 - 0.10, at.z * 0.5), at], [0.10, 0.07, 0.03], 4 if level > NEAR else 6, 0.9, 0.7, 0.4)
+		var others := heads.duplicate()
+		others.remove_at(k)
+		_lobe(s, r, at, heads[k][1], 9, level, -0.2, 1.0, Vector3.DOWN, others, Vector3(at.x, 0, at.z).normalized() * 0.3, true)
 
 ## Moss hanging off a limb, or ice.
 static func _beard(s: Shape, r: RandomNumberGenerator, at: Vector3, long: float, wide: float, level: int, light: float) -> void:
 	var a := r.randf() * TAU
 	var lean := _shake(r, 0.03) * long
 	_swept(s, [at, at + Vector3(0, -long * 0.45, 0) + lean, at + Vector3(0, -long, 0) + lean * 1.5], [wide, wide * 0.75, 0.02], wide * 0.5, Vector3(cos(a), 0, sin(a)), level, light, light * 0.78)
-
-## A willow on top of its trunk (at 0), a radius of 1: a low dome, and long
-## locks pouring off it all round, the inner ones over the outer.
-static func _willow(s: Shape, r: RandomNumberGenerator, level: int) -> void:
-	_lobe(s, r, Vector3(0, 0.50, 0), Vector3(0.62, 0.36, 0.62), 7, level, -0.3, 0.9)
-	var turn := r.randf() * TAU
-	if level < LOW:
-		for k in 5:
-			var a := turn + TAU * k / 5.0
-			s.tube([Vector3(0, -0.15, 0), Vector3(cos(a) * 0.28, 0.18, sin(a) * 0.28), Vector3(cos(a) * 0.55, 0.45, sin(a) * 0.55)], [0.10, 0.07, 0.03], 4 if level > NEAR else 6, 0.75, 0.6, 0.35)
-	var outer: int = [13, 11, 5][level]
-	for k in outer:
-		_lock(s, r, Vector3.ZERO, turn + TAU * (k + r.randf_range(-0.2, 0.2)) / outer, 0.22, r.randf_range(0.50, 0.62), r.randf_range(0.88, 1.02), r.randf_range(0.75, 1.45), 0.42 if level < LOW else 0.7, level, 0.88)
-	if level == LOW:
-		return
-	var inner: int = [8, 6][level]
-	for k in inner:
-		_lock(s, r, Vector3(0, 0.10, 0), turn + TAU * (k + 0.4 + r.randf_range(-0.25, 0.25)) / inner, 0.06, r.randf_range(0.66, 0.76), r.randf_range(0.56, 0.74), r.randf_range(-0.05, 0.50), 0.40, level, 1.0)
-
-## A swamp cypress on top of its trunk (at 0), a radius of 1: full, hanging
-## heads of leaves in a loose pyramid round a straight leader, with beards of
-## moss trailing out from under them.
-static func _cypress(s: Shape, r: RandomNumberGenerator, level: int) -> void:
-	s.tube([Vector3(0, -0.2, 0), Vector3(0, 0.45, 0), Vector3(0.03, 1.05, 0)], [0.17, 0.10, 0.03], 4 if level > NEAR else 7, 0.85, 0.75, 0.5)
-	var heads: Array = []
-	var turn := r.randf() * TAU
-	for ring: Array in [[6, 0.60, 0.12, 0.42, 0.33], [4, 0.40, 0.55, 0.38, 0.31], [2, 0.17, 0.92, 0.30, 0.27]]:
-		for k in int(ring[0]):
-			var a := turn + float(ring[2]) * 2.0 + TAU * k / float(ring[0]) + r.randf_range(-0.2, 0.2)
-			var size := r.randf_range(0.92, 1.10)
-			heads.append([Vector3(cos(a) * ring[1], float(ring[2]) + r.randf_range(-0.08, 0.08), sin(a) * ring[1]), Vector3(ring[3], ring[4], ring[3]) * size])
-	heads.append([Vector3(0.02, 1.20, 0), Vector3(0.22, 0.26, 0.22)])
-	for k in heads.size():
-		if level == LOW and k in [1, 3, 5, 7, 9, 11]:
-			continue
-		var at: Vector3 = heads[k][0]
-		var rad: Vector3 = heads[k][1] * (1.3 if level == LOW else 1.0)
-		var out := Vector3(at.x, 0, at.z).normalized()
-		var others := heads.duplicate()
-		others.remove_at(k)
-		_lobe(s, r, at, rad, 8, level, -0.4, 1.3, Vector3.DOWN, others, out * 0.35, true)
-		if level == LOW or k == heads.size() - 1:
-			continue
-		s.tube([Vector3(0, at.y - 0.25, 0), at], [0.06, 0.03], 4, 0.8, 0.7, 0.35)
-		for j in ((3 if k < 6 else 1) if level == NEAR else (1 if k < 6 else 0)):
-			var a := atan2(at.z, at.x) + (j - 1) * 0.75 + r.randf_range(-0.25, 0.25)
-			_beard(s, r, at + Vector3(cos(a) * rad.x * 0.74, -rad.y * 0.55, sin(a) * rad.x * 0.74), r.randf_range(0.40, 0.95), r.randf_range(0.15, 0.22), level, 0.80)
 
 ## An ironwood on top of its trunk (at 0), a radius of 1: heavy crooked limbs
 ## in plain sight, holding up a high, dense, close-packed dome.
@@ -584,6 +566,9 @@ static func _lobe(s: Shape, r: RandomNumberGenerator, at: Vector3, rad: Vector3,
 	var count := patches if level == NEAR else maxi(2 if small else 3, patches / 2)
 	var across := 2 if level == NEAR else 1
 	var down := 2
+	if s.flaky:
+		count = count * (2 if level == NEAR else 1)
+		across = 1
 	for k in (count + 1 if snow else count):
 		var cap := k == count
 		var y := 1.0 - 2.0 * (minf(k, count - 1) + 0.3) / count
@@ -602,14 +587,15 @@ static func _lobe(s: Shape, r: RandomNumberGenerator, at: Vector3, rad: Vector3,
 			along = side.rotated(d, a) - d * d.dot(side)
 		along = along.normalized()
 		var wide := d.cross(along)
-		var size := r.randf_range(0.50, 0.62) * (1.0 if level == NEAR else 1.25) * (1.25 if cap else 1.0)
+		var size := r.randf_range(0.50, 0.62) * (1.0 if level == NEAR else 1.25) * (1.25 if cap else 1.0) * (r.randf_range(0.60, 0.85) if s.flaky else 1.0)
+		var off := r.randf_range(0.22, 0.42) if s.flaky else 0.13
 		var pts: Array = []
 		for i in down + 1:
 			for j in across + 1:
 				var u := float(i) / down
 				var v := float(j) / across
 				var dd := (d + along * (u - 0.45) * 2.0 * size + wide * (v - 0.5) * 2.0 * size * 0.95).normalized()
-				var p: Vector3 = on.call(dd, 0.035 + 0.13 * u * u + (0.10 if cap else 0.0))
+				var p: Vector3 = on.call(dd, 0.035 + off * u * u + (0.10 if cap else 0.0))
 				pts.append([p, (dd / rad).normalized(), 0.98 if cap else minf(shade.call(p, dd) * r.randf_range(0.98, 1.06), 1.0), Vector2(u, v)])
 		for i in down:
 			for j in across:
@@ -783,6 +769,17 @@ static func _roots(s: Shape, r: RandomNumberGenerator, far: bool, name: StringNa
 			s.tube([at - Vector3(0, 0.3, 0), up], [size * 0.24, size * 0.16], 5, 0.7, 1.0, 1.0)
 			_cap(s, up, size, 6 if far else 10)
 		return
+	if name == &"stilts":
+		# Roots that leave the trunk high up and stride out over the water.
+		var legs := 6 if far else 9
+		for k in legs:
+			var a := TAU * k / legs + r.randf_range(-0.18, 0.18)
+			var out := Vector3(cos(a), 0, sin(a))
+			var up := r.randf_range(4.2, 6.2)
+			var reach_out := r.randf_range(3.3, 4.6)
+			s.tube([out * 0.5 + Vector3(0, up, 0), out * reach_out * 0.45 + Vector3(0, up * 0.80, 0), out * reach_out * 0.80 + Vector3(0, up * 0.40, 0), out * reach_out + Vector3(0, -0.4, 0)],
+				[0.42, 0.36, 0.28, 0.22], 4 if far else 6, 0.95, 0.65, 1.6, OWN_BARK, 0.05)
+		return
 	if name == &"knees":
 		# A cypress's: stumps of root standing up out of the wet round it.
 		for k in (3 if far else 8):
@@ -811,6 +808,9 @@ const BARK_TILE := 1.25
 ## collides as, and never much outside it; eight-sided, like the log it
 ## becomes), as [near, far] meshes. `cut`: its
 ## top is a fresh cut.
+## `bark` with PEEL added: strips of it are coming away.
+const PEEL := 100
+
 static func trunk(r0: float, r1: float, height: float, bark: int, cut: bool) -> Array:
 	var out: Array = []
 	for far: bool in [false, true]:
@@ -824,10 +824,38 @@ static func trunk(r0: float, r1: float, height: float, bark: int, cut: bool) -> 
 			radii.append(lerpf(r0, r1, t))
 		var rough := 0.03 if bark in [BARK_BIRCH, BARK_PALM, BARK_SMOOTH] else 0.05
 		s.tube(at, radii, 6 if far else Tuning.ROUND_SIDES, 0.86, 1.0, BARK_TILE if bark != BARK_PALM else 1.0, OWN_BARK, 0.0 if far else rough)
+		if bark >= PEEL and not far:
+			_peel(s, r0, r1, height)
 		if cut and not far:
 			s.end(Vector3(0, height * 0.5, 0), Vector3.UP, r1, Tuning.ROUND_SIDES)
 		out.append(s.mesh())
 	return out
+
+## Strips of bark held at the top, curling off a trunk toward the foot.
+static func _peel(s: Shape, r0: float, r1: float, height: float) -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = roundi(height * 100.0) + roundi(r0 * 1000.0)
+	for k in clampi(roundi(height * 5.0), 3, 60):
+		var a := k * 2.39996 + r.randf_range(-0.4, 0.4)
+		var long := minf(r.randf_range(0.45, 1.15), height * 0.8)
+		var y := r.randf_range(-0.5, 0.5) * (height - long) + long * 0.5
+		var half := r.randf_range(0.16, 0.30)
+		var curl := r.randf_range(0.25, 0.60) * minf(r0, 0.5)
+		var rows: Array = []
+		for i in 4:
+			var u := i / 3.0
+			var at := y - long * u
+			var out := lerpf(r0, r1, at / height + 0.5) * 1.05 + 0.01 + curl * u * u
+			var row: Array = []
+			for side: float in [-1.0, 1.0]:
+				var b := a + side * half * (1.0 - 0.45 * u)
+				var d := Vector3(cos(b), 0, sin(b))
+				row.append([d * out + Vector3(0, at, 0), (d + Vector3(0, 0.5 * u, 0)).normalized(), 0.92 + 0.08 * u, Vector2(side * half * 0.5 + k * 0.37, -at / BARK_TILE)])
+			rows.append(row)
+		for i in 3:
+			var q: Array = [rows[i][0], rows[i][1], rows[i + 1][1], rows[i + 1][0]]
+			for m: int in [0, 1, 2, 0, 2, 3]:
+				s.point(q[m][0], q[m][1], q[m][2], WOOD, q[m][3], OWN_BARK)
 
 ## A branch along +Y, about its middle, swelling where it leaves the trunk and
 ## a little crooked: [near, far].
