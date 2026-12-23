@@ -6277,7 +6277,8 @@ func test_trailer_train() -> void:
 	var truck := Hauler.new()
 	truck.setup(manager, 0, &"hauler")
 	world.add_child(truck)
-	truck.global_position = Vector3(0, truck.spawn_height(), -10.0)
+	# Far enough up that the last trailer's own starting place is clear.
+	truck.global_position = Vector3(0, truck.spawn_height(), -14.0)
 	var first := Hauler.new()
 	first.setup(manager, 0, &"trailer")
 	world.add_child(first)
@@ -9018,6 +9019,25 @@ func test_look_vehicles() -> void:
 			check(v._tailgate_mesh != null, "%s has no tailgate" % id)
 			var gate: AABB = (parts["Tailgate"] as Mesh).get_aabb()
 			check_near(gate.size.y, v.wall_height, 0.08, "%s tailgate height" % id)
+		if v.bed_kind == &"tub":
+			var tub: AABB = (parts["Tub"] as Mesh).get_aabb()
+			check(v._tub_mesh != null and tub.size.z > v.bed_length and tub.size.x > v.bed_half_width * 2.0, "%s: the tub is smaller than its load" % id)
+		if v.has_ramps():
+			var ramp: AABB = (parts["Gate" if v.bed_kind == &"gate" else "Ramp"] as Mesh).get_aabb()
+			check(v.ramp_meshes.size() == v.ramp_xs().size(), "%s has %d ramps" % [id, v.ramp_meshes.size()])
+			check_near(ramp.end.z, v.ramp_length(), 0.12, "%s ramp length" % id)
+			check_near(ramp.size.x, v.ramp_width(), 0.15, "%s ramp width" % id)
+		if v.is_trailer:
+			check(v._stand_mesh != null, "%s has no leg to stand on" % id)
+		if v.loader != null:
+			check(v.loader._arms.size() == 1 and parts.has("Bucket"), "%s has no arms or bucket" % id)
+			# Its arms end where the bucket hangs.
+			var reach: AABB = (parts["Arms"] as Mesh).get_aabb()
+			check_near(-reach.position.z, v.loader.arm_length, 0.15, "%s arm length" % id)
+			check_near((parts["Bucket"] as Mesh).get_aabb().size.x, v.loader.width, 0.2, "%s bucket width" % id)
+		# The body sits on the ground it was drawn on, not in it.
+		var hull: AABB = (parts["Body"] as Mesh).get_aabb()
+		check(hull.position.y > -(v.wheel_radius - v._lowest_wheel_y() + Hauler.SAG), "%s's body reaches into the ground" % id)
 		if v.closed_cab():
 			# Behind the windscreen and in front of the bed, driver and camera both.
 			var eye := v.eye_point()
@@ -9036,7 +9056,7 @@ func test_look_vehicles() -> void:
 				check(AssetLook.material(name) != null and not name.is_empty(), "%s has a surface with no material name" % id)
 		check(tris <= 25000, "%s is %d triangles, over the 25k budget" % [id, tris])
 		v.queue_free()
-	check(seen > 0, "no look 3 vehicles found")
+	check_eq(seen, GameData.vehicles.size(), "vehicles with a look 3 model")
 	done()
 
 # --- Survival and trucks --------------------------------------------------------

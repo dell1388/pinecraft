@@ -42,6 +42,9 @@ static func part(id: String, name: String, paint := Color.WHITE) -> MeshInstance
 		mi.set_surface_override_material(i, material((mesh as ArrayMesh).surface_get_name(i), paint))
 	return mi
 
+static func has_mark(id: String, name: String) -> bool:
+	return mark(id, name, Vector3.INF) != Vector3.INF
+
 ## A named point on a model, such as where its smoke comes out.
 static func mark(id: String, name: String, fallback := Vector3.ZERO) -> Vector3:
 	if _marks.is_empty():

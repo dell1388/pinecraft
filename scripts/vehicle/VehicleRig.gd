@@ -1099,8 +1099,8 @@ func status_line() -> String:
 
 # --- Geometry --------------------------------------------------------------------
 
-const CRANE_YELLOW := Color(0.92, 0.7, 0.12)
-const CRANE_DARK := Color(0.2, 0.2, 0.22)
+const CRANE_YELLOW := Color("#cf9a2b")
+const CRANE_DARK := Color("#34363a")
 
 func _build() -> void:
 	_cable = _line_mesh(Color(0.14, 0.14, 0.16))
@@ -1131,9 +1131,9 @@ func _build() -> void:
 				_outriggers.append(leg)
 	_column = _box_part(paint, "CraneColumn")
 	_boom = _box_part(paint, "CraneBoom")
-	_tele = _box_part(_mat(CRANE_YELLOW.lightened(0.25), 0.4), "CraneTelescope")
+	_tele = _box_part(_mat(CRANE_YELLOW if house else Color("#8b8f92"), 0.2), "CraneTelescope")
 	if house:
-		_mid = _box_part(_mat(CRANE_YELLOW.lightened(0.12), 0.35), "CraneMidSection")
+		_mid = _box_part(_mat(CRANE_DARK, 0.2), "CraneMidSection")
 		_build_house()
 	_line = _line_mesh(CRANE_DARK)
 	_line.name = "CraneLine"
@@ -1145,6 +1145,13 @@ func _build() -> void:
 ## engine deck behind and the counterweight slabs hung off the back. Built
 ## with the boom running along +Z.
 func _build_house() -> void:
+	var id := String(vehicle.get("vehicle_id")) if vehicle != null else ""
+	if AssetLook.has(id):
+		_house = AssetLook.part(id, "House", vehicle.get("paint"))
+		_house.name = "CraneHouse"
+		_house.top_level = true
+		add_child(_house)
+		return
 	var body: Vector3 = vehicle.get("body_size") if vehicle != null and vehicle.get("body_size") != null else Vector3(2.8, 0.9, 10)
 	var deck := body.y * 0.5 - head_offset.y      # the carrier's top, from the pivot
 	var g := Greeble.new()

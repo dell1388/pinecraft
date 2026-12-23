@@ -67,9 +67,9 @@ static func dress(v: Hauler) -> void:
 	v.add_child(g.instance("Body"))
 	_wheels(v)
 
-## A vehicle with a model of its own (see AssetLook): the hull, a tailgate hung on
-## its hinge, and the wheels. Built from the same row of vehicles.json as the
-## colliders.
+## A vehicle with a model of its own (see AssetLook): the hull, whatever moves
+## on it (tailgate, tub, ramps, a trailer's leg), and the wheels. Built from
+## the same row of vehicles.json as the colliders.
 static func _look(v: Hauler) -> void:
 	var id := String(v.vehicle_id)
 	v.add_child(AssetLook.part(id, "Body", v.paint))
@@ -78,15 +78,36 @@ static func _look(v: Hauler) -> void:
 		gate.position = Vector3(0, v.bed_floor, v.bed_back + 0.12)
 		v._tailgate_mesh = gate
 		v.add_child(gate)
-	v._smoke = _smoke(AssetLook.mark(id, "smoke"))
-	v.add_child(v._smoke)
+	var tub := AssetLook.part(id, "Tub", v.paint)
+	if tub != null:
+		v._tub_mesh = tub
+		v.add_child(tub)
+	v._stand_mesh = AssetLook.part(id, "Stand", v.paint)
+	if v._stand_mesh != null:
+		v.add_child(v._stand_mesh)
+	if v.has_ramps():
+		v.ramp_meshes.clear()
+		for x in v.ramp_xs():
+			var ramp := AssetLook.part(id, "Gate" if v.bed_kind == &"gate" else "Ramp", v.paint)
+			v.add_child(ramp)
+			v.ramp_meshes.append(ramp)
+	if AssetLook.has_mark(id, "smoke"):
+		v._smoke = _smoke(AssetLook.mark(id, "smoke"))
+		v.add_child(v._smoke)
+	var twins := AssetLook.parts(id).has("WheelRear")
 	for offset in v.wheel_offsets:
 		var o: Vector3 = offset
-		var wheel := AssetLook.part(id, "Wheel", v.paint)
+		# The back axles of a heavy truck carry two tyres a side.
+		var wheel := AssetLook.part(id, "WheelRear" if twins and o.z > 0.0 else "Wheel", v.paint)
 		wheel.position = Vector3(o.x + signf(o.x) * 0.12, o.y, o.z)
-		wheel.rotation = Vector3(0, 0, PI * 0.5)
+		wheel.rotation = wheel_turn(o)
 		v.add_child(wheel)
 		v._wheels.append(wheel)
+
+## How a wheel mesh, which stands on its Y with its outer face up, is laid on
+## its axle: the outer face outward, on whichever side it is.
+static func wheel_turn(offset: Vector3) -> Vector3:
+	return Vector3(0, 0, -PI * 0.5 if offset.x > 0.0 else PI * 0.5)
 
 # --- Bodies ----------------------------------------------------------------
 

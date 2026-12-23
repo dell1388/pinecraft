@@ -44,31 +44,43 @@ func _ready() -> void:
 	ground.add_child(mi)
 	ground.position.y = -0.5
 	add_child(ground)
+	# Drawn only when a picture is taken: a hidden window is let draw about
+	# once a second, and the vehicle has to settle first.
+	RenderingServer.render_loop_enabled = false
+	_cam = Camera3D.new()
+	add_child(_cam)
+	_cam.make_current()
+	for id in String(args["id"]).split(","):
+		await _show(id)
+	get_tree().quit()
+
+var _cam: Camera3D
+
+func _show(id: String) -> void:
+	var cam := _cam
+	cam.fov = 40
 	var v := Hauler.new()
-	v.vehicle_id = StringName(args["id"])
+	v.vehicle_id = StringName(id)
 	v.position.y = 1.0
 	add_child(v)
-	var cam := Camera3D.new()
-	cam.fov = 40
-	add_child(cam)
-	cam.make_current()
-	for i in 150:
+	for i in 90:
 		await get_tree().physics_frame
 	var d := maxf(v.body_size.z, 3.0) * 1.55
 	var at := v.global_position + Vector3(0, 0.25, 0)
 	var views := {"front": Vector3(-0.75, 0.32, -0.9), "back": Vector3(0.8, 0.45, 0.9), "side": Vector3(-1.25, 0.12, 0.0), "top": Vector3(0.3, 1.1, 0.35)}
 	for name: String in views:
 		cam.look_at_from_position(at + views[name] * d, at)
-		await _snap(name)
+		await _snap(id, name)
 	cam.fov = 80
 	var eye := AssetLook.mark(String(v.vehicle_id), "eye", Vector3(0, 1, 0))
 	cam.global_transform = v.global_transform * Transform3D(Basis(Vector3.RIGHT, -0.18), eye)
-	await _snap("seat")
-	get_tree().quit()
+	await _snap(id, "seat")
+	v.queue_free()
+	await get_tree().process_frame
 
-func _snap(name: String) -> void:
-	for i in 4:
-		await get_tree().process_frame
-	await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png("%s/%s_%s.png" % [args["out"], args["id"], name])
-	print("saved ", name)
+func _snap(id: String, name: String) -> void:
+	await get_tree().process_frame
+	for i in 3:
+		RenderingServer.force_draw(false)
+	get_viewport().get_texture().get_image().save_png("%s/%s_%s.png" % [args["out"], id, name])
+	print("saved ", id, " ", name)

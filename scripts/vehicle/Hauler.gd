@@ -454,9 +454,15 @@ func _build() -> void:
 		var top := body_size.y * 0.5 + cab_size.y + 0.7
 		var ladder := Ladder.new()
 		ladder.name = "Ladder"
+		# A look 3 truck is climbed by its own steps and bumpers.
+		ladder.drawn = not AssetLook.has(String(vehicle_id))
 		ladder.size = Vector3(0.9, top - bottom, 0.7)
 		ladder.position = Vector3(-body_size.x * 0.5 - 0.45, (top + bottom) * 0.5, float(cab.z) + cab_size.z * 0.5 - 0.35)
 		add_child(ladder)
+
+	# A bonnet or tool boxes standing up off the chassis: as solid as they look.
+	for lump: Array in spec.get("solid", []):
+		_collider(Vector3(lump[0], lump[1], lump[2]), Vector3(lump[3], lump[4], lump[5]))
 
 	# Boards and loads grip one another: a load slides when it is thrown about,
 	# not at every touch of the brakes.
@@ -1773,7 +1779,7 @@ func _build_wheels() -> void:
 		if i < _wheels.size():
 			var mesh := _wheels[i]
 			mesh.reparent(body, false)
-			mesh.transform = Transform3D(Basis.from_euler(Vector3(0, 0, PI * 0.5)), Vector3.ZERO)
+			mesh.transform = Transform3D(Basis.from_euler(VehicleModel.wheel_turn(o)), Vector3.ZERO)
 		var j := Generic6DOFJoint3D.new()
 		j.name = "Axle%d" % i
 		j.position = anchor
