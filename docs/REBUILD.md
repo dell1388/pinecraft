@@ -143,7 +143,7 @@ style, its period or its shapes. **(owner)**
 - Things with no layout of their own (loose planks and bars, ore's rock, cave walls,
   yards, clothes) use `AssetLook.piece(kind, colour)`, `scripts/core/piece.gdshader`.
 - People come from `assets/models/source/look3/people_rig.py` (numpy, no Blender):
-  natural proportions on the pivots the animation code turns by name.
+  mostly natural proportions **(owner)**, on the pivots the animation code turns by name.
   `AssetLook.dress()` gives each named material its cloth, denim, leather or hair.
   A new material name goes in `AssetLook.WORN`. Hips are at `PlayerAvatar.HIP_HEIGHT`.
 - `--shot=props` pictures every kind of built thing and times it; `--shot=people`
