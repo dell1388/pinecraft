@@ -303,11 +303,12 @@ static func _conifer(s: Shape, r: RandomNumberGenerator, level: int, kind: Strin
 				for p: Vector3 in [Vector3(0, y1, 0), Vector3(cos(a1) * rad, y0, sin(a1) * rad), Vector3(cos(a0) * rad, y0, sin(a0) * rad)]:
 					var top := p.x == 0.0 and p.z == 0.0
 					var a := (a0 + a1) * 0.5 if top else atan2(p.z, p.x)
-					s.point(p, Vector3(cos(a), 0.6, sin(a)).normalized(), (0.48 + 0.22 * t if top else 0.62 + 0.24 * t), SOLID, Vector2(0.0 if top else 2.0, a / TAU * 5.0), OWN_SKIN)
-			if c.has("snow"):
-				for j in 3:
-					var a := TAU * j / 3.0 + k * 0.8
-					_bough(s, r, Vector3(0, lerpf(y0, y1, 0.55), 0), Vector3(cos(a), -0.8, sin(a)).normalized(), Vector3.UP, rad * 0.9, 0.3, 0.5, 0.1, 0.0, LOW, 0.98, 0.98, true)
+					# White with snow, as it is close to, and shaded under the
+					# tier above and along every other bough's edge.
+					var light := 0.48 + 0.22 * t if top else 0.62 + 0.24 * t
+					if c.has("snow"):
+						light = 0.62 if top else (0.98 if (j + int(p.x == cos(a1) * rad)) % 2 == 0 else 0.74)
+					s.point(p, Vector3(cos(a), 0.6, sin(a)).normalized(), light, SOLID, Vector2(0.0 if top else 2.0, a / TAU * 5.0), SNOW if c.has("snow") else OWN_SKIN)
 	else:
 		var trunk_r := 0.075 if kind != &"redwood" else 0.13
 		s.tube([Vector3(0, -0.1, 0), Vector3(0, tall * 0.55, 0), Vector3(0, tall * 0.96, 0)], [trunk_r, trunk_r * 0.6, 0.012], 4 if level > NEAR else 6, 0.7, 0.8, 0.5)

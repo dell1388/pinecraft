@@ -32,7 +32,27 @@ void vertex() {
 vec3 two(sampler2D t, vec2 p, float far) {
 	const mat2 turn = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8));
 	vec3 near = mix(texture(t, p).rgb, texture(t, turn * p * 0.37 + 0.21).rgb, 0.45);
-	return far <= 0.0 ? near : mix(near, texture(t, turn * p * 0.083 + 0.4).rgb * 0.55 + textureLod(t, p * 0.02, 5.0).rgb * 0.45, far * 0.92);
+	if (far <= 0.0) {
+		return near;
+	}
+	vec3 wide = mix(near, texture(t, turn * p * 0.083 + 0.4).rgb * 0.55 + textureLod(t, p * 0.02, 5.0).rgb * 0.45, min(far, 1.0) * 0.92);
+	// From a hilltop or the air even the widest pattern shows as a grid: only
+	// its colour is left there, and the land's own drifts do the rest.
+	return far <= 1.0 ? wide : mix(wide, textureLod(t, vec2(0.5), 12.0).rgb, (far - 1.0) * 0.9);
+}
+
+// Rock on the ground's three faces, `size` metres a tile.
+vec3 faces(sampler2D t, vec3 tw, float size, float far) {
+	vec3 near = texture(t, w.zy / size).rgb * tw.x + texture(t, w.xz / size).rgb * tw.y + texture(t, w.xy / size).rgb * tw.z;
+	if (far <= 0.0) {
+		return near;
+	}
+	const mat2 turn = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8));
+	float wide = size * 7.3;
+	vec3 big = texture(t, turn * w.zy / wide).rgb * tw.x + texture(t, turn * w.xz / wide).rgb * tw.y + texture(t, turn * w.xy / wide).rgb * tw.z;
+	vec3 plain = textureLod(t, vec2(0.5), 12.0).rgb;
+	float patches = 0.72 + 0.56 * textureLod(drift, w.xz / 137.0 + w.y / 90.0, 0.0).r;
+	return mix(near, mix(big, plain, 0.45 + 0.45 * max(far - 1.0, 0.0)) * patches, min(far, 1.0) * 0.9);
 }
 
 vec3 smooth_normal(vec2 p) {
@@ -47,14 +67,15 @@ vec3 smooth_normal(vec2 p) {
 void fragment() {
 	vec2 p = w.xz;
 	float dist = length(VERTEX);
-	float far = smoothstep(30.0, 140.0, dist);
+	// 0 close by, 1 a way off, 2 from the air.
+	float far = smoothstep(30.0, 140.0, dist) + smoothstep(250.0, 900.0, dist);
 	vec3 fn = normalize(flat_n);
 	vec3 sn = smooth_normal(p);
 	// Crags keep some of their facets; soft ground keeps none.
 	vec3 N = normalize(mix(sn, fn, road > 0.5 ? 0.3 : 0.10 + 0.22 * smoothstep(0.9, 0.6, fn.y)));
 	vec4 land = country(p);
 	vec3 paint = texture(painted, map_uv(p)).rgb;
-	float rough = texture(dirt, p / 19.0 + 0.3).g;
+	float rough = mix(texture(dirt, p / 19.0 + 0.3).g, textureLod(dirt, vec2(0.5), 12.0).g, min(far, 1.0) * 0.8);
 
 	vec3 tint = meadow_tint(p, land);
 	vec3 g = turf(two(grass, p / 3.1, far), tint, dryness(p), land.a);
@@ -64,8 +85,8 @@ void fragment() {
 
 	vec3 tw = pow(abs(N), vec3(4.0));
 	tw /= tw.x + tw.y + tw.z;
-	vec3 r = texture(rock, w.zy / 6.0).rgb * tw.x + texture(rock, w.xz / 6.0).rgb * tw.y + texture(rock, w.xy / 6.0).rgb * tw.z;
-	vec3 rr = texture(rock_red, w.zy / 7.0).rgb * tw.x + texture(rock_red, w.xz / 7.0).rgb * tw.y + texture(rock_red, w.xy / 7.0).rgb * tw.z;
+	vec3 r = faces(rock, tw, 6.0, far);
+	vec3 rr = faces(rock_red, tw, 7.0, far);
 	r = mix(r, rr, land.r);
 	// Beds in the rock, wavering.
 	r *= 0.82 + 0.36 * smoothstep(-0.4, 0.4, sin(w.y * 1.7 + rough * 9.0) * 0.5 + sin(w.y * 0.63 + textureLod(drift, p / 60.0, 0.0).r * 7.0));
@@ -109,7 +130,7 @@ void fragment() {
 
 	vec3 t = normalize(cross(N, vec3(0.0, 0.0, 1.0)));
 	vec3 b = cross(N, t);
-	vec2 bump = (nm.xy * 2.0 - 1.0) * mix(0.85, 0.25, far);
+	vec2 bump = (nm.xy * 2.0 - 1.0) * mix(0.85, 0.12, min(far, 1.0));
 	vec3 q = normalize(-t * bump.x + b * bump.y + N);
 	NORMAL = normalize((VIEW_MATRIX * vec4(q, 0.0)).xyz);
 	ALBEDO = c;
