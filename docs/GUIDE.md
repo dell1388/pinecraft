@@ -293,15 +293,18 @@ land, run the script and copy the falls it prints into `ThreeSteps.FALLS`.
   (a brook to dam), Bogroot Island (a narrow root path), Ashen Shelf (up the
   volcano) and The Red Eye (a low rock arch).
 - **Towns** (`scripts/world/Settlement.gd`): Armsmeet, Northhead, Eastshore,
-  Westfarm and Southbank, with houses, a well, lamps and fields; and Low Falls
-  Station, the old power house. The buildings are shut.
+  Westfarm and Southbank, each with its own arrangement (`PLANS`): homes round
+  a water tower, cabins, a main street, a farmyard, a line of houses by the
+  water. 1970s ranch houses, brick shops, power poles. Also Low Falls Station,
+  the old power house. The buildings are shut.
 - **Traders** who pay extra: Stilt Market (gems, jewels), Dry Wells (lumber,
   goods, jewels), Cold Shoulder Post (ore, metal). Also lookouts, a camp,
   ruins, a shrine, a landing, a dig, the mine camp, the ranger station, the
   oasis and the caravan.
 - All of it is in `ThreeSteps.WORKS` and the tables under it; `FrontierBuilder`
   puts it up. `--shot=stepsplaces` takes its pictures, `--shot=stepscross`
-  drives a truck over each mended bridge, `--shot=stepsslide` watches the rocks.
+  drives a truck over each mended bridge, `stepstow` trucks with
+  trailers, `stepsgroves` trucks into every grove, `--shot=stepsslide` watches the rocks.
 - **Still to come**: villagers, traffic, weather, and animals if wanted.
 
 ### Ostars

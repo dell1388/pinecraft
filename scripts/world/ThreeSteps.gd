@@ -125,7 +125,7 @@ const WORKS := [
 	{"name": "Fallwood Table", "kind": "moat", "around": Vector2(-800, -800), "within": 230.0, "inner": 34.0, "channel": 24.0,
 		"depth": 11.0, "bank": 0.25, "spur": true},
 	{"name": "Otter Eyot", "kind": "moat", "around": Vector2(-1540, -230), "within": 210.0, "inner": 30.0, "channel": 24.0,
-		"depth": 2.3, "bank": 0.4, "water": true, "feed": 60.0, "spur": true},
+		"depth": 2.95, "bank": 0.5, "under": 1.1, "water": true, "feed": 60.0, "spur": true},
 	{"name": "Bogroot Island", "kind": "moat", "around": Vector2(-1250, 1400), "within": 240.0, "inner": 28.0, "channel": 54.0,
 		"depth": 3.2, "bank": 0.2, "water": true, "spur": true},
 	{"name": "Ashen Shelf", "kind": "site", "around": Vector2(960, 1820), "within": 140.0, "radius": 24.0, "high": true, "spur": true},
@@ -204,12 +204,12 @@ const POSTS := {
 }
 
 const TOWNS := {
-	"Armsmeet": {"style": Settlement.Style.PLASTER, "houses": 7, "farm": true},
-	"Northhead": {"style": Settlement.Style.LOG, "houses": 6, "farm": false},
-	"Eastshore": {"style": Settlement.Style.BRICK, "houses": 7, "farm": true},
-	"Westfarm": {"style": Settlement.Style.BARN, "houses": 5, "farm": true},
-	"Southbank": {"style": Settlement.Style.PLASTER, "houses": 6, "farm": true},
-	"Low Falls Station": {"style": Settlement.Style.POWER, "houses": 0, "farm": false},
+	"Armsmeet": {"style": Settlement.Style.GREEN, "farm": true},
+	"Northhead": {"style": Settlement.Style.CABINS, "farm": false},
+	"Eastshore": {"style": Settlement.Style.STREET, "farm": true},
+	"Westfarm": {"style": Settlement.Style.FARM, "farm": true},
+	"Southbank": {"style": Settlement.Style.SHORE, "farm": true},
+	"Low Falls Station": {"style": Settlement.Style.POWER, "farm": false},
 }
 
 ## Slide Corner, in the narrows of the red canyon: the steepest stretch of

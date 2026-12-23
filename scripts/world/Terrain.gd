@@ -451,6 +451,28 @@ func lower_water(name: String, metres: float) -> void:
 		if w.name == name:
 			w.lowered = metres
 
+## Metres from a point to the middle of the nearest road.
+func road_gap(p: Vector3) -> float:
+	var best := INF
+	for road in road_paths:
+		best = minf(best, _distance_to_path(p, road.path).x)
+	return best
+
+## Whether a road just stops at its start (or `last`, its end) rather than
+## meeting another road or its own beginning.
+func road_stops(i: int, last: bool) -> bool:
+	var road: Dictionary = road_paths[i]
+	var path: Array = road.path
+	if path.size() < 2 or (path[0] as Vector3).distance_to(path[-1]) < 0.01:
+		return false
+	if not last and float(road.get("trim", 0.0)) > 0.0:
+		return false
+	var p: Vector3 = path[-1] if last else path[0]
+	for j in road_paths.size():
+		if j != i and _distance_to_path(p, road_paths[j].path).x < RoadSurface.HALF + 2.0:
+			return false
+	return true
+
 ## Spec: roads give a slight speed increase when driven on.
 func is_road(x: float, z: float) -> bool:
 	if not clear_zones.is_empty() and in_clear_zone(x, z):

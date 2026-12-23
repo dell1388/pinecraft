@@ -16,6 +16,7 @@ const LIFT := 0.14
 const STEP := 3.0                   ## metres between cross-sections
 const PIECE := 360.0                ## metres of road per mesh, for culling
 const POST_EVERY := 40.0
+const END_RAMP := 4.5               ## metres a road that just stops runs down over
 ## The plain road's shoulder each side, sloping from the carriageway down to
 ## the land.
 const SHOULDER := 1.2
@@ -64,12 +65,13 @@ func _dress(mi: MeshInstance3D, on: bool) -> void:
 func _ready() -> void:
 	if terrain == null:
 		return
-	for road in terrain.road_paths:
+	for i in terrain.road_paths.size():
+		var road: Dictionary = terrain.road_paths[i]
 		_build_road(road.path, String(road.style), road.get("profile", PackedFloat32Array()),
-			float(road.get("trim", 0.0)))
+			float(road.get("trim", 0.0)), terrain.road_stops(i, false), terrain.road_stops(i, true))
 
 func _build_road(path: Array, style: String, profile: PackedFloat32Array = PackedFloat32Array(),
-		trim: float = 0.0) -> void:
+		trim: float = 0.0, stops_at_start: bool = false, stops_at_end: bool = false) -> void:
 	if path.size() < 2:
 		return
 	var span := terrain._path_length(path)
@@ -124,6 +126,13 @@ func _build_road(path: Array, style: String, profile: PackedFloat32Array = Packe
 			for k in [0, 3]:
 				var land := terrain.height_at(section[k].x, section[k].z) + LIFT * 0.5
 				section[k].y = minf(land, level - 0.01)
+			# Where a road just stops, at a yard or a bridge's end, it runs down
+			# into the ground: its open edge would be a kerb to wheels coming
+			# the other way.
+			var left := minf(along if stops_at_start else INF, span - along if stops_at_end else INF)
+			if left < END_RAMP:
+				for k in 4:
+					section[k].y = lerpf(terrain.height_at(section[k].x, section[k].z) - 0.04, section[k].y, left / END_RAMP)
 			# On the inside of a tight bend the edge would come back past
 			# where it was a step ago and fold the strip over itself: it is
 			# held where it was instead.
@@ -151,7 +160,7 @@ func _build_road(path: Array, style: String, profile: PackedFloat32Array = Packe
 			colors = PackedColorArray()
 			piece_start = along
 		# A circuit's last step is a short one, right up to where it began.
-		along = span if closed and along < span and along + STEP > span else along + STEP
+		along = span if (closed or stops_at_end) and along < span and along + STEP > span else along + STEP
 	_flush(verts, uvs, colors, dirt)
 	if not posts.is_empty():
 		add_child(posts.instance("RoadPosts", false))

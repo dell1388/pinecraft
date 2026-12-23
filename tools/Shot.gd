@@ -2462,3 +2462,231 @@ func shot_stepslips() -> void:
 		for i in 3:
 			await get_tree().physics_frame
 	print("%s: %d of %d caught %s" % [name, caught.size(), runs, caught])
+
+## Drives `v` along `pts` by the player's own keys. How far it got (0 to 1),
+## how long it took, its slowest once under way, and how far it strayed.
+func _drive_line(v: Hauler, pts: Array, top: float, seconds: float, ahead: float = 9.0) -> Dictionary:
+	var flat: Array = pts.map(func(p: Vector3) -> Vector3: return Vector3(p.x, 0, p.z))
+	var along: Array = [0.0]
+	for i in range(1, flat.size()):
+		along.append(float(along[-1]) + (flat[i] as Vector3).distance_to(flat[i - 1]))
+	var span := float(along[-1])
+	var ticks := 0
+	var still := 0
+	var done := 0.0
+	var stray := 0.0
+	var low := INF
+	while ticks < int(seconds * 60.0) and done < span - 1.0 and still < 60 * 8:
+		var here := Vector3(v.global_position.x, 0, v.global_position.z)
+		var best := INF
+		var at := done
+		for i in flat.size() - 1:
+			if float(along[i + 1]) < done - 2.0 or float(along[i]) > done + 15.0:
+				continue
+			var q := Geometry3D.get_closest_point_to_segment(here, flat[i], flat[i + 1])
+			var d := q.distance_to(here)
+			if d < best:
+				best = d
+				at = float(along[i]) + q.distance_to(flat[i])
+		done = maxf(done, at)
+		stray = maxf(stray, best)
+		var want := minf(span, done + ahead)
+		var aim_at: Vector3 = flat[-1]
+		for i in flat.size() - 1:
+			if float(along[i + 1]) >= want:
+				aim_at = (flat[i] as Vector3).lerp(flat[i + 1], inverse_lerp(along[i], maxf(float(along[i + 1]), float(along[i]) + 0.01), want))
+				break
+		var aim := v.to_local(Vector3(aim_at.x, v.global_position.y, aim_at.z))
+		var steer := clampf(atan2(-aim.x, -aim.z) * 1.8, -1.0, 1.0)
+		var speed := v.linear_velocity.length()
+		var limit := lerpf(top, 4.0, minf(1.0, absf(steer) * 1.4))
+		for key: Array in [["move_left", steer], ["move_right", -steer], ["move_forward", 1.0 if speed < limit else 0.0], ["move_back", 1.0 if speed > limit + 3.0 else 0.0]]:
+			if key[1] > 0.02:
+				Input.action_press(key[0], key[1])
+			else:
+				Input.action_release(key[0])
+		await get_tree().physics_frame
+		ticks += 1
+		still = still + 1 if speed < 0.4 else 0
+		low = minf(low, v.global_position.y)
+		if args.has("trace") and ticks % 60 == 0:
+			print("     %.0f/%.0f m %s v %.1f off %.1f steer %.2f %s hits %s" % [done, span, v.global_position.snapped(Vector3.ONE * 0.1), speed, best, steer, v.trail.line(), v.get_colliding_bodies()])
+			if v.towing != null:
+				var t := v.towing
+				print("        trailer %s tilt %.2f turned %.0f deg v %.1f, tongue to hitch %.2f, stand %s hits %s" % [t.global_position.snapped(Vector3.ONE * 0.1), t.global_transform.basis.y.y,
+					rad_to_deg(t.global_rotation.y - v.global_rotation.y), t.linear_velocity.length(), t.tongue_point().distance_to(v.hitch_point()), t.get("_stand"), t.get_colliding_bodies()])
+	for key in ["move_left", "move_right", "move_forward", "move_back"]:
+		Input.action_release(key)
+	return {"share": done / span, "through": done >= span - 1.0, "time": ticks / 60.0, "stray": stray, "at": v.global_position, "why": v.trail.line(), "low": low}
+
+func _heading(d: Vector3) -> Basis:
+	return Basis(Vector3.UP, atan2(-d.x, -d.z))
+
+## A truck set down on `pts`, `trailers` hitched on behind, the player driving.
+func _rig(id: StringName, trailers: Array, at: Vector3, dir: Vector3) -> Array:
+	var all: Array = []
+	var ahead: Hauler = null
+	var spot := at
+	for each: StringName in [id] + trailers:
+		var v := Hauler.new()
+		v.setup(world.manager, 0, each)
+		v.terrain = world.terrain
+		world.add_child(v)
+		if ahead != null:
+			spot = ahead.hitch_point() - _heading(dir) * v.tongue_offset
+		v.global_transform = Transform3D(_heading(dir), Vector3(spot.x, world.terrain.surface_at(spot.x, spot.z) + v.spawn_height() + 0.15, spot.z))
+		for i in 50:
+			await get_tree().physics_frame
+		if ahead != null:
+			var why := ahead.hitch(v)
+			if why != "":
+				print("   NOT HITCHED %s to %s: %s" % [each, ahead.vehicle_id, why])
+			for i in 20:
+				await get_tree().physics_frame
+		all.append(v)
+		ahead = v
+	for v: Hauler in all:
+		v.contact_monitor = args.has("trace")
+		v.max_contacts_reported = 6
+	world.player.set_physics_process(true)
+	world.drive(all[0])
+	return all
+
+func _put_away(all: Array) -> void:
+	world.player.exit_vehicle()
+	world.player.set_physics_process(false)
+	world.player.velocity = Vector3.ZERO
+	# Well out of the way, and not dropped from a height: he would go limp and
+	# lie under the next truck.
+	world.player.global_position = (all[0] as Hauler).global_position + Vector3(0, 60, 0)
+	for v: Hauler in all:
+		v.unhitch()
+	await get_tree().physics_frame
+	for v: Hauler in all:
+		v.queue_free()
+	for i in 10:
+		await get_tree().physics_frame
+
+const RIGS := [[&"pickup", [&"trailer"]], [&"hauler", [&"trailer", &"trailer"]], [&"log_truck", [&"log_trailer"]], [&"hauler", [&"low_loader"]]]
+
+## Trucks with trailers over the mended bridges, both ways, lane to lane.
+func shot_stepstow() -> void:
+	var land := world.terrain
+	var lanes := {"Mill Isle Bridge": ["Mill Isle Lane West", "Mill Isle Lane East"], "Top Falls Bridge": ["Top Falls Lane West", "Top Falls Lane East"], "Heron Causeway": ["Heron Lane North", "Heron Lane South"]}
+	for name: String in ThreeSteps.BROKEN:
+		if not name.begins_with(String(args.get("only", "")).replace("_", " ")):
+			continue
+		var g: Dictionary = land.works_done[name]
+		WorldBuilt.add(name, &"lumber_oak", 999.0)
+		await _frames(5)
+		var line: Array = (land.works_done[lanes[name][0]].path as Array).slice(-7)
+		line = line.slice(0, -1) + [g.a, g.b]
+		var far: Array = (land.works_done[lanes[name][1]].path as Array).slice(-7, -1)
+		far.reverse()
+		line += far
+		for k in RIGS.size():
+			if args.has("rig") and int(args["rig"]) != k:
+				continue
+			for back in [false, true]:
+				var pts := line.duplicate()
+				if back:
+					pts.reverse()
+				var dir: Vector3 = ((pts[1] - pts[0]) * Vector3(1, 0, 1)).normalized()
+				var rig: Array = await _rig(RIGS[k][0], RIGS[k][1], pts[0] + dir * 2.0, dir)
+				var r: Dictionary = await _drive_line(rig[0], pts, 9.0, 70.0)
+				var last := rig[-1] as Hauler
+				print("%s %s %s+%s: %s %.0f%% in %.0f s, stray %.1f; last trailer up %.2f, still hitched %s, %.1f m off the line" % [name, "back" if back else "out", RIGS[k][0], RIGS[k][1], "OVER" if r.through else "STOPPED at %s %s" % [r.at, r.why],
+					r.share * 100.0, r.time, r.stray, last.global_transform.basis.y.y, last.towed_by != null, land._distance_to_path(last.global_position, pts).x])
+				await _put_away(rig)
+
+## Into every grove by its own road, as it is found and with its crossing done.
+func shot_stepsgroves() -> void:
+	var land := world.terrain
+	for name: String in ThreeSteps.GROVES:
+		if not name.begins_with(String(args.get("only", "")).replace("_", " ")):
+			continue
+		var w: Dictionary = land.works_done[name]
+		var front := FrontierBuilder.way_in(land, w)
+		var best := {}
+		var near := INF
+		for road: Dictionary in land.road_paths:
+			var end: Vector3 = road.path[-1]
+			var d := Vector2(end.x - w.road_end.x, end.z - w.road_end.z).length() if w.has("road_end") else INF
+			if d < near:
+				near = d
+				best = road
+		var pts: Array = (best.path as Array).duplicate()
+		var span := land._path_length(pts) if land.has_method(&"_path_length") else 0.0
+		var place := world.get_node(NodePath(name.replace(" ", ""))) as FrontierPlace
+		if w.has("outer"):
+			pts.append(w.at + front * (float(w.outer) + 6.0))
+			if place.look == FrontierPlace.Look.ROOTS:
+				for p in place.root_line():
+					pts.append(place.to_global(p))
+			pts.append(w.at + front * (float(w.inner) - 12.0))
+		else:
+			pts.append(w.at + front * 6.0)
+		while pts.size() > 12:
+			pts.pop_front()
+			if land._distance_to_path(w.at, pts).x > 400.0:
+				break
+			var left := 0.0
+			for i in pts.size() - 1:
+				left += (pts[i] as Vector3).distance_to(pts[i + 1])
+			if left < 190.0:
+				break
+		print("%s: road end %.1f m from its mark, line of %d points, kind %s" % [name, near, pts.size(), w.kind])
+		for mended in [false, true]:
+			if mended:
+				var had := false
+				for c: Crossing in get_tree().get_nodes_in_group(&"crossings"):
+					if Vector2(c.global_position.x - w.at.x, c.global_position.z - w.at.z).length() < float(w.get("outer", 30.0)) + 80.0 and not ThreeSteps.BROKEN.has(c.place):
+						WorldBuilt.add(c.place, &"lumber_oak" if c.worth.has("lumber") else &"wood_oak", 999.0)
+						had = true
+				if not had:
+					continue
+				for i in 60 * 8:
+					await get_tree().physics_frame
+			for k: Array in [[&"pickup", []], [&"hauler", []], [&"pickup", [&"trailer"]]]:
+				if args.has("rig") and int(args["rig"]) != k[1].size():
+					continue
+				for back in ([false, true] if mended or not w.has("outer") or w.kind == "wall" or place.look == FrontierPlace.Look.ROOTS else [false]):
+					var way := pts.duplicate()
+					if back:
+						way.reverse()
+					var dir: Vector3 = ((way[1] - way[0]) * Vector3(1, 0, 1)).normalized()
+					var rig: Array = await _rig(k[0], k[1], way[0] + dir * 1.0, dir)
+					var r: Dictionary = await _drive_line(rig[0], way, 5.0 if place.look == FrontierPlace.Look.ROOTS else 8.0, 80.0, 5.5 if place.look == FrontierPlace.Look.ROOTS else 9.0)
+					print("  %s %s %s+%s: %s %.0f%% in %.0f s, stray %.1f, lowest %.1f (heart %.1f)" % ["done" if mended else "as found", "out" if back else "in", k[0], k[1], "THROUGH" if r.through else "STOPPED at %s %s" % [r.at, r.why], r.share * 100.0, r.time, r.stray, r.low, w.at.y])
+					await _put_away(rig)
+
+## Down in the towns at head height: `--only=Eastshore,...`.
+func shot_townwalk() -> void:
+	Settings.set_value(&"moving_sun", true, false)
+	_set_hour(float(args.get("hours", "10")))
+	world.player.set_physics_process(false)
+	for name: String in String(args.get("only", "Armsmeet,Northhead,Eastshore,Westfarm,Southbank")).split(",", false):
+		var town := world.get_node(NodePath(name)) as Settlement
+		var from := town.to_global(Vector3(3.5, 0, 25))
+		from.y = world.terrain.height_at(from.x, from.z) + 1.7
+		world.player.global_position = from + Vector3.UP * 2.0
+		await look(from, town.to_global(Vector3(-9, 2.2, 0)))
+		for i in 40:
+			await get_tree().process_frame
+		await snap("w_" + name)
+
+## What solid parts of a place are near a spot: `--only=BogrootIsland --x= --z=`.
+func shot_solids() -> void:
+	var place := world.get_node(NodePath(String(args["only"]))) as Node3D
+	var p := Vector3(float(args["x"]), 0, float(args["z"]))
+	p.y = world.terrain.height_at(p.x, p.z)
+	print("place at ", place.global_position, " spot local ", place.to_local(p), " ground ", p.y)
+	for cs: CollisionShape3D in place.find_children("*", "CollisionShape3D", true, false):
+		var at := cs.global_position
+		if cs.shape is ConcavePolygonShape3D:
+			for v in (cs.shape as ConcavePolygonShape3D).get_faces():
+				var w := cs.global_transform * v
+				if Vector2(w.x - p.x, w.z - p.z).length() < 4.0:
+					print("  face corner of ", cs.name, " ", w.snapped(Vector3.ONE * 0.01), " over ground %.2f" % (w.y - world.terrain.height_at(w.x, w.z)))
+		elif Vector2(at.x - p.x, at.z - p.z).length() < 8.0:
+			print("  ", cs.name, " ", cs.shape.get("size"), " at ", at, " local ", place.to_local(at))

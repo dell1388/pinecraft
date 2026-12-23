@@ -8505,7 +8505,7 @@ func test_settlement() -> void:
 	g["reach"] = 34.0
 	for style: Settlement.Style in Settlement.Style.values():
 		var town := Settlement.new()
-		town.setup_town("Testham", land, g, {"style": style, "houses": 0 if style == Settlement.Style.POWER else 6, "farm": style == Settlement.Style.BARN})
+		town.setup_town("Testham", land, g, {"style": style, "farm": style == Settlement.Style.FARM})
 		town.position = g.at
 		world.add_child(town)
 		await step(2)
@@ -8519,9 +8519,10 @@ func test_settlement() -> void:
 			check(absf(at.y - land.height_at(at.x, at.z)) < 1.2, "a door in style %d is %.1f m off the ground" % [style, at.y - land.height_at(at.x, at.z)])
 			# Clear of the road in, on +Z.
 			check(absf(door.x) > 6.0 or door.z < 0.0, "a house stands in the way in")
-			var inside := town.to_global(door * 1.15 + Vector3(0, 1.0, 0))
-			check(not _down(inside, 12.0, 0.0).is_empty(), "a house can be walked through")
-		if style == Settlement.Style.BARN:
+		for p: Array in Settlement.PLANS[style]:
+			check(not _down(town.to_global(Vector3(p[0], 1.0, p[1])), 12.0, 0.0).is_empty(), "a house can be walked through")
+			check(Vector2(p[0], p[1]).length() < 32.0, "a house stands off the town's ground")
+		if style == Settlement.Style.FARM:
 			check(town.rows > 10, "only %d rows in the fields" % town.rows)
 		town.queue_free()
 		await step(1)

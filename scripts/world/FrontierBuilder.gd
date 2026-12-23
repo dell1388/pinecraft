@@ -237,7 +237,13 @@ static func _broken_bridge(world: World, t: Terrain, name: String) -> void:
 	var dir: Vector3 = (w.b - w.a).normalized()
 	var side := Vector3.UP.cross(dir)
 	for s in [-1.0, 1.0]:
-		var p: Vector3 = (w.a if s < 0.0 else w.b) + dir * s * 6.0 + side * 7.5
+		var end: Vector3 = (w.a if s < 0.0 else w.b) + dir * s * 6.0
+		var p := end + side * 7.5
+		# Its board and stakes clear of the lane, which may bend here.
+		for off: float in [7.5, -7.5, 10.0, -10.0, 13.0, -13.0]:
+			p = end + side * off
+			if t.road_gap(p) > RoadSurface.HALF + 2.6:
+				break
 		c.piles.append(t.place(p))
 	_add(world, c, w.at)
 	# On the map and the compass like any place, and found the same way.

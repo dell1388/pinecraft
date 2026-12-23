@@ -106,7 +106,15 @@ static func make_map(terrain: Terrain, tree: SceneTree = null) -> Dictionary:
 		return {}
 	var rows: Array = []
 	rows.resize(n)
-	await Workers.group(_paint_row.bind(terrain, n, rows), n, "land paint", tree)
+	# Worn earth where a road just stops, so it fades out instead of being cut off.
+	var ends: Array = []
+	for i in terrain.road_paths.size():
+		for last in [false, true]:
+			if terrain.road_stops(i, last):
+				var p: Vector3 = terrain.road_paths[i].path[-1 if last else 0]
+				if not terrain.in_clear_zone(p.x, p.z):
+					ends.append([p.x, p.z, 11.0])
+	await Workers.group(_paint_row.bind(terrain, n, rows, ends), n, "land paint", tree)
 	var painted := PackedByteArray()
 	for r: PackedByteArray in rows:
 		painted.append_array(r)
@@ -116,12 +124,12 @@ static func make_map(terrain: Terrain, tree: SceneTree = null) -> Dictionary:
 		"painted": ImageTexture.create_from_image(Image.create_from_data(n, n, false, Image.FORMAT_RGB8, painted)),
 		"drift": tex("cloud"), "map_half": terrain.half_extent, "cell": Terrain.CELL, "points": float(n)}
 
-static func _paint_row(iz: int, terrain: Terrain, n: int, rows: Array) -> void:
+static func _paint_row(iz: int, terrain: Terrain, n: int, rows: Array, ends: Array) -> void:
 	var row := PackedByteArray()
 	row.resize(n * 3)
 	var z := -terrain.half_extent + float(iz) * Terrain.CELL
 	# What reaches this row: yards, and scorched craters.
-	var yards: Array = []
+	var yards: Array = ends.filter(func(e: Array) -> bool: return absf(float(e[1]) - z) < float(e[2]))
 	for site in terrain.build_sites:
 		var c: Vector3 = site.centre
 		var r := float(site.radius)

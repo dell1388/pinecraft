@@ -809,7 +809,10 @@ func _grove_heart() -> void:
 	for k in 5:
 		var a := _rng.randf() * TAU
 		var r := float(ground.get("inner", ground.get("reach", 24.0))) * _rng.randf_range(0.55, 0.8)
-		_boulder(Vector3(cos(a) * r, 0, sin(a) * r), _rng.randf_range(0.5, 1.0), true)
+		var size := _rng.randf_range(0.5, 1.0)
+		# Not in the way in.
+		if absf(cos(a) * r) > 6.5 or sin(a) < 0.0:
+			_boulder(Vector3(cos(a) * r, 0, sin(a) * r), size, true)
 	_undergrowth(float(ground.get("inner", 28.0)) - 3.0)
 
 func _raven() -> void:
@@ -857,8 +860,10 @@ func _beaver() -> void:
 ## The line of the root path from the road's side over to the island, local.
 func root_line() -> Array[Vector3]:
 	var out: Array[Vector3] = []
-	var a := float(ground.outer) + 4.0
-	var b := float(ground.inner) - 4.0
+	# Well onto level ground at both ends, and down into it gently: a trailer
+	# grounds on a hump.
+	var a := float(ground.outer) + 7.0
+	var b := float(ground.inner) - 8.0
 	var n := 36
 	for i in n + 1:
 		var u := float(i) / float(n)
@@ -866,7 +871,7 @@ func root_line() -> Array[Vector3]:
 		var ease_ends := smoothstep(0.0, 0.4, u) * smoothstep(0.0, 0.4, 1.0 - u)
 		var y := 0.06 + 1.1 * sin(PI * u)
 		if i == 0 or i == n:
-			y = -0.25
+			y = -0.1
 		out.append(Vector3(sin(TAU * u) * ROOT_WIND * ease_ends, y, lerpf(a, b, u)))
 	return out
 
@@ -910,6 +915,13 @@ func _bridge_ends() -> void:
 		var post := end + out * 9.0 - side * 6.2
 		_look_barrier(_f(post.x, post.z, atan2(out.x, out.z) + 0.3))
 		var board := end + out * 12.0 + side * 6.6
+		# The lane may bend here: over to the other side, or further off, until
+		# a truck and trailer has room by it.
+		for off: float in [6.6, -6.6, 9.5, -9.5, 12.5, -12.5]:
+			board = end + out * 12.0 + side * off
+			var w := to_global(board)
+			if terrain == null or terrain.road_gap(w) > RoadSurface.HALF + 2.6:
+				break
 		_sign(_f(board.x, board.z, atan2(out.x, out.z) - 0.2), "County road 9. Cross at your own risk")
 		for k in 3:
 			var d := end + out * (7.0 + float(k)) - side * (5.0 + 0.5 * float(k % 2))

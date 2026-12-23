@@ -245,7 +245,7 @@ func _moat(c: Vector3, w: Dictionary, done: Dictionary) -> void:
 	done["bed"] = bed
 	if w.get("water", false):
 		t.inland.append({"name": String(w.name), "centre": Vector2(c.x, c.z), "inner": inner, "outer": outer,
-			"surface": c.y - WATER_UNDER, "lowered": 0.0})
+			"surface": c.y - float(w.get("under", WATER_UNDER)), "lowered": 0.0})
 	if w.has("feed"):
 		_feed(c, w, done, outer)
 
@@ -272,7 +272,7 @@ func _feed(c: Vector3, w: Dictionary, done: Dictionary, outer: float) -> void:
 			best = dir
 	var from := c + best * (outer + length)
 	var to := c + best * (outer - 6.0)
-	var low := c.y - WATER_UNDER
+	var low := c.y - float(w.get("under", WATER_UNDER))
 	var top := clampf(best_h - WATER_UNDER, low, low + 5.0)
 	var path := [Vector3(from.x, 0, from.z), Vector3(to.x, 0, to.z)]
 	var span := t._path_length(path)
