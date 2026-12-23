@@ -39,6 +39,8 @@ func run() -> void:
 				_place(w)
 	var spurs: Array = []
 	var links: Array = []
+	# Crossing the water out here is the player's job, not a road's.
+	t._keep_dry = true
 	for w: Dictionary in t.works:
 		match String(w.kind):
 			"track":
@@ -55,6 +57,7 @@ func run() -> void:
 	_spurs(spurs)
 	for w: Dictionary in links:
 		_link(w)
+	t._keep_dry = false
 	for i in kept.size():
 		if t._road_core[i] == 2:
 			t._road_core[i] = kept[i]
@@ -404,7 +407,16 @@ func _link(w: Dictionary) -> void:
 		return
 	var from: Vector3 = near.at
 	var path: Array
-	if float(near.d) < 90.0:
+	if w.has("via"):
+		# Drawn by hand: from the road by its first point, through the rest,
+		# onto the track's own line.
+		var pts: Array = (w.via as Array).map(func(p: Vector2) -> Vector3: return Vector3(p.x, 0.0, p.y))
+		var join := t._nearest_road_point(pts[0])
+		pts[0] = Vector3(join.at.x, 0.0, join.at.z)
+		var flat: Array = (done.path as Array).map(func(p: Vector3) -> Vector3: return Vector3(p.x, 0.0, p.z))
+		pts.append(t._point_along(flat, t._distance_to_path(pts[-1], flat).y))
+		path = curve(pts, false)
+	elif float(near.d) < 90.0:
 		path = curve([Vector3(from.x, 0, from.z), Vector3(from.x, 0, from.z).lerp(Vector3(end.x, 0, end.z), 0.5), Vector3(end.x, 0, end.z)], false)
 	else:
 		path = t._smooth_path(t._route(Vector3(from.x, 0, from.z), Vector3(end.x, 0, end.z), false))

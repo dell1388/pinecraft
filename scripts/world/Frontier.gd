@@ -40,7 +40,8 @@ const ISLES: Array[Dictionary] = [
 	# The old south road, up to its bridge from both sides, and the ways in.
 	{"name": "South Road West", "kind": "link", "to": "Collapsed Bridge West"},
 	{"name": "Raceway Lane", "kind": "link", "to": "Redsand Raceway"},
-	{"name": "Ice Run Lane", "kind": "link", "to": "Frostreach Ice Run"},
+	{"name": "Ice Run Lane", "kind": "link", "to": "Frostreach Ice Run",
+		"via": [Vector2(20, -2090), Vector2(62, -2055), Vector2(105, -2015)]},
 	{"name": "Sprint Lane", "kind": "link", "to": "Greenwood Sprint"},
 	{"name": "Sprint Far Lane", "kind": "link", "to": "Greenwood Sprint", "last": true},
 	{"name": "Hillclimb Lane", "kind": "link", "to": "Spine Hillclimb"},

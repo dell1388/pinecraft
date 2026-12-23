@@ -91,7 +91,7 @@ var cache_path: String = ""
 ## Bumped whenever generation changes, so an old cache is not trusted.
 const GENERATOR_VERSION := 31
 ## The same for the newer places.
-const WORKS_VERSION := 1
+const WORKS_VERSION := 4
 
 var _cells: int = 0
 var _heights: PackedFloat32Array = PackedFloat32Array()
@@ -1728,11 +1728,26 @@ func _route(a: Vector3, b: Vector3, wade: bool) -> Array:
 	hi = hi.clamp(Vector2(-half_extent + 30.0, -half_extent + 30.0), Vector2(half_extent - 30.0, half_extent - 30.0))
 	var nx := int((hi.x - lo.x) / ROUTE_STEP) + 1
 	var nz := int((hi.y - lo.y) / ROUTE_STEP) + 1
-	for grade in [ROUTE_GRADE, ROUTE_GRADE * 1.8, 10.0]:
+	var grades := [ROUTE_GRADE, ROUTE_GRADE * 1.8, 10.0]
+	if _keep_dry:
+		grades.insert(2, ROUTE_GRADE * 3.0)
+	for grade in grades:
 		var path := _route_on(a, b, lo, nx, nz, grade, wade)
 		if path.size() >= 2:
 			return path
 	return [a, b]
+
+## Any water on the way from one point to another, or right beside it.
+func _wet_between(a: Vector2, b: Vector2) -> bool:
+	var n := maxi(1, int(a.distance_to(b) / 5.0))
+	for i in n + 1:
+		var p := a.lerp(b, float(i) / float(n))
+		if height_at(p.x, p.y) < WATER_LEVEL + 0.3:
+			return true
+	return false
+
+## Set while laying roads that must not cross water (Groundwork's).
+var _keep_dry := false
 
 func _route_on(a: Vector3, b: Vector3, lo: Vector2, nx: int, nz: int, grade: float, wade: bool) -> Array:
 	var astar := AStar2D.new()
@@ -1781,6 +1796,8 @@ func _route_on(a: Vector3, b: Vector3, lo: Vector2, nx: int, nz: int, grade: flo
 				var jd := jz * nx + jx
 				var run := Vector2(st).length() * ROUTE_STEP
 				if absf(heights[id] - heights[jd]) > grade * run:
+					continue
+				if _keep_dry and _wet_between(lo + Vector2(ix, iz) * ROUTE_STEP, lo + Vector2(jx, jz) * ROUTE_STEP):
 					continue
 				astar.connect_points(id, jd)
 	var start := astar.get_closest_point(Vector2(a.x, a.z))
