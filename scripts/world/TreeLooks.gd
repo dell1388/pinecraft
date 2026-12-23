@@ -303,12 +303,20 @@ static func _conifer(s: Shape, r: RandomNumberGenerator, level: int, kind: Strin
 				for p: Vector3 in [Vector3(0, y1, 0), Vector3(cos(a1) * rad, y0, sin(a1) * rad), Vector3(cos(a0) * rad, y0, sin(a0) * rad)]:
 					var top := p.x == 0.0 and p.z == 0.0
 					var a := (a0 + a1) * 0.5 if top else atan2(p.z, p.x)
-					# White with snow, as it is close to, and shaded under the
-					# tier above and along every other bough's edge.
-					var light := 0.48 + 0.22 * t if top else 0.62 + 0.24 * t
-					if c.has("snow"):
-						light = 0.62 if top else (0.98 if (j + int(p.x == cos(a1) * rad)) % 2 == 0 else 0.74)
-					s.point(p, Vector3(cos(a), 0.6, sin(a)).normalized(), light, SOLID, Vector2(0.0 if top else 2.0, a / TAU * 5.0), SNOW if c.has("snow") else OWN_SKIN)
+					s.point(p, Vector3(cos(a), 0.6, sin(a)).normalized(), (0.48 + 0.22 * t if top else 0.62 + 0.24 * t), SOLID, Vector2(0.0 if top else 2.0, a / TAU * 5.0), OWN_SKIN)
+			if c.has("snow"):
+				# Snow on the upper part of each tier, lying just clear of the
+				# needles, its edge ragged so that they show through as they do
+				# close to.
+				for j in 8:
+					var tri: Array = [[Vector3(0, y1 + 0.02 * tall, 0), 0.0]]
+					for e: int in [j + 1, j]:
+						var a := TAU * e / 8.0 + k + 0.4
+						var down := 0.94 if e % 2 == 0 else 0.66
+						tri.append([Vector3(cos(a) * rad * down * 1.06, lerpf(y1, y0, down) + 0.02 * tall, sin(a) * rad * down * 1.06), a])
+					for q: Array in tri:
+						var a: float = q[1] if q[0].x != 0.0 else TAU * (j + 0.5) / 8.0 + k + 0.4
+						s.point(q[0], Vector3(cos(a), 0.9, sin(a)).normalized(), 0.78 if q[0].x == 0.0 else 0.98, SOLID, Vector2(0.0 if q[0].x == 0.0 else 1.5, a / TAU * 5.0), SNOW)
 	else:
 		var trunk_r := 0.075 if kind != &"redwood" else 0.13
 		s.tube([Vector3(0, -0.1, 0), Vector3(0, tall * 0.55, 0), Vector3(0, tall * 0.96, 0)], [trunk_r, trunk_r * 0.6, 0.012], 4 if level > NEAR else 6, 0.7, 0.8, 0.5)

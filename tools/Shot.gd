@@ -2046,3 +2046,35 @@ func shot_fps() -> void:
 		for i in 200:
 			await get_tree().process_frame
 		print("fps: facing %d: %.2f ms a frame" % [turn * 90, float(Time.get_ticks_usec() - from) / 200000.0])
+
+## Snowy trees as they are close to, a little way off and far away, side by
+## side against the sky: the three should look like the same trees.
+func shot_firs() -> void:
+	var at := world.player.global_position + Vector3(0, 300, 0)
+	world.player.set_physics_process(false)
+	_set_hour(11.0)
+	var x := 0.0
+	for name: StringName in [&"spruce", &"frost"]:
+		for level in 3:
+			var mi := MeshInstance3D.new()
+			var made := ChoppableTree._new_arrays()
+			var look := {}
+			for k: Dictionary in TreeLooks.KINDS.values():
+				if k.crown == name:
+					look = k
+			var leaf := Color(0.52, 0.60, 0.58) if name == &"spruce" else Color(0.62, 0.86, 1.0)
+			var piece := TreeLooks.piece(name)
+			ChoppableTree._add_shape(made, piece if level == 0 else TreeLooks.far_of(piece, level), Transform3D(Basis.from_scale(Vector3(1.8, 7, 1.8)), Vector3.ZERO), leaf, Color(0.5, 0.4, 0.3), look, 0.0)
+			var mesh := ArrayMesh.new()
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, made)
+			mesh.surface_set_material(0, ChoppableTree.merged_material())
+			mi.mesh = mesh
+			world.add_child(mi)
+			mi.global_position = at + Vector3(x, 0, 0)
+			x += 4.5
+	await look(at + Vector3(11, 5, 17), at + Vector3(11, 3.4, 0))
+	await _frames(30)
+	await snap("firs")
+	await look(at + Vector3(11, 5, -17), at + Vector3(11, 3.4, 0))
+	await _frames(30)
+	await snap("firs_back")
