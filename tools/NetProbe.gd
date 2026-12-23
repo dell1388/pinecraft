@@ -350,6 +350,10 @@ func _join() -> void:
 	while world.player.carried_count() == 0 and t < 20.0:
 		await get_tree().create_timer(1.0).timeout
 		t += 1.0
+		# On the rack since: another click would throw what is in hand next,
+		# which is this player's end of the big log below.
+		if world.player.carried_count() > 0:
+			break
 		var rmb := InputEventMouseButton.new()
 		rmb.button_index = MOUSE_BUTTON_RIGHT
 		rmb.pressed = true

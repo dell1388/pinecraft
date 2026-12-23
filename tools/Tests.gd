@@ -232,6 +232,7 @@ func _run_all() -> void:
 	await _test(&"a light log pushed into a stack does not shove it apart", test_held_into_stack)
 	await _test(&"logs are stacked by hand, square up, and stay stacked", test_hand_stacking)
 	await _test(&"a big log takes two", test_big_log_takes_two)
+	await _test(&"a new player alone can earn a first truck with a winch", test_first_truck_alone)
 	await _test(&"a loose load in a crash meets the headboard, not the cab", test_loose_load_crash)
 	await _test(&"ore blocks are built to fit any box", test_ore_look_fits_any_box)
 	await _test(&"a knock throws the player limp, and he gets back up", test_knocked_flying)
@@ -251,6 +252,7 @@ func _run_all() -> void:
 	await _test(&"desert heat boils an engine without advanced cooling", test_trail_heat)
 	await _test(&"deep water floods the engine, and it can back out", test_trail_flood)
 	await _test(&"snow is slick without chains", test_trail_chains)
+	await _test(&"an ice road is slippery and chains grip it", test_ice_road)
 	await _test(&"overheated, you sit down until you cool off", test_vitals_heat)
 	await _test(&"shade, water, hat and cloak keep you cool", test_vitals_cooling)
 	await _test(&"cold slows you, fire and jackets warm you", test_vitals_cold)
@@ -6904,6 +6906,79 @@ func test_hand_stacking() -> void:
 		check(l.global_position.y < r * 1.3, "the bottom row came apart")
 	done()
 
+## A big log needs a winch, so the first winch must come from wood one player
+## can move: the largest trees near home, cut down with the axe everyone
+## starts with, dragged off alone and sold at base prices with no orders.
+func test_first_truck_alone() -> void:
+	var cost := 0
+	for def: BuildingDef in GameData.buildings.values():
+		if def.vehicle == &"" or def.cost <= 0:
+			continue
+		var gear: Variant = GameData.vehicle(def.vehicle).get("rig")
+		if gear is Dictionary and float(gear.get("winch", 0)) > 0.0 and (cost == 0 or def.cost < cost):
+			cost = def.cost
+	check(cost > 0, "no truck with a winch is for sale")
+	for kind: Dictionary in World.SPECIES:
+		if not [&"wood_pine", &"wood_spruce", &"wood_oak", &"wood_willow"].has(kind.item):
+			continue
+		_setup(false)
+		Economy.from_dict({"money": 0, "day": 1})
+		var p := _holder()
+		await step(4)
+		p.select_slot(0)
+		var r: float = kind.radius[1]
+		var h: float = kind.height[1]
+		var trunk := manager.spawn(kind.item, Transform3D(LooseItem.lying_basis(PI * 0.5), Vector3(0, r + 0.05, -4.0)),
+			0, Vector3.ZERO, Solid.cylinder(r, r * float(kind.taper), h), true)
+		var weight := trunk.mass
+		var cuts := 0
+		var swings := 0
+		var pieces: Array[LooseItem] = [trunk]
+		var ready: Array[LooseItem] = []
+		while not pieces.is_empty() and swings < 2000:
+			var it: LooseItem = pieces.pop_back()
+			if not it.takes_two():
+				ready.append(it)
+				continue
+			var before := manager.free_items()
+			while manager.active_count() == before.size() and swings < 2000:
+				p._swing_cd = 0.0
+				p._buck(it, it.global_position)
+				swings += 1
+			cuts += 1
+			for now in manager.free_items():
+				if now == it or not before.has(now):
+					pieces.append(now)
+		check(swings < 2000, "a %s could not be cut down to size" % kind.name)
+		var worth := 0
+		for it in ready:
+			worth += Economy.price_of(it.item_id, it.dims)
+			check(p._grab_drag_item(it), "one player could not take hold of %.0f kg of %s" % [it.mass, kind.name])
+			p._release_dragged()
+		# Really moved, not just taken hold of: the heaviest piece.
+		ready.sort_custom(func(x: LooseItem, y: LooseItem) -> bool: return x.mass > y.mass)
+		var big := ready[0]
+		for it in ready:
+			if it != big:
+				manager.despawn(it)
+		p.global_position = big.global_position + Vector3(0, 1.0, 2.4)
+		await step(10)
+		p._grab_drag_item(big, big.global_position)
+		await step(60)
+		var from := big.global_position
+		for f in 120:
+			p.global_position.z += 0.03
+			await step(1)
+		check(big.global_position.z > from.z + 2.5, "one player dragged %.0f kg only %.1f m" % [big.mass, big.global_position.z - from.z])
+		var trees := ceili(float(cost) / maxf(1.0, worth))
+		_say("      %s: %.0f kg, %d cut(s), %d swings, heaviest piece %.0f kg, sells for $%d: %d trees for a $%d truck" % [
+			kind.name, weight, cuts, swings, big.mass, worth, trees, cost])
+		check(cuts <= 8, "a %s takes %d cuts before one player can move it" % [kind.name, cuts])
+		if kind.item == &"wood_pine":
+			check(trees <= 40, "a first truck takes %d pines" % trees)
+	Economy.from_dict({"money": 0, "day": 1})
+	done()
+
 func test_big_log_takes_two() -> void:
 	_setup(false)
 	var a := _holder(Vector3(-1.3, 1, 0))
@@ -9163,6 +9238,65 @@ func test_trail_chains() -> void:
 	_drop_land(land)
 	done()
 
+func test_ice_road() -> void:
+	_setup(false)
+	# Of the real tracks, the Ice Run and nothing else.
+	var icy := Frontier.ISLES.filter(func(w: Dictionary) -> bool: return String(w.get("style", "")) == "ice")
+	check(icy.size() == 1 and icy[0].name == "Frostreach Ice Run", "the ice roads are %s" % [icy.map(func(w: Dictionary) -> String: return w.name)])
+	var land := _fake_land(Terrain.Biome.SNOW)
+	land.road = true
+	var line := [Vector3(250, 0, 350), Vector3(250, 0, 150)]
+	land.road_paths.append({"path": line, "style": "dirt"})
+	var truck := _trail_truck(land)
+	var plain := truck.grip_scale()
+	await step(30)
+	check_near(truck.grip_scale(), plain, 0.0001, "a dirt road through snow is slick")
+	land.road_paths.clear()
+	land.road_paths.append({"path": line, "style": "ice"})
+	check(land.is_ice_road(254, 200) and not land.is_ice_road(262, 200) and not land.is_ice_road(250, 380),
+		"the ice is not where its road is")
+	await step(20)
+	check_near(truck.grip_scale(), plain * TruckTrail.ICE_ROAD_GRIP, 0.001, "the ice road is not slick")
+	truck.set_parts({&"snow_chains": 2})
+	await step(20)
+	check(truck.grip_scale() >= plain, "chains do not grip the ice road")
+	# The road laid there is one that boots slip on; other roads are not.
+	for style: String in ["ice", "track"]:
+		land.road_paths.clear()
+		land.road_paths.append({"path": line, "style": style})
+		var surface := RoadSurface.new()
+		surface.setup(land)
+		world.add_child(surface)
+		var body := surface.get_node_or_null("IceBody" if style == "ice" else "RoadBody")
+		check(body != null and body.has_meta(&"slippery") == (style == "ice"), "%s road underfoot is wrong" % style)
+		surface.free()
+	# A circuit's road closes on itself, with no gap where it began.
+	var ring: Array = []
+	for k in 41:
+		ring.append(Vector3(250 + cos(TAU * k / 40.0) * 45.0, 0, 250 + sin(TAU * k / 40.0) * 45.0))
+	ring[40] = ring[0]
+	land.road_paths.clear()
+	land.road_paths.append({"path": ring, "style": "ice"})
+	var round_it := RoadSurface.new()
+	round_it.setup(land)
+	world.add_child(round_it)
+	await step(2)
+	var missed := 0
+	var length := land._path_length(ring)
+	for k in 60:
+		var p := land._point_along(ring, fposmod(length - 3.0 + k * 0.1, length))
+		var out := Vector3(p.x - 250.0, 0, p.z - 250.0).normalized()
+		for off in [-4.5, 0.0, 4.5]:
+			var q: Vector3 = p + out * float(off)
+			var hit := world.get_world_3d().direct_space_state.intersect_ray(
+				PhysicsRayQueryParameters3D.create(q + Vector3(0, 5, 0), q - Vector3(0, 5, 0), Layers.WORLD))
+			if hit.is_empty() or not (hit.collider as Node).has_meta(&"slippery"):
+				missed += 1
+	check(missed == 0, "the ice has a gap where the circuit closes (%d of 180)" % missed)
+	round_it.free()
+	_drop_land(land)
+	done()
+
 func test_vitals_heat() -> void:
 	_setup()
 	var land := _fake_land(Terrain.Biome.DESERT)
@@ -9532,6 +9666,9 @@ func test_frontier_places() -> void:
 		check(tris < 40000, "place %d is %d triangles" % [look, tris])
 		p.queue_free()
 		await step(1)
+	for text in ["County road 9. Cross at your own risk", "Raven's Table. Ravine ahead", "Deep water: stop the brook upstream", "Redsand Oasis. Last water 40 miles", "University survey. Do not touch the rock"]:
+		var fits := FrontierPlace.sign_size(text, 3.0, FrontierPlace.sign_pixel(text, 3.0))
+		check(fits.y <= 1.0 and fits.x <= 3.0 * 0.79, "'%s' runs off its sign (%.2f by %.2f m)" % [text, fits.x, fits.y])
 	# Warm by the fire, and only by the fire.
 	var hut := FrontierPlace.new()
 	hut.setup_place(FrontierPlace.Look.RANGER, "Hut", land, camp, 90)

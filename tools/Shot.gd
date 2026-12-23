@@ -1661,6 +1661,25 @@ func shot_frontier() -> void:
 				await get_tree().process_frame
 			await snap("%s_%s" % [name.replace(" ", "").replace("'", ""), v[0]])
 
+## The notices and signs at the crossings, close to.
+func shot_signs() -> void:
+	world.player.set_physics_process(false)
+	var n := 0
+	for l: Label3D in world.find_children("*", "Label3D", true, false):
+		var on := l.get_parent()
+		if not (on is Crossing or on is FrontierPlace) or on is RaceTrack or l.billboard != BaseMaterial3D.BILLBOARD_DISABLED:
+			continue
+		var out := l.global_transform.basis.z.normalized()
+		var from := l.global_position + out * 3.6
+		var ground := world.terrain.height_at(from.x, from.z)
+		from.y = maxf(from.y, ground + 0.6)
+		world.player.global_position = from + Vector3(0, 0, 0.01)
+		await look(from, l.global_position)
+		for i in 20:
+			await get_tree().process_frame
+		n += 1
+		await snap("sign%02d_%s" % [n, String(on.name).left(14).validate_filename()])
+
 ## The race tracks: each start from the grid, from the paddock and from above,
 ## then a pickup racing its own ghost with the clock up.
 func shot_races() -> void:
