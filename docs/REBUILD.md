@@ -76,6 +76,9 @@ of 53 kg logs moved them up to 0.22 m.
   best times and ghosts alike. The engine level is the one fitted when the race
   starts. In a multiplayer race everyone may start together, and results are
   shown by bracket. **(proposed)**
+  There is no engine upgrade in the game yet, only `transmission` and `tyres`.
+  Read `part_levels.get(&"engine", 1)`, so brackets work now and split by
+  themselves once an `engine` track exists. Whether to add one is an open question.
 - Tracks: Redsand Raceway (desert circuit), Spine Hillclimb, Frostreach Ice Run,
   Greenwood Sprint. **(proposed)**
 
@@ -161,6 +164,8 @@ Item physics comes first because bridges, dams and two-player carry stand on it.
 
 ## Still open for the owner
 
+- Engine levels for the race brackets: add an engine upgrade track (level 1 being
+  today's engine), or use the gearbox level that exists?
 - How many players a server should hold, which decides how many plots there are.
 - Whether there is any danger apart from weather and land, such as animals.
 - How heavy big logs should feel: carried slowly by one, or two players, winch or
