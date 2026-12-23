@@ -152,6 +152,8 @@ func on_batch(batch: Array) -> void:
 					plot._apply_expansion(int(e.land))
 				Economy.apply_remote(e.e)
 				PlayerState.from_dict(e.p)
+				if hash(e.get("w", {})) != hash(WorldBuilt.sites):
+					WorldBuilt.from_dict(e.get("w", {}))
 				var quests: Variant = world.get("quests")
 				if quests != null and not (e.q as Dictionary).is_empty():
 					quests.call("from_dict", e.q)

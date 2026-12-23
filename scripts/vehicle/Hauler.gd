@@ -1541,7 +1541,7 @@ func set_planted(on: bool) -> void:
 func flooded() -> bool:
 	if terrain == null or _seat == null:
 		return false
-	if _seat.global_position.y >= Terrain.WATER_LEVEL:
+	if _seat.global_position.y >= terrain.water_surface(_seat.global_position.x, _seat.global_position.z):
 		return false
 	# Below the sea in a cave is dry.
 	return CaveNetwork.active == null or not CaveNetwork.active.contains(_seat.global_position, 1.0)

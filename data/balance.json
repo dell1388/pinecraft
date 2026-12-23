@@ -149,5 +149,17 @@
     "tree_wake_distance": 230,
     "vehicle_clearance": 7.0,
     "kill_plane_y": -170.0
+  },
+
+  "frontier": {
+    "_about": "Places out on the map. bridge_planks_m3, log_bridge_m3, dam_m3 and shaft_props_m3: how much material the collapsed bridge, the ravine at Raven's Table, the brook at Beaver Eyot and the old shaft take (m3; in the ravine a plank counts double, in the dam one and a half times). grove_refill_seconds: how long a cut tree in a hard-to-reach grove takes to be replaced. cache_reward_share: dollars a cache pays per metre from home. rock_every_seconds: how often a boulder comes down on Rockfall Road while someone is on it. rock_knock_speed: how fast one has to be going to bowl a person over (m/s).",
+    "bridge_planks_m3": 5.0,
+    "log_bridge_m3": 8.0,
+    "dam_m3": 6.0,
+    "shaft_props_m3": 2.0,
+    "grove_refill_seconds": 75.0,
+    "cache_reward_share": 0.7,
+    "rock_every_seconds": 7.0,
+    "rock_knock_speed": 4.0
   }
 }

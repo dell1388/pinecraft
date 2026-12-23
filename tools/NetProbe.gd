@@ -64,6 +64,8 @@ func _host() -> void:
 			placeholders += 1
 	_check(placeholders == 0, "no stand-in figure on the guest's player (%d)" % placeholders)
 	var from := guest.global_position
+	# The bridge out on the south road is mended while they are here.
+	WorldBuilt.add("Collapsed Bridge", &"lumber_oak", 99.0)
 	# The guest walks forward for a while (it presses W at its end).
 	t = 0.0
 	while guest.global_position.distance_to(from) < 2.0 and t < 30.0:
@@ -277,6 +279,11 @@ func _join() -> void:
 		await get_tree().create_timer(0.25).timeout
 		t += 0.25
 	_check(PlayerState.owns_tool(&"steel_axe"), "the axe the host gave this player is in its own inventory")
+	var mended: Crossing = null
+	for c in world.find_children("*", "Crossing", true, false):
+		if (c as Crossing).place == "Collapsed Bridge":
+			mended = c
+	_check(mended != null and mended.done() and mended._was_done, "the bridge the host mended is whole here")
 	# Build a bin: the host puts it up, and here it is solid.
 	var def := GameData.building(&"storage")
 	client.send_build({"op": "place", "def": "storage", "tier": 1, "size": [def.size.x, def.size.y, def.size.z],
