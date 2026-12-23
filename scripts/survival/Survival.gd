@@ -51,7 +51,7 @@ func step(delta: float) -> void:
 	_warn(&"hungry", not v.well_fed(), v.fed > Vitals.WELL_FED + 0.05, "too hungry to work properly - eat something [N]")
 
 	var left := (1.0 - v.starving) * Vitals.STARVE_SECONDS / 60.0
-	_warn(&"starving", v.starving > 0.0, v.fed > 0.0, "you are STARVING - eat within %d minutes or you will die [N]" % maxi(1, roundi(left)))
+	_warn(&"starving", v.starving > 0.0, v.fed > 0.0, "you are STARVING - eat within %d minutes or you will die [N]" % maxi(1, ceili(left)))
 	_warn(&"dying", v.starving > 0.7, v.fed > 0.0, "you are about to starve to death - eat now! [N]")
 	if v.starved():
 		player.starve()
