@@ -90,6 +90,8 @@ var _road_core := PackedByteArray()
 var cache_path: String = ""
 ## Bumped whenever generation changes, so an old cache is not trusted.
 const GENERATOR_VERSION := 31
+## The same for the newer places.
+const WORKS_VERSION := 1
 
 var _cells: int = 0
 var _heights: PackedFloat32Array = PackedFloat32Array()
@@ -112,6 +114,20 @@ var caves: Array[Dictionary] = []
 ## its own country, levelled like any build site. Results go in `found_sites`.
 var site_requests: Array[Dictionary] = []
 var found_sites: Dictionary = {}
+## The newer places, shaped once all of the above is settled and clear of it:
+## what is wanted, and by name where it went (see Groundwork).
+var works: Array[Dictionary] = []
+var works_done: Dictionary = {}
+## Water standing above the sea: a channel round something ({centre, inner,
+## outer}, a pool with no inner) or a brook ({from, to, half, end}), each with
+## its `surface` height and how far it has been `lowered` (a dam upstream).
+var inland: Array[Dictionary] = []
+## The land as it lay before the newer places were shaped, which is what the
+## caves were dug under and are still planned from (see `before_works`).
+var _old_heights := PackedFloat32Array()
+var _old_roads := PackedByteArray()
+## Grid points the works shaped, where the plates follow the ground closely.
+var _work_cells: Dictionary = {}
 
 var _coast := FastNoiseLite.new()
 var _elevation := FastNoiseLite.new()
@@ -382,7 +398,43 @@ func biome_name(biome: Biome) -> String:
 
 ## How deep the water is over a point. Zero on dry land.
 func water_depth(x: float, z: float) -> float:
-	return maxf(0.0, WATER_LEVEL - height_at(x, z))
+	return maxf(0.0, water_surface(x, z) - height_at(x, z))
+
+## The height of the water over a point: the sea's, or a pool's or brook's
+## where one stands above it.
+func water_surface(x: float, z: float) -> float:
+	var top := WATER_LEVEL
+	for w in inland:
+		var y := _inland_surface(w, x, z)
+		if y > top:
+			top = y
+	return top
+
+func _inland_surface(w: Dictionary, x: float, z: float) -> float:
+	var y := float(w.surface)
+	if w.has("centre"):
+		var c: Vector2 = w.centre
+		var outer := float(w.outer)
+		if absf(x - c.x) > outer or absf(z - c.y) > outer:
+			return -INF
+		var d := Vector2(x - c.x, z - c.y).length()
+		if d > outer or d < float(w.inner):
+			return -INF
+	else:
+		var a: Vector2 = w.from
+		var ab: Vector2 = (w.to as Vector2) - a
+		var p := Vector2(x, z) - a
+		var u := p.dot(ab) / ab.length_squared()
+		if u < 0.0 or u > 1.0 or (p - ab * u).length() > float(w.half):
+			return -INF
+		y = lerpf(y, float(w.end), u)
+	return y - float(w.lowered)
+
+## Lets a pool, channel or brook down by `metres` from where it stood.
+func lower_water(name: String, metres: float) -> void:
+	for w in inland:
+		if w.name == name:
+			w.lowered = metres
 
 ## Spec: roads give a slight speed increase when driven on.
 func is_road(x: float, z: float) -> bool:
@@ -584,6 +636,15 @@ func generate() -> void:
 		_flatten_sites()
 		_flatten_clear_zones()
 		_cut_cave_holes()
+		if not works.is_empty():
+			await _pause("Laying out %d newer places: tracks, crossings and groves" % works.size())
+			works_done.clear()
+			inland.clear()
+			_work_cells.clear()
+			_old_heights = _heights.duplicate()
+			_old_roads = _road_mask.duplicate()
+			Groundwork.new(self).run()
+			_lap("works")
 		await _pause("Saving the map cache, so next time is quicker")
 		_save_cache()
 	_block_bridges()
@@ -628,6 +689,9 @@ func _fill_row(iz: int, bufs: Array) -> void:
 func _cache_key() -> String:
 	var config := [GENERATOR_VERSION, half_extent, noise_seed, islands, regions, features, rivers,
 		roads, build_sites, site_requests, spur_sites, driveways, cave_count, clear_zones]
+	if not works.is_empty():
+		config.append(works)
+		config.append(WORKS_VERSION)
 	# A shaped country has its own key (and the islands' key is left as it was).
 	if shaper != null:
 		config.append(String(shaper.call("key")))
@@ -653,6 +717,11 @@ func _load_cache() -> bool:
 	build_sites.assign(data.build_sites)
 	roads = data.roads
 	road_ends = data.get("road_ends", {})
+	works_done = data.get("works_done", {})
+	inland.assign(data.get("inland", []))
+	_work_cells = data.get("work_cells", {})
+	_old_heights = data.get("old_heights", PackedFloat32Array())
+	_old_roads = data.get("old_roads", PackedByteArray())
 	return _heights.size() == (_cells + 1) * (_cells + 1)
 
 func _save_cache() -> void:
@@ -666,7 +735,35 @@ func _save_cache() -> void:
 	f.store_var({"key": _key_at_start, "heights": _heights, "biomes": _biomes,
 		"road_mask": _road_mask, "holes": _holes, "bridges": bridges, "caves": caves,
 		"found_sites": found_sites, "road_paths": road_paths, "build_sites": build_sites,
-		"roads": roads, "road_ends": road_ends})
+		"roads": roads, "road_ends": road_ends, "works_done": works_done,
+		"inland": inland, "work_cells": _work_cells,
+		"old_heights": _old_heights, "old_roads": _old_roads})
+
+## A copy of this land from before the newer places were shaped, for asking
+## heights of and nothing else: not in the world, and freed by whoever asked.
+func before_works() -> Terrain:
+	var old := Terrain.new()
+	old.half_extent = half_extent
+	old.noise_seed = noise_seed
+	old.regions = regions
+	old.islands = islands
+	old.features = features
+	old.rivers = rivers
+	old.shaper = shaper
+	old.caves = caves
+	old.bridges = bridges
+	old.build_sites = build_sites.filter(func(b): return not b.get("work", false))
+	old.clear_zones = clear_zones
+	old.generated = true
+	old._cells = _cells
+	old._heights = _old_heights
+	old._road_mask = _old_roads
+	old._biomes = _biomes
+	old._holes = _holes
+	old._configure_noise()
+	old.facets = Facets.new(old)
+	await old.facets.build(_loading_tree())
+	return old
 
 var _key_at_start: String = ""
 
@@ -1133,6 +1230,8 @@ func river_cells() -> PackedByteArray:
 	for river in rivers:
 		for index in _cells_near(river.get("path", []), float(river.get("width", 9.0)) + RIVER_CORE):
 			out[index] = 1
+	for index in _work_cells:
+		out[index] = 1
 	return out
 
 ## Every grid point within `reach` of a polyline, as index -> Vector2(distance,

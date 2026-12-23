@@ -30,6 +30,9 @@ static var _materials: Dictionary = {}
 var plain: bool = true
 const PLAIN_ROAD := Color(0.64, 0.66, 0.70)
 const PLAIN_DIRT := Color(0.76, 0.62, 0.46)
+## A race track: raked earth, a shade darker than a dirt road and full width.
+const PLAIN_TRACK := Color(0.66, 0.48, 0.34)
+var _track: bool = false
 
 func setup(p_terrain: Terrain) -> void:
 	terrain = p_terrain
@@ -47,6 +50,7 @@ func _build_road(path: Array, style: String, profile: PackedFloat32Array = Packe
 		return
 	var span := terrain._path_length(path)
 	var dirt := style == "dirt"
+	_track = style == "track"
 	var half := HALF * (0.75 if dirt else 1.0)
 	var verge := SHOULDER if plain else VERGE
 	var verts := PackedVector3Array()
@@ -132,7 +136,7 @@ func _quad_strip(verts: PackedVector3Array, uvs: PackedVector2Array, colors: Pac
 	var gravel := Color(0.52, 0.47, 0.40) if not dirt else Color(0.46, 0.38, 0.28)
 	if plain:
 		# One band, one colour, and a darker shoulder down each side.
-		var band := PLAIN_DIRT if dirt else PLAIN_ROAD
+		var band := PLAIN_DIRT if dirt else (PLAIN_TRACK if _track else PLAIN_ROAD)
 		_quad(verts, uvs, colors, a[1], a[2], b[2], b[1], Vector2(0, v0), Vector2(1, v0), Vector2(1, v1),
 			Vector2(0, v1), band)
 		for k in [0, 2]:

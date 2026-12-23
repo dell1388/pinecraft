@@ -687,6 +687,7 @@ func _build_terrain() -> void:
 		"radius": 18.0, "near": 1500.0, "far": 2300.0})
 	terrain.spur_sites.append(SUMMIT_STORE)
 	_ask_for_waysides()
+	terrain.works.assign(Frontier.ISLES.duplicate(true))
 	terrain.cache_path = "user://terrain_cache.bin"
 	if staged_load:
 		terrain.loading_hook = _detail
@@ -1829,7 +1830,15 @@ func _plan_caves(zones: Array, links: Array) -> void:
 	if network.load_plan(terrain, path, key, CAVE_SEED):
 		await _detail("Read the cave plan back from last time - no need to work it out again")
 		return
-	await Workers.one(network.plan.bind(terrain, zones, links, CAVE_SEED), "cave plan", _loading_tree())
+	# Dug under the land as it was before the newer places were cut into it, so
+	# adding a place never moves a cave.
+	var land := terrain
+	if not terrain.works.is_empty():
+		land = await terrain.before_works()
+	await Workers.one(network.plan.bind(land, zones, links, CAVE_SEED), "cave plan", _loading_tree())
+	network.terrain = terrain
+	if land != terrain:
+		land.free()
 	network.save_plan(path, key)
 
 ## The cavern the diamonds are in, by room index; -1 until the caves are built.
