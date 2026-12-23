@@ -283,6 +283,7 @@ func _build_status() -> void:
 	col.add_child(_rack_bar)
 	_tools = UIKit.label("", "Small")
 	col.add_child(_tools)
+	col.add_child(VitalsRow.new(player))
 
 func _build_compass() -> void:
 	_compass = Compass.new()
@@ -973,6 +974,8 @@ func _update_drive() -> void:
 	if _tacho.visible:
 		_tacho.set_reading(truck.engine_rpm(), Hauler.REDLINE_RPM, str(truck.gear + 1))
 	var bits: Array[String] = []
+	if truck.trail.line() != "":
+		bits.append(truck.trail.line())
 	if not truck.is_trailer and truck.gears.size() > 1:
 		bits.append("gear %s" % truck.gear_label())
 	if truck.input_brake:

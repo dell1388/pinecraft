@@ -109,7 +109,7 @@ func _physics_process(delta: float) -> void:
 			state.ws = _warp_seq
 		var v := _nodes.get(_local_veh, null) as Hauler
 		if v != null and is_instance_valid(v):
-			var vs := {"id": _local_veh, "x": NetHost._pose(v.global_transform)}
+			var vs := {"id": _local_veh, "x": NetHost._pose(v.global_transform), "trail": v.trail.to_net()}
 			var wheels: Array = []
 			for body in v.wheel_bodies:
 				wheels.append(NetHost._pose(body.global_transform))
@@ -538,6 +538,11 @@ func _vehicle_state(v: Hauler, s: Dictionary) -> void:
 	var here: bool = _local_veh >= 0 and _nodes.get(_local_veh, null) == v
 	if s.has("ramps") and v.has_ramps() and not is_equal_approx(float(s.ramps), v.ramp_pose):
 		v.set_ramp_pose(float(s.ramps))
+	# Its parts, so it drives here as it does there, and how its engine is.
+	if s.has("parts") and s.parts != v.part_levels:
+		v.set_parts(s.parts)
+	if s.has("trail") and not here:
+		v.trail.from_net(s.trail)
 	if s.has("tub") and v.bed_kind == &"tub":
 		v._tub_angle = float(s.tub)
 		v._pose_tub(v._tub_angle)
@@ -582,6 +587,9 @@ func _view(e: Dictionary) -> void:
 	p.last_prompt = String(e.get("prompt", ""))
 	p.selected_slot = int(e.get("slot", -1))
 	p.net_carry = e.get("carry", [0, 0.0])
+	p.net_pace = float(e.get("pace", 1.0))
+	if e.has("vit"):
+		PlayerState.vitals.from_dict(e.vit)
 	var veh := int(e.get("veh", -1))
 	var pas := bool(e.get("pas", false))
 	if veh == _last_veh and pas == p.passenger:

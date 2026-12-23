@@ -88,6 +88,7 @@ static func save_game(plot: Plot, player: Node3D = null, path: String = "",
 		"player_state": PlayerState.to_dict(),
 		"plot": plot.to_dict(),
 		"world_built": WorldBuilt.to_dict(),
+		"survival": PlayerState.vitals.to_dict(),
 	}
 	if manager != null:
 		doc["loose"] = _loose_to_array(manager, plot)
@@ -139,6 +140,7 @@ static func load_game(plot: Plot, player: Node3D = null, path: String = "",
 	if int(doc.get("version", 0)) > VERSION:
 		push_warning("SaveSystem: save is from a newer version; loading anyway")
 	PlayerState.from_dict(doc.get("player_state", {}))
+	PlayerState.vitals.from_dict(doc.get("survival", {}))
 	Economy.from_dict(doc.get("economy", {}))
 	WorldBuilt.from_dict(doc.get("world_built", {}))
 	if manager != null:

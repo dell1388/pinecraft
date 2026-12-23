@@ -324,10 +324,29 @@ func top_ratio() -> float:
 	return g[g.size() - 1] if not g.is_empty() else 1.0
 
 func grip_scale() -> float:
-	return GRIP_MULT * part_stat(&"tyres", "grip", 1.0)
+	return GRIP_MULT * part_stat(&"tyres", "grip", 1.0) * trail.grip
 
 ## The parts fitted to this vehicle (from its pad): track -> level.
 var part_levels: Dictionary = {}
+
+## What sand, snow, heat and water do to it (exactly nothing elsewhere).
+var trail := TruckTrail.new(self)
+
+## A cab with doors and a roof: out of the sun, and warm inside.
+func closed_cab() -> bool:
+	return not (spec.get("cab", {}) as Dictionary).is_empty()
+
+## Where the eyes are, driving in first person, in the vehicle's own frame.
+## The cab is a solid box, so in one they are at its windscreen.
+func eye_point(passenger: bool = false) -> Vector3:
+	if not closed_cab():
+		var at := PlayerAvatar.seat_hips(self) \
+			+ Vector3(0, 1.65 - (PlayerAvatar.HIP_HEIGHT - PlayerAvatar.THIGH), -0.12)
+		return at + Vector3(0, 0.08, 0.5) if passenger else at
+	var cab: Dictionary = spec.cab
+	var size := _vec(cab.size)
+	return Vector3(float(cab.get("x", 0.0)) + size.x * (0.22 if passenger else -0.22),
+		body_size.y * 0.5 + size.y * 0.72, float(cab.z) - size.z * 0.5 - 0.14)
 
 func part_stat(track: StringName, key: String, fallback: float) -> float:
 	var lvl := int(part_levels.get(track, 1))
@@ -1241,7 +1260,7 @@ func _engine_note() -> void:
 		_smoke.initial_velocity_max = 1.6 + 2.5 * pull
 		_smoke.scale_amount_max = 0.8 + 1.4 * pull
 		_smoke.color = Color(1, 1, 1, 0.35 + 0.65 * pull)
-	if driver == null and not autopilot:
+	if (driver == null and not autopilot) or trail.dead():
 		_engine_sound.volume_db = -80.0
 		return
 	# Pitch follows the revs: it climbs through a gear and drops at a change.
@@ -1325,6 +1344,7 @@ func _physics_process(delta: float) -> void:
 		if driver != null:
 			_read_input()
 		if not freeze:
+			trail.step(delta)
 			_drive_wheels()
 			_balance()
 			_clamp_motion()
@@ -1369,6 +1389,7 @@ func _physics_process(delta: float) -> void:
 		for body in wheel_bodies:
 			body.sleeping = false
 	_update_hold(delta)
+	trail.step(delta)
 	if held:
 		return
 	_drive_wheels()
@@ -1812,11 +1833,11 @@ func _drive_wheels() -> void:
 	# Steering softens with speed, so the truck is not twitchy at 20 m/s.
 	var steer: float = input_steer * max_steer_angle * STEER_MULT / (1.0 + absf(speed) * STEER_SOFTEN)
 	var bonus: float = 1.0 + speed_bonus()
-	var throttle: float = 0.0 if (standing or flooded()) else input_throttle
+	var throttle: float = 0.0 if (standing or flooded() or trail.cuts(input_throttle)) else input_throttle
 	var n := float(wheel_bodies.size())
 	var target := 0.0
 	var torque := 0.0
-	var full := max_speed * speed_scale() * bonus
+	var full := max_speed * speed_scale() * bonus * trail.speed
 	var manual := manual_gearbox()
 	if not manual:
 		# It shifts for the speed being asked for, not flat-out's.
@@ -1848,7 +1869,7 @@ func _drive_wheels() -> void:
 		torque = _brake_torque() * (8.0 if skid else 1.0)
 	elif absf(throttle) > 0.05:
 		# Reverse is a low gear of its own.
-		var top: float = full * ratio if throttle > 0.0 else max_speed * 0.5
+		var top: float = full * ratio if throttle > 0.0 else max_speed * 0.5 * trail.speed
 		if throttle < 0.0 and manual:
 			pull = pow(1.0 / maxf(0.05, gears[0] if not gears.is_empty() else 1.0), GEAR_TORQUE_EXP)
 		target = throttle * top / wheel_radius

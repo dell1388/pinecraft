@@ -1,0 +1,44 @@
+{
+  "_note": "What the grocery sells. fills: how much of a full stomach it is (0 to 1). cools / warms: how much heat or cold it takes off at once (0 to 1).",
+  "foods": [
+    {
+      "id": "apple",
+      "display_name": "Apples",
+      "cost": 6,
+      "fills": 0.25
+    },
+    {
+      "id": "sandwich",
+      "display_name": "Sandwich",
+      "cost": 12,
+      "fills": 0.5
+    },
+    {
+      "id": "stew",
+      "display_name": "Hot Stew",
+      "cost": 22,
+      "fills": 0.8,
+      "warms": 0.6
+    },
+    {
+      "id": "feast",
+      "display_name": "Lumberjack Feast",
+      "cost": 40,
+      "fills": 1.0
+    },
+    {
+      "id": "water",
+      "display_name": "Bottled Water",
+      "cost": 4,
+      "fills": 0.0,
+      "cools": 0.5
+    },
+    {
+      "id": "coffee",
+      "display_name": "Hot Coffee",
+      "cost": 8,
+      "fills": 0.05,
+      "warms": 0.5
+    }
+  ]
+}

@@ -174,8 +174,11 @@ its cell grid and a hazard-striped edge.
    does the same job to whole chunks, much faster.
 4. **Move it.** With nothing in your hand, hold the left button on a piece and
    it comes with you *by the point you grabbed* - a log taken by one end swings
-   from that end. You can drag and lift up to a tonne; past that you need a
-   truck's winch or its crane. A full rack slows you down, which is the reason
+   from that end. Weight tells: heavy pieces come round slowly, slow your walk
+   and barely fly when thrown, and what you push into something stops there.
+   A log over 250 kg takes a second player on the other end, a truck's winch or
+   its crane, or an axe to cut it down; anything else goes by hand up to a
+   tonne. Hold a piece nearly true over a stack and it squares itself up. A full rack slows you down, which is the reason
    to build belts. The hauler's bed has tall sides, a cab guard and a
    tailgate; what you put in it is a real, loose load, so drive accordingly.
 5. **Process.** Machines are tunnels on a belt, like a curing oven on a line:
@@ -1079,7 +1082,7 @@ that level of its track - every time, since each crate is one machine.
 
 `data/balance.json` is the constants file: the game-feel knobs that are not a
 row in one of those tables, and multipliers over the ones that are - walking
-speed, reach and drag strength, how many swings a tree or a cut takes, hammer
+speed, reach, how weight feels in the hands, how many swings a tree or a cut takes, hammer
 cracking; every vehicle's engine, top speed, grip and steering, the gears'
 pull, road and bridge speed bonuses, winch pull and speed, the recovery
 cooldown, how still a parked vehicle is held; crane speed, fine control and
@@ -1139,13 +1142,17 @@ rule below is enforced in one place rather than per object.
   and the contact constraint cancels the spin. The tree instead gets a rotation
   about its base plus the matching centre-of-mass velocity and two degrees of
   lean, so it swings over like a felled tree instead of sinking straight down.
-* **Dragging pulls the point you grabbed.** Each physics step the hand works
-  out the impulse that would bring the grabbed point toward the hold point,
-  using the body's real mass and inertia *as seen from that point* (the 3x3
-  effective-mass matrix `1/m - [r] I^-1 [r]`), caps it at a tonne of strength,
-  and applies it there. A log held by one end swings from that end; a light
-  billet comes at once and a heavy trunk comes slowly. No joint, so nothing to
-  explode. The carry rack is still kinematic slots, for now.
+* **Holding pulls the point you grabbed** (`scripts/physics/HandGrip.gd`). Each
+  physics step the hands push at the grabbed point toward the hold point, using
+  the body's real mass and inertia *as seen from that point* (the 3x3
+  effective-mass matrix `1/m - [r] I^-1 [r]`), bear its weight, and twist it
+  toward its held angle. Push and twist both have limits, and speeds fall away
+  with mass, so a held piece is stopped and tipped by what it meets. Nothing sets
+  a speed outright and there is no joint, so nothing to explode. Two players on
+  one piece (`LooseItem.holders`) each bear a share and nobody twists it. Letting
+  go keeps at most half a throw's speed; a throw is a fixed amount of work, so
+  heavy things leave slowly. Numbers: "handling" in `balance.json`. The carry
+  rack is still kinematic slots, for now.
 * **Belts, splitters and truck beds are physical.** Nothing is locked down.
   A belt deck is a static body with a surface velocity, so the engine itself
   drags whatever rests on it along by friction: pieces ride at belt speed,

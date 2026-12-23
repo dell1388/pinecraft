@@ -32,8 +32,6 @@ signal warped()
 @export var reach: float = Balance.num("player.reach", 4.5)
 @export var vacuum_radius: float = 2.6
 @export var carry_distance: float = 2.2
-@export var carry_gain: float = 14.0
-@export var carry_max_speed: float = Balance.num("player.carry_max_speed", 14.0)
 @export var throw_impulse: float = Balance.num("player.throw_impulse", 9.0)
 ## Spec: driving is third-person on the vehicle.
 @export var chase_distance: float = 9.0
@@ -61,8 +59,6 @@ static var BUCK_WORK_PER_M2: float = Balance.num("cutting.buck_work_per_m2", 700
 static var MIN_CRACK_VOLUME: float = Balance.num("cutting.min_crack_volume", 0.004)
 ## How hard the grabbed point is pulled toward the hold point (per second),
 ## and how strong the player is: the most force the hand can put on it.
-const DRAG_GAIN := 9.0
-static var DRAG_STRENGTH_KG: float = Balance.num("player.drag_strength_kg", 1000.0)
 const DRAG_MIN_DISTANCE := 1.2
 
 var manager: LooseItemManager
@@ -83,7 +79,6 @@ var _drag_distance: float = 2.2
 ## The piece's turn relative to the player's facing, held while it is in hand.
 var _drag_turn: Basis = Basis()
 static var DRAG_TURN_RATE: float = Balance.num("player.drag_turn_rate", 1.6)         ## rad/s, Shift + WASDQE
-const DRAG_SPIN_GAIN := 10.0
 ## The hotbar slot in hand, or -1 for an empty hand.
 var selected_slot: int = -1
 var last_prompt: String = ""
@@ -108,6 +103,8 @@ var net_warp_seq: int = 0
 var _follow_last: Variant = null
 ## What the host says is on the rack: [count, volume].
 var net_carry: Array = [0, 0.0]
+## The same for what is in hand: the walking pace it leaves (drag_pace).
+var net_pace: float = 1.0
 ## A co-op guest's own tools, hotbar and gear (a PlayerKit). Null for the
 ## player at this machine, whose kit is PlayerState.
 var kit: PlayerKit = null
@@ -170,8 +167,13 @@ func _process(delta: float) -> void:
 		_update_down_camera(delta)
 	# Every drawn frame, not every physics tick: the mouse turns the camera
 	# each frame, and placed only on the ticks it steps round in jerks.
+	elif cab_view():
+		_update_cab_camera()
 	elif driving():
 		_update_chase_camera(delta)
+	if (_dash != null or _cab_look != Vector2.ZERO) and not cab_view():
+		_drop_dash()
+	survival.ease_view(delta)
 	# In the crusher's wheels, the view shakes.
 	if grinding():
 		camera.h_offset = randf_range(-1.0, 1.0) * 0.06 * _shake
@@ -196,7 +198,7 @@ func _swing_viewmodel() -> void:
 		return
 	if _viewmodel_tween != null:
 		_viewmodel_tween.kill()
-	var t := maxf(0.12, float(selected_tool_def().get("cooldown", 0.4)))
+	var t: float = maxf(0.12, float(selected_tool_def().get("cooldown", 0.4))) / kit_of().vitals.work_rate()
 	_viewmodel_pivot.rotation = VIEWMODEL_REST
 	_viewmodel_tween = create_tween()
 	_viewmodel_tween.tween_property(_viewmodel_pivot, "rotation", VIEWMODEL_REST + Vector3(-1.2, 0.2, 0.3), t * 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
@@ -296,6 +298,50 @@ func driving() -> bool:
 ## In a vehicle but not at the wheel: riding along in co-op.
 var passenger: bool = false
 
+## Heat, cold and hunger (scripts/survival).
+var survival := Survival.new(self)
+
+## Sat down, overheated: no walking or working until cooled off.
+func resting() -> bool:
+	return kit_of().vitals.resting
+
+func _rest_step(delta: float) -> void:
+	velocity.x = 0.0
+	velocity.z = 0.0
+	if not is_on_floor():
+		velocity += get_gravity() * delta
+	move_and_slide()
+	if not net_view:
+		_update_rack()
+		_update_prompt()
+
+## Looking out of the cab rather than from behind the truck.
+func cab_view() -> bool:
+	return driving() and not input.remote and Settings.flag(&"drive_first_person") \
+		and vehicle is Hauler and not steering_load()
+
+var _cab_look: Vector2 = Vector2.ZERO    ## yaw off straight ahead, and pitch
+var _dash: Node3D
+
+func _update_cab_camera() -> void:
+	var truck := vehicle as Hauler
+	var basis := truck.global_transform.basis.orthonormalized()
+	rotation.y = truck.global_rotation.y + _cab_look.x
+	camera.global_transform = Transform3D(basis * Basis.from_euler(Vector3(_cab_look.y, _cab_look.x, 0.0)),
+		truck.global_transform * truck.eye_point(passenger))
+	if _dash == null and truck.closed_cab() and not passenger:
+		_dash = SurvivalLooks.dash()
+		truck.add_child(_dash)
+		_dash.position = truck.eye_point()
+	if _dash != null:
+		SurvivalLooks.turn_wheel(_dash, truck.input_steer)
+
+func _drop_dash() -> void:
+	if is_instance_valid(_dash):
+		_dash.queue_free()
+	_dash = null
+	_cab_look = Vector2.ZERO
+
 ## At the wheel (not a passenger): the keys work the vehicle.
 func at_wheel() -> bool:
 	return driving() and not passenger
@@ -375,6 +421,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			camera.rotation.y -= event.relative.x * sens
 			camera.rotation.x = clampf(camera.rotation.x - look_y * sens, -1.45, 1.45)
 			return
+		if cab_view():
+			_cab_look.x = clampf(_cab_look.x - event.relative.x * sens, -1.9, 1.9)
+			_cab_look.y = clampf(_cab_look.y - look_y * sens, -1.2, 1.2)
+			return
 		rotate_y(-event.relative.x * sens)
 		camera.rotate_x(-look_y * sens)
 		camera.rotation.x = clampf(camera.rotation.x, -1.45, 1.45)
@@ -392,6 +442,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		capture_mouse(true)
 		return
 	if net_view:
+		# Which way a guest looks at things is their own business.
+		if Controls.pressed(event, &"camera_view"):
+			_on_key(event)
+			return
 		# A co-op guest builds here - the host is asked to put it up - and
 		# every other press is the host's to act on.
 		var building := build_system != null and build_system.active
@@ -413,6 +467,10 @@ func _unhandled_input(event: InputEvent) -> void:
 ## bound to. Returns true when the event was one of them.
 func _on_mouse_action(event: InputEvent) -> bool:
 	var building := build_system != null and build_system.active
+	if resting() and not building and not driving() \
+			and (Controls.pressed(event, &"primary") or Controls.pressed(event, &"secondary")):
+		interacted.emit("too hot - sit until you cool off, or have a drink [N]")
+		return true
 	if Controls.pressed(event, &"primary"):
 		if building:
 			build_system.try_place()
@@ -484,11 +542,18 @@ func cycle_hotbar(step: int) -> void:
 		_release_dragged()
 
 func _on_key(event: InputEvent) -> void:
+	if Controls.pressed(event, &"camera_view") and driving():
+		Settings.set_value(&"drive_first_person", not Settings.flag(&"drive_first_person"))
+		return
 	if Controls.pressed(event, &"camera_view"):
 		set_third_person(not third_person)
 		return
 	if at_wheel() and _on_driving_key(event):
 		act(&"lever")
+		return
+	if Controls.pressed(event, &"eat") and not (build_system != null and build_system.active):
+		act(&"use")
+		interacted.emit(kit_of().vitals.consume())
 		return
 	var building := build_system != null and build_system.active
 	if building:
@@ -710,6 +775,8 @@ func _said(problem: String, success: String) -> String:
 # --- Movement --------------------------------------------------------------
 
 func _physics_process(delta: float) -> void:
+	if not net_view:
+		survival.step(delta)
 	_physics_step(delta)
 	input.end_frame()
 
@@ -737,7 +804,8 @@ func _physics_step(delta: float) -> void:
 		if vehicle is Hauler and (vehicle as Hauler).net_mirror and not passenger:
 			_update_vehicle_controls(delta)
 		return
-	_swing_cd = maxf(0.0, _swing_cd - delta)
+	# On an empty stomach the arms take five times as long to come round.
+	_swing_cd = maxf(0.0, _swing_cd - delta * kit_of().vitals.work_rate())
 	if net_follow and driving():
 		_follow_last = null
 	if driving():
@@ -760,6 +828,9 @@ func _physics_step(delta: float) -> void:
 		_update_prompt()
 		return
 
+	if resting():
+		_rest_step(delta)
+		return
 	var ladder := _ladder_here()
 	if ladder != null:
 		# On a ladder: forward or jump climbs, down climbs down, and nothing
@@ -781,7 +852,8 @@ func _physics_step(delta: float) -> void:
 	var sprint: float = kit_of().stat(&"boots", "sprint", 8.5) * WALK_MULT
 	# Hauling a full rack slows you down: the reason to build belts.
 	var load_factor: float = 1.0 - 0.35 * clampf(carried_volume() / maxf(0.01, capacity_m3()), 0.0, 1.0)
-	var speed: float = (sprint if sprinting() else walk) * load_factor
+	load_factor *= drag_pace()
+	var speed: float = (sprint if sprinting() else walk) * load_factor * kit_of().vitals.pace()
 	# Spec: the player bobs slowly across water rather than swimming it.
 	var depth := water_depth()
 	if depth > WADE_DEPTH:
@@ -1400,6 +1472,9 @@ func pick_up(item: LooseItem) -> bool:
 		interacted.emit("%.1f m is too long to shoulder (limit %.1f m) - buck it or drag it [F]" % [
 			item.length(), max_piece_length()])
 		return false
+	if item.takes_two():
+		interacted.emit(_too_big(item))
+		return false
 	if item.mass > lift_limit_kg():
 		interacted.emit("%.0f kg is too heavy to lift (limit %.0f kg) - drag it [F]" % [
 			item.mass, lift_limit_kg()])
@@ -1502,7 +1577,11 @@ func _pull_chunk(rock: OreRock) -> void:
 ## omitted). Refuses anything past the move limit: that is what a winch or a
 ## crane is for.
 func _grab_drag_item(item: LooseItem, point: Variant = null) -> bool:
-	if item == null or item.state != LooseItem.State.FREE:
+	if item == null or item.holders.has(self):
+		return false
+	# Someone else has hold of it already: take the other end.
+	var helping := item.state == LooseItem.State.CARRIED and not item.holders.is_empty()
+	if item.state != LooseItem.State.FREE and not helping:
 		return false
 	if item.mass > move_limit_kg():
 		interacted.emit("%.0f kg will not budge (limit %.0f kg) - cut it down or winch it" % [
@@ -1515,15 +1594,37 @@ func _grab_drag_item(item: LooseItem, point: Variant = null) -> bool:
 	_drag_distance = clampf(eye().distance_to(at), DRAG_MIN_DISTANCE, reach)
 	_drag_turn = (_facing().inverse() * item.global_transform.basis).orthonormalized()
 	item.set_state(LooseItem.State.CARRIED)
+	item.holders.append(self)
 	act(&"grab")
+	if item.takes_two() and item.holders.size() < 2:
+		interacted.emit(_too_big(item))
 	return true
+
+func _too_big(item: LooseItem) -> String:
+	return "%.0f kg is too much for one - get a second pair of hands, a winch or a crane, or cut it down" % item.mass
+
+## How much of the walking pace what is in hand leaves.
+func drag_pace() -> float:
+	if net_view:
+		return net_pace
+	if dragged == null or not is_instance_valid(dragged):
+		return 1.0
+	return HandGrip.pace(dragged.mass / maxi(1, dragged.holders.size()))
 
 func _release_dragged() -> void:
 	if dragged == null:
 		return
 	if is_instance_valid(dragged) and dragged.state == LooseItem.State.CARRIED:
-		dragged.set_state(LooseItem.State.FREE)
+		dragged.holders.erase(self)
+		if dragged.holders.is_empty():
+			# Let go of on the move it carries on, but it is not a throw.
+			dragged.linear_velocity = HandGrip.let_go(dragged.linear_velocity, velocity, dragged.mass, throw_limit())
+			dragged.set_state(LooseItem.State.FREE)
 	dragged = null
+
+## The fastest anything light leaves the hand (m/s).
+func throw_limit() -> float:
+	return throw_impulse * 1.2
 
 ## Throws the top piece off the rack where the camera looks: a light one
 ## flies, a heavy one is more of a heave.
@@ -1539,8 +1640,7 @@ func throw_one() -> bool:
 	act(&"throw")
 	item.teleport(Transform3D(LooseItem.lying_basis(rotation.y), pos))
 	item.set_state(LooseItem.State.FREE)
-	var speed := throw_impulse * clampf(25.0 / maxf(item.mass, 1.0), 0.3, 1.2)
-	item.linear_velocity = aim * speed + velocity
+	item.linear_velocity = aim * HandGrip.throw_speed(item.mass, throw_limit()) + velocity
 	Sfx.play(&"whoosh", pos)
 	return true
 
@@ -1549,8 +1649,11 @@ func _throw_dragged() -> void:
 		return
 	var item := dragged
 	_release_dragged()
+	# Two have hold of it, or it is more than one can shift: just let go.
+	if item.state != LooseItem.State.FREE or item.takes_two():
+		return
 	act(&"throw")
-	item.apply_central_impulse(-camera.global_transform.basis.z * throw_impulse * minf(item.mass, 60.0) * 0.5)
+	item.linear_velocity = -camera.global_transform.basis.z * HandGrip.throw_speed(item.mass, throw_limit()) + velocity
 
 ## Where the grabbed point is right now.
 func drag_point() -> Vector3:
@@ -1577,13 +1680,12 @@ func drag_basis() -> Basis:
 	return (_facing() * _drag_turn).orthonormalized()
 
 ## Holds the piece where the hand is and at the angle it was picked up at
-## (relative to the player). The grabbed point is put on the hold point, the
-## piece turned to its held angle - both as velocity changes at its centre,
-## capped at the player's strength, so heavy things come round slowly.
+## (relative to the player). HandGrip does the pushing, within the strength of
+## a pair of hands: heavy things come slowly, and what they meet stops them.
 func _update_drag() -> void:
 	if dragged == null:
 		return
-	if not is_instance_valid(dragged) or dragged.state != LooseItem.State.CARRIED:
+	if not is_instance_valid(dragged) or dragged.state != LooseItem.State.CARRIED or not dragged.holders.has(self):
 		dragged = null
 		return
 	if not input.held(&"primary") and _mouse_captured and not _hold_for_tests:
@@ -1604,28 +1706,12 @@ func _update_drag() -> void:
 	if centre.distance_to(dragged.global_position) > reach * 2.0 + dragged.length():
 		_release_dragged()
 		return
-	# Heavy things are turned more slowly.
-	var heft := clampf(DRAG_STRENGTH_KG / maxf(dragged.mass, 1.0) * 0.1, 0.15, 1.0)
-	var wanted := (centre - dragged.global_position) * DRAG_GAIN
-	if wanted.length() > carry_max_speed:
-		wanted = wanted.normalized() * carry_max_speed
-	# No gravity to fight: a held thing weighs nothing (see LooseItem).
-	var impulse := (wanted - dragged.linear_velocity) * dragged.mass * 0.8
-	var most := DRAG_STRENGTH_KG * 9.8 * 1.4 * dt
-	if impulse.length() > most:
-		impulse = impulse.normalized() * most
-	dragged.apply_central_impulse(impulse)
-	var q := (want * dragged.global_transform.basis.orthonormalized().inverse()).get_rotation_quaternion()
-	if q.w < 0.0:
-		q = -q
-	var angle := 2.0 * acos(clampf(q.w, -1.0, 1.0))
-	var spin_to := Vector3.ZERO
-	if angle > 0.0001:
-		spin_to = Vector3(q.x, q.y, q.z).normalized() * angle * DRAG_SPIN_GAIN
-	var spin_top := 8.0 * heft
-	if spin_to.length() > spin_top:
-		spin_to = spin_to.normalized() * spin_top
-	dragged.angular_velocity = spin_to
+	var hands := dragged.holders.size()
+	if dragged.takes_two() and hands < 2:
+		return          # it does not budge
+	if hands == 1 and not turning_held():
+		want = HandGrip.square_up(dragged, want)
+	HandGrip.hold(dragged, _drag_point, drag_target(), want, Vector3(velocity.x, 0.0, velocity.z), dt, hands)
 
 ## Tests hold the mouse button in code.
 var _hold_for_tests: bool = false

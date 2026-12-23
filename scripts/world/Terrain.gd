@@ -91,7 +91,7 @@ var cache_path: String = ""
 ## Bumped whenever generation changes, so an old cache is not trusted.
 const GENERATOR_VERSION := 31
 ## The same for the newer places.
-const WORKS_VERSION := 4
+const WORKS_VERSION := 5
 
 var _cells: int = 0
 var _heights: PackedFloat32Array = PackedFloat32Array()

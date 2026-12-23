@@ -214,9 +214,12 @@ func _shape(i: int, h: float, d: float, edge: float) -> void:
 	var k := smoothstep(0.0, 1.0, clampf((d - edge) / MARGIN, 0.0, 1.0))
 	t._heights[i] = lerpf(h, t._heights[i], k)
 
+## Level in the middle, where the buildings stand; from there out the land's
+## own rises and dips come back, so it is a clearing and not a pad.
 func _level(c: Vector3, radius: float) -> void:
-	_each_cell(c, radius + 3.0 + MARGIN, func(i: int, d: float, _x: float, _z: float) -> void:
-		_shape(i, c.y, d, radius + 3.0))
+	var flat := maxf(minf(radius, 12.0), radius * 0.6) + 3.0
+	_each_cell(c, flat + MARGIN, func(i: int, d: float, _x: float, _z: float) -> void:
+		_shape(i, c.y, d, flat))
 
 ## An island in a channel. The banks take a third of the channel each side
 ## (never less than a grid cell), the bed is what is left in the middle.

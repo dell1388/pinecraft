@@ -107,6 +107,7 @@ func on_guest_input(peer: int, state: Dictionary) -> void:
 		var v := p.vehicle as Hauler
 		var vs: Dictionary = state.veh
 		if int(vs.get("id", -1)) == int(_ids.get(_key_of(v, "v"), -2)):
+			v.trail.from_net(vs.get("trail", []))
 			var wheels: Array = []
 			for w in vs.get("w", []):
 				wheels.append(_unpose(w))
@@ -387,7 +388,8 @@ func _state_of(thing: Variant, kind: String) -> Variant:
 			return s
 		"v":
 			var v := thing as Hauler
-			var s := {"tub": v._tub_angle, "held": v.held, "ramps": v.ramp_pose}
+			var s := {"tub": v._tub_angle, "held": v.held, "ramps": v.ramp_pose,
+				"parts": v.part_levels, "trail": v.trail.to_net()}
 			if v.rig != null:
 				var r := v.rig
 				s.rig = {"j": r.joints.duplicate(), "op": r.operating, "out": r.outriggers_down, "cs": String(r.claw_state),
@@ -581,4 +583,6 @@ func _view_of(p: Player) -> Dictionary:
 	if p.driving() and is_instance_valid(p.vehicle):
 		veh = int(_ids.get(_key_of(p.vehicle, "v"), -1))
 	return {"t": "view", "prompt": p.last_prompt, "slot": p.selected_slot, "veh": veh, "pas": p.passenger,
-		"carry": [p.carried_count(), p.carried_volume()], "drag": p.dragged != null}
+		"carry": [p.carried_count(), p.carried_volume()], "drag": p.dragged != null,
+		"pace": snappedf(p.drag_pace(), 0.01),
+		"vit": p.kit_of().vitals.to_dict()}

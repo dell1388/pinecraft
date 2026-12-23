@@ -1556,3 +1556,71 @@ func shot_ingame() -> void:
 		for i in 30:
 			await get_tree().process_frame
 		await snap("ingame_%s_%s" % [h, dir[0]])
+
+## Heat, cold, hunger and rough country: the cab view, the desert, a rest in
+## the sun, and the grocery.
+func shot_survival() -> void:
+	# Hidden away, it must not wait on a screen that never asks for a frame.
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 0
+	var land := world.terrain
+	var spot := Vector3.INF
+	for ring in range(300, 2600, 40):
+		for i in 40:
+			var a := TAU * float(i) / 40.0
+			var x := cos(a) * ring
+			var z := sin(a) * ring
+			if spot == Vector3.INF and land.biome_at(x, z) == Terrain.Biome.DESERT and not land.is_road(x, z) \
+					and land.water_depth(x, z) <= 0.0 and Climate.land(Vector3(x, land.height_at(x, z), z)) > 0.75:
+				spot = Vector3(x, land.height_at(x, z), z)
+	print("desert at ", spot)
+	var shop: Store = world.grocery_store
+	if shop != null:
+		var door := shop.global_transform * Vector3(0, 1.6, shop.extents.z * 0.5 + 9.0)
+		await look(door + Vector3(4, 2, 0), shop.global_transform * Vector3(0, 0.6, shop.extents.z * 0.5))
+		await snap("grocery_door")
+		for i in 90:
+			await get_tree().process_frame
+		await look(shop.global_transform * Vector3(0, 2.4, 4.0), shop.global_transform * Vector3(0, 0.8, -shop.extents.z * 0.5))
+		await snap("grocery_inside")
+	world.player.camera.top_level = false
+	world.hud.visible = true
+	if spot == Vector3.INF:
+		return
+	var p := world.player
+	p.global_position = spot + Vector3(0, 0.5, 0)
+	PlayerState.vitals.heat = 1.0
+	PlayerState.vitals.resting = true
+	PlayerState.vitals.fed = 0.2
+	PlayerState.vitals.add_food(&"sandwich", 2)
+	p.set_third_person(true)
+	for i in 60:
+		await get_tree().physics_frame
+	await snap("resting")
+	p.set_third_person(false)
+	PlayerState.vitals.reset()
+	for id in [&"hauler", &"buggy"]:
+		var v := Hauler.new()
+		v.setup(world.manager, 0, id)
+		v.terrain = land
+		v.position = spot + Vector3(0, v.spawn_height() + 0.6, 0)
+		world.add_child(v)
+		for i in 60:
+			await get_tree().physics_frame
+		world.drive(v)
+		Settings.set_value(&"drive_first_person", true, false)
+		v.trail.heat = 0.6
+		v.trail._next_bog = 0.5
+		Input.action_press("move_forward")
+		Input.action_press("move_left")
+		for i in 130:
+			await get_tree().physics_frame
+		Input.action_release("move_left")
+		await snap("cab_%s" % id)
+		Settings.set_value(&"drive_first_person", false, false)
+		for i in 40:
+			await get_tree().physics_frame
+		await snap("chase_%s" % id)
+		Input.action_release("move_forward")
+		p.exit_vehicle()
+		v.queue_free()

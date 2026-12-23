@@ -57,6 +57,8 @@ static func build(world: World) -> void:
 		place.rotation.y = atan2(front.x, front.z)
 		world.add_child(place)
 		world.outposts.append(place)
+		if t.works_done[name].kind in ["site", "pool"]:
+			_fringe(world, t, name, at, front, float(ground.reach))
 	_crossings(world, t)
 	for name: String in GROVES:
 		if t.works_done.has(name):
@@ -81,6 +83,49 @@ static func way_in(t: Terrain, ground: Dictionary) -> Vector3:
 			to = near.at
 	var d := Vector3(to.x - at.x, 0.0, to.z - at.z)
 	return d.normalized() if d.length() > 1.0 else Vector3.BACK
+
+## The country's own trees, right up to the edge of a place: thicker behind it
+## and thinning toward the way in, so it is come upon rather than set down.
+static func _fringe(world: World, t: Terrain, name: String, at: Vector3, front: Vector3, reach: float) -> void:
+	var biome := int(t.biome_at(at.x, at.z))
+	var kinds: Array = World.SPECIES.filter(func(k: Dictionary) -> bool:
+		return (k.biomes as Array).has(biome) and not k.has("near") and not k.has("site"))
+	if name == "Redsand Oasis":
+		kinds = World.SPECIES.filter(func(k: Dictionary) -> bool: return k.name == "Palm")
+	if kinds.is_empty():
+		return
+	var pool := PackedVector3Array()
+	var n := int((reach + 22.0) / 5.0)
+	for iz in range(-n, n + 1):
+		for ix in range(-n, n + 1):
+			var off := Vector3(ix, 0, iz) * 5.0
+			var d := off.length()
+			if d < reach * 0.8 or d > reach + 22.0:
+				continue
+			var turn := absf(front.signed_angle_to(off, Vector3.UP))
+			if turn < 0.5 or (turn < 1.0 and (ix + iz) % 2 == 0):
+				continue
+			var p := at + off
+			if t.is_road(p.x, p.z) or t.water_depth(p.x, p.z) > 0.0 or int(t.biome_at(p.x, p.z)) != biome \
+					or t.is_blocked(p.x, p.z) or t.in_cave_zone(p.x, p.z):
+				continue
+			pool.append(t.place(p))
+	if pool.size() < 4:
+		return
+	var field := ResourceField.new()
+	field.name = "Fringe_" + name.replace(" ", "").validate_node_name()
+	field.quota = mini(pool.size() / 2, 26)
+	field.min_spacing = 4.5
+	field.refill_seconds = 60.0
+	field.wake_distance = World.TREE_WAKE
+	field.impostor = World._tree_impostor(kinds[0])
+	field.impostor_height = (float(kinds[0].height[0]) + float(kinds[0].height[1])) * 0.5
+	field.stand_ins = World._stand_ins(kinds)
+	field.setup(kinds, world._build_tree, func(rng: RandomNumberGenerator) -> Vector3:
+		return pool[rng.randi() % pool.size()], hash(name + " fringe"))
+	world.add_child(field)
+	field.prefill()
+	world.tree_fields.append(field)
 
 static func _add(world: World, c: Crossing, at: Vector3) -> Crossing:
 	c.name = c.place.replace(" ", "").validate_node_name() + "Work"
