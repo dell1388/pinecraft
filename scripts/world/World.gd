@@ -710,6 +710,7 @@ func _build_terrain() -> void:
 	_build_map_edge()
 	_build_bridges()
 	_keep_waysides_clear()
+	FrontierBuilder.keep_clear(terrain)
 	await _detail("Standing up the landmarks: spires, arches and lookouts")
 	landmarks = Landmarks.new()
 	landmarks.name = "Landmarks"

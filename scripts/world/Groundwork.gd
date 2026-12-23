@@ -58,6 +58,7 @@ func run() -> void:
 	for w: Dictionary in links:
 		_link(w)
 	t._keep_dry = false
+	t._no_road.clear()
 	for i in kept.size():
 		if t._road_core[i] == 2:
 			t._road_core[i] = kept[i]
@@ -114,7 +115,10 @@ func _place(w: Dictionary) -> void:
 	if w.has("shore"):
 		done["out"] = _way_to_sea(c)
 	t.works_done[String(w.name)] = done
-	t.build_sites.append({"centre": c, "radius": reach, "done": true, "work": true})
+	# A road stops nine tenths of the way out from the middle: on a channel's
+	# rim, that is, and not over it.
+	var rim := (reach + 6.0) / 0.9 if w.kind == "moat" else reach
+	t.build_sites.append({"centre": c, "radius": rim, "done": true, "work": true})
 	_each_cell(c, reach + 3.0, func(i: int, _d: float, _x: float, _z: float) -> void:
 		if t._road_core[i] == 0:
 			t._road_core[i] = 2)
@@ -251,10 +255,14 @@ func _feed(c: Vector3, w: Dictionary, done: Dictionary, outer: float) -> void:
 	var length := float(w.feed)
 	var best := Vector3.RIGHT
 	var best_h := -INF
+	# Round the back, out of the way of the road in.
+	var road := _toward_road(c)
 	for i in 24:
 		var dir := Vector3(cos(TAU * i / 24.0), 0.0, sin(TAU * i / 24.0))
 		var end := c + dir * (outer + length)
 		var h := t.height_at(end.x, end.z)
+		if dir.dot(road) > 0.0:
+			continue
 		for s in 6:
 			var q := c + dir * (outer + length * float(s + 1) / 6.0)
 			if t._road_core[_cell_at(q)] != 0 or t.height_at(q.x, q.z) < c.y - 1.0:
@@ -277,6 +285,8 @@ func _feed(c: Vector3, w: Dictionary, done: Dictionary, outer: float) -> void:
 		var k := smoothstep(0.0, 1.0, clampf((d - 5.0) / 9.0, 0.0, 1.0))
 		t._heights[i] = minf(t._heights[i], lerpf(surface - 1.3, maxf(t._heights[i], surface + 0.4), k))
 		t._work_cells[i] = 1
+		if d < 9.0:
+			t._road_core[i] = 2
 	# Dammed two thirds of the way down, where the cut has banks to build
 	# between: the water above stays up, the water below is let down.
 	var u := clampf((length * 0.65) / span, 0.0, 1.0)
@@ -313,6 +323,7 @@ func _wall(c: Vector3, w: Dictionary, done: Dictionary) -> void:
 	done["inner"] = inner
 	done["outer"] = outer
 	done["gap"] = gap
+	t._no_road.append([Vector2(c.x, c.z), outer + 4.0])
 
 func _toward_road(c: Vector3) -> Vector3:
 	var near := t._nearest_road_point(c)
@@ -466,7 +477,11 @@ func _spurs(names: Array) -> void:
 	t.driveways = []
 	t.found_sites = {}
 	for n in names:
-		t.found_sites[n] = t.works_done[n].at
+		var w: Dictionary = t.works_done[n]
+		t.found_sites[n] = w.at
+		if w.has("gap"):
+			# To the gap in the wall, not to the middle over it.
+			t.found_sites[n] = (w.at as Vector3) + (w.gap as Vector3) * (float(w.outer) + 14.0)
 		t.spur_sites = [n]
 		t._grade_roads(t._spur_roads())
 		if t.road_ends.has(n):

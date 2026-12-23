@@ -91,7 +91,7 @@ var cache_path: String = ""
 ## Bumped whenever generation changes, so an old cache is not trusted.
 const GENERATOR_VERSION := 31
 ## The same for the newer places.
-const WORKS_VERSION := 5
+const WORKS_VERSION := 8
 
 var _cells: int = 0
 var _heights: PackedFloat32Array = PackedFloat32Array()
@@ -1337,7 +1337,7 @@ func _grade_roads(list: Array) -> void:
 		# road joining it starts at that level and does not regrade it.
 		var laid := _road_core.duplicate()
 		for index in near:
-			if laid[index] == 1:
+			if laid[index] != 0:
 				continue
 			var d: float = near[index].x
 			if d <= ROAD_HALF_WIDTH:
@@ -1371,7 +1371,7 @@ func _grade_roads(list: Array) -> void:
 		# a road on a turn.
 		var under := _lowest_under_road(path, profile, span, ROAD_HALF_WIDTH + CELL * 0.75, near)
 		for index in under:
-			if laid[index] == 1:
+			if laid[index] != 0:
 				continue
 			if bridged and _heights[index] < WATER_LEVEL - 0.05:
 				continue
@@ -1742,12 +1742,17 @@ func _wet_between(a: Vector2, b: Vector2) -> bool:
 	var n := maxi(1, int(a.distance_to(b) / 5.0))
 	for i in n + 1:
 		var p := a.lerp(b, float(i) / float(n))
-		if height_at(p.x, p.y) < WATER_LEVEL + 0.3:
+		if height_at(p.x, p.y) < WATER_LEVEL + 0.3 or water_depth(p.x, p.y) > 0.0 and not _in_build_site(p.x, p.y):
 			return true
+		for ring in _no_road:
+			if p.distance_to(ring[0]) < float(ring[1]):
+				return true
 	return false
 
 ## Set while laying roads that must not cross water (Groundwork's).
 var _keep_dry := false
+## Walled places no road may be led over the wall of: [centre, radius].
+var _no_road: Array = []
 
 func _route_on(a: Vector3, b: Vector3, lo: Vector2, nx: int, nz: int, grade: float, wade: bool) -> Array:
 	var astar := AStar2D.new()

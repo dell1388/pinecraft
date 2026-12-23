@@ -8,7 +8,7 @@ extends Wayside
 ## and draws only: what is solid is added beside it by the place's own layout.
 ## Local +Z is the way in.
 
-enum Look { MINE_CAMP, OASIS, RANGER, CARAVAN, SHRINE, DOCK, DIG, RAVEN, BEAVER, ROOTS, CINDER, NEEDLE }
+enum Look { MINE_CAMP, OASIS, RANGER, CARAVAN, SHRINE, DOCK, DIG, RAVEN, BEAVER, ROOTS, CINDER, NEEDLE, BRIDGE }
 
 const LOG_WALL := Color(0.45, 0.30, 0.18)
 const SNOW := Color(0.93, 0.95, 0.98)
@@ -21,7 +21,7 @@ const EYE_HEIGHT := 3.7
 const EYE_WIDTH := 5.0
 ## The root path: how wide, and how far it winds either side of straight.
 const ROOT_WIDTH := 4.0
-const ROOT_WIND := 7.0
+const ROOT_WIND := 5.5
 
 var look: Look = Look.MINE_CAMP
 ## What the ground pass made here (Terrain.works_done).
@@ -69,6 +69,8 @@ func _ready() -> void:
 		Look.NEEDLE:
 			_needle()
 			plate = 14.0
+		Look.BRIDGE:
+			_bridge_ends()
 	if not _g.is_empty():
 		add_child(_g.instance("PlaceMesh"))
 	Nameplate.landmark(self, place_name.to_upper(), plate, Color(0.98, 0.84, 0.52))
@@ -142,6 +144,10 @@ func _worn(line: Array, half: float, color: Color) -> void:
 				a.append(alpha.call(p))
 			if a[0] + a[1] + a[2] + a[3] <= 0.02:
 				continue
+			# Nobody walks a path down a bank: where it is steep, the land shows.
+			var y0 := _ground(c[0].x, c[0].y)
+			if maxf(absf(_ground(c[2].x, c[2].y) - y0), absf(_ground(c[1].x, c[1].y) - _ground(c[3].x, c[3].y))) > step * 0.55:
+				continue
 			for k in [0, 1, 2, 0, 2, 3]:
 				var p: Vector2 = c[k]
 				st.set_normal(Vector3.UP)
@@ -187,7 +193,7 @@ func _bed_in(radius: float, spots: Array = []) -> void:
 	if road != Vector3.INF:
 		var r := to_local(road)
 		out = Vector2(r.x, r.z)
-	_worn([Vector2(0, radius * 0.3), Vector2(out.x * 0.4 + 0.8, lerpf(radius * 0.3, out.y, 0.5)), out], 2.6, earth)
+	_worn([Vector2(0, radius * 0.3), Vector2(out.x * 0.4 + 0.8, lerpf(radius * 0.3, out.y, 0.5)), out, out + out.normalized() * 5.0], 4.6, earth)
 	for s: Vector2 in spots:
 		_worn([Vector2(0, radius * 0.15), s], 1.5, earth.darkened(0.05))
 	var snow := terrain.biome_at(global_position.x, global_position.z) == Terrain.Biome.SNOW
@@ -208,6 +214,36 @@ func _bed_in(radius: float, spots: Array = []) -> void:
 				_g.dodecahedron(size * 0.8, _f(p.x, p.y, a * 3.0, size * 0.42), SNOW)
 		else:
 			_look_scrub(_f(p.x, p.y, a), sand, snow)
+
+## The floor of a grove: brush, saplings' worth of green and mossy stone, thick
+## under the trees and worn thin where a truck comes in and turns.
+func _undergrowth(radius: float) -> void:
+	var here := terrain.biome_at(global_position.x, global_position.z)
+	var sand := here == Terrain.Biome.DESERT
+	var earth := _earth()
+	_worn([Vector2(0, radius + 4.0), Vector2(1.5, radius * 0.5), Vector2(0, 0)], 4.4, earth)
+	_worn([Vector2(0, 0)], 9.0, earth)
+	for k in int(radius * 5.0):
+		var a := _rng.randf() * TAU
+		var r := radius * sqrt(_rng.randf_range(0.06, 1.0))
+		var p := Vector2(sin(a) * r, cos(a) * r)
+		if absf(p.x) < 4.0 and p.y > -4.0:
+			continue
+		if k % 9 == 0:
+			var size := _rng.randf_range(0.2, 0.6)
+			_g.dodecahedron(size, _f(p.x, p.y, a * 3.0, size * 0.15), (SAND_ROCK if sand else ROCK).lightened(_rng.randf_range(-0.08, 0.06)))
+			if not sand:
+				_g.prism(6, size * 0.6, size * 0.35, size * 0.2, _f(p.x, p.y, a, size * 0.75), MOSS)
+		elif k % 5 == 0 and not sand:
+			_look_fern(_f(p.x, p.y, a))
+		else:
+			_look_scrub(_f(p.x, p.y, a), sand, false)
+
+func _look_fern(at: Transform3D) -> void:
+	for j in 6:
+		var b := TAU * float(j) / 6.0
+		_g.box(Vector3(0.2, 0.03, 0.8), at * Transform3D(Basis(Vector3.UP, b) * Basis(Vector3.RIGHT, -0.7), Vector3(sin(b) * 0.3, 0.28, cos(b) * 0.3)),
+			Color(0.24, 0.44, 0.17).lightened(0.05 * float(j % 3)))
 
 func _look_scrub(at: Transform3D, dry: bool, snow: bool) -> void:
 	var c := Color(0.62, 0.52, 0.28) if dry else (Color(0.55, 0.50, 0.36) if snow else Color(0.30, 0.42, 0.18))
@@ -522,6 +558,10 @@ func _look_needle(at: Transform3D) -> void:
 				SAND_ROCK.lightened(0.05 * float(k % 3)))
 	_g.box(Vector3(EYE_WIDTH + 5.0, 2.4, 4.4), at * Transform3D(Basis(), Vector3(0, EYE_HEIGHT + 1.2, 0)), SAND_ROCK.darkened(0.05))
 	_g.box(Vector3(EYE_WIDTH + 3.0, 2.2, 3.2), at * Transform3D(Basis(Vector3.BACK, 0.06), Vector3(0.3, EYE_HEIGHT + 3.2, 0)), SAND_ROCK.lightened(0.06))
+	# Fallen rock from either side of it into the walls: no way round.
+	for s in [-1.0, 1.0]:
+		for spec in [[13.5, 0.6, 5.6], [18.0, 1.6, 5.8], [14.0, 5.0, 4.4], [21.5, 2.6, 5.2]]:
+			_g.dodecahedron(spec[2], at * Transform3D(Basis(Vector3.UP, spec[0] * s), Vector3(s * spec[0], spec[1], -0.6)), SAND_ROCK.lightened(0.02 * float(int(spec[0]) % 4)))
 	# A bar on chains in front, so what is too tall finds out gently.
 	for s in [-1.0, 1.0]:
 		_g.pipe(at * Vector3(s * 1.9, EYE_HEIGHT + 0.6, 2.5), at * Vector3(s * 1.9, EYE_HEIGHT + 0.12, 2.5), 0.03, Color(0.3, 0.3, 0.32), 4)
@@ -757,11 +797,12 @@ func _grove_heart() -> void:
 		var a := _rng.randf() * TAU
 		var r := float(ground.get("inner", ground.get("reach", 24.0))) * _rng.randf_range(0.55, 0.8)
 		_boulder(Vector3(cos(a) * r, 0, sin(a) * r), _rng.randf_range(0.5, 1.0), true)
+	_undergrowth(float(ground.get("inner", 28.0)) - 3.0)
 
 func _raven() -> void:
 	_grove_heart()
 	var outer := float(ground.outer)
-	_sign(_f(5.5, outer + 9.0, -0.2), "Raven's Table: no bridge")
+	_sign(_f(5.5, outer + 9.0, -0.2), "Raven's Table. Ravine ahead")
 	# A way up out of the ravine for whoever ends up in it: planks pegged to
 	# the wall, climbing round.
 	var deep := float(ground.bed) - global_position.y
@@ -809,7 +850,7 @@ func root_line() -> Array[Vector3]:
 	for i in n + 1:
 		var u := float(i) / float(n)
 		# Straight on and straight off, winding both ways between.
-		var ease_ends := smoothstep(0.0, 0.18, u) * smoothstep(0.0, 0.18, 1.0 - u)
+		var ease_ends := smoothstep(0.0, 0.4, u) * smoothstep(0.0, 0.4, 1.0 - u)
 		var y := 0.06 + 1.1 * sin(PI * u)
 		if i == 0 or i == n:
 			y = -0.25
@@ -839,6 +880,35 @@ func _cinder() -> void:
 		_smoke(at.origin + Vector3(0, 0.6, 0), 6)
 		_firelight(at.origin + Vector3(0, 0.9, 0), 6.0)
 	_climate(Vector3.ZERO, 0.45, 22.0)
+	_worn([Vector2(0, 0)], 20.0, Color(0.17, 0.15, 0.15))
+	_bed_in(22.0)
+
+## Either end of the broken bridge: ruts running up to it from the road, a
+## barrier somebody dragged across, and the county's notice.
+func _bridge_ends() -> void:
+	var a: Vector3 = to_local(ground.a)
+	var b: Vector3 = to_local(ground.b)
+	var dir := (b - a).normalized()
+	for s in 2:
+		var end := a if s == 0 else b
+		var out := -dir if s == 0 else dir
+		var side := Vector3.UP.cross(out)
+		_worn([Vector2(end.x, end.z) - Vector2(out.x, out.z) * 0.5, Vector2(end.x, end.z) + Vector2(out.x, out.z) * 22.0], 4.8, _earth())
+		var post := end + out * 9.0 - side * 6.2
+		_look_barrier(_f(post.x, post.z, atan2(out.x, out.z) + 0.3))
+		var board := end + out * 12.0 + side * 6.6
+		_sign(_f(board.x, board.z, atan2(out.x, out.z) - 0.2), "County road 9. Cross at your own risk")
+		for k in 3:
+			var d := end + out * (7.0 + float(k)) - side * (5.0 + 0.5 * float(k % 2))
+			_look_drum(_f(d.x, d.z), [FADED_ORANGE, CREAM, RUST][k])
+
+func _look_barrier(at: Transform3D) -> void:
+	for s in [-1.0, 1.0]:
+		for z in [-0.35, 0.35]:
+			_g.pipe(at * Vector3(s * 1.1, 0, z), at * Vector3(s * 1.1, 1.1, 0), 0.05, TIMBER, 5)
+	for y in [0.55, 1.0]:
+		for k in 6:
+			_g.box(Vector3(0.45, 0.22, 0.05), at * Transform3D(Basis(), Vector3(-1.12 + 0.45 * float(k), y, 0.06)), CREAM if k % 2 == 0 else FADED_ORANGE)
 
 func _needle() -> void:
 	_grove_heart()
@@ -847,5 +917,6 @@ func _needle() -> void:
 	_look_needle(at)
 	for s in [-1.0, 1.0]:
 		_collider(Vector3(8.5, 14.0, 7.0), at * Transform3D(Basis(), Vector3(s * (EYE_WIDTH * 0.5 + 4.25), 6.5, 0)))
+		_collider(Vector3(14.0, 9.0, 6.0), at * Transform3D(Basis(), Vector3(s * (EYE_WIDTH * 0.5 + 15.0), 3.0, 0)))
 	_collider(Vector3(EYE_WIDTH + 1.0, 6.0, 4.4), at * Transform3D(Basis(), Vector3(0, EYE_HEIGHT + 3.0, 0)))
 	_sign(_f(5.6, float(ground.outer) + 9.0, -0.25), "Low rock ahead: %.1f metres" % EYE_HEIGHT)

@@ -37,6 +37,21 @@ static var DAM_M3: float = Balance.num("frontier.dam_m3", 6.0)
 static var SHAFT_M3: float = Balance.num("frontier.shaft_props_m3", 2.0)
 static var CACHE_SHARE: float = Balance.num("frontier.cache_reward_share", 0.7)
 
+## Before anything is planted: no tree or tuft in the way of a crossing, on a
+## broken road's end, or standing in the brook.
+static func keep_clear(t: Terrain) -> void:
+	for name in t.works_done:
+		var w: Dictionary = t.works_done[name]
+		if w.kind == "abutments":
+			for s in [-1.0, 1.0]:
+				for k in 5:
+					t.mark_blocked(w.at + (w.b - w.a).normalized() * s * (float(w.reach) - 4.0 + 7.0 * float(k)), 9.0)
+		elif w.has("feed"):
+			for k in 12:
+				t.mark_blocked(w.at + (w.feed as Vector3) * (float(w.outer) + 6.0 * float(k)), 8.0)
+		if w.has("outer"):
+			t.mark_blocked(w.at + way_in(t, w) * (float(w.outer) + 7.0), 11.0)
+
 static func build(world: World) -> void:
 	var t := world.terrain
 	for w in t.inland:
@@ -152,12 +167,12 @@ static func _crossings(world: World, t: Terrain) -> void:
 			c.piles.append(t.place(p))
 		_add(world, c, w.at)
 		# On the map and the compass like any place, and found the same way.
-		var mark := FrontierMark.new()
-		mark.name = "CollapsedBridge"
-		mark.setup(Outpost.Kind.CAMP, "Collapsed Bridge", 1, 0)
-		mark.position = w.a
-		world.add_child(mark)
-		world.outposts.append(mark)
+		var ends := FrontierPlace.new()
+		ends.name = "CollapsedBridge"
+		ends.setup_place(FrontierPlace.Look.BRIDGE, "Collapsed Bridge", t, w, 0)
+		ends.position = w.a
+		world.add_child(ends)
+		world.outposts.append(ends)
 	if t.works_done.has("Raven's Table"):
 		var w: Dictionary = t.works_done["Raven's Table"]
 		var front := way_in(t, w)

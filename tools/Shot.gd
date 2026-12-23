@@ -1624,3 +1624,39 @@ func shot_survival() -> void:
 		Input.action_release("move_forward")
 		p.exit_vehicle()
 		v.queue_free()
+
+## The newer places, each from its road and from eye height by its middle.
+## --only=name,name for some of them; --built shows the crossings finished.
+func shot_frontier() -> void:
+	var t: Terrain = world.terrain
+	world.player.set_physics_process(false)
+	Economy.day_time = Economy.DAY_SECONDS * 0.42 if "DAY_SECONDS" in Economy else Economy.day_time
+	if args.has("built"):
+		for c: Crossing in get_tree().get_nodes_in_group(&"crossings"):
+			WorldBuilt.add(c.place, {Crossing.Kind.PLANKS: &"lumber_oak", Crossing.Kind.LOGS: &"wood_redwood",
+				Crossing.Kind.DAM: &"wood_pine", Crossing.Kind.SHAFT: &"lumber_pine"}[c.kind], c.need)
+	var only: PackedStringArray = String(args.get("only", "")).split(",", false)
+	for name: String in FrontierBuilder.PLACES.keys() + ["Collapsed Bridge", "Beaver Eyot Dam"]:
+		if not only.is_empty() and not only.has(name.replace(" ", "")):
+			continue
+		var g: Dictionary = t.works_done["Beaver Eyot" if name.ends_with("Dam") else name]
+		var at: Vector3 = g.at
+		var front := FrontierBuilder.way_in(t, g)
+		if name == "Collapsed Bridge":
+			at = g.a
+			front = -(g.b - g.a).normalized().rotated(Vector3.UP, 0.5)
+		elif name.ends_with("Dam"):
+			at = g.dam
+			front = Vector3.UP.cross(g.feed)
+		var reach := minf(float(g.get("outer", g.reach)), 60.0)
+		if name.contains("Bridge") or name.ends_with("Dam"):
+			reach = 8.0
+		var side := Vector3.UP.cross(front)
+		for v in [["road", front * (reach + 26.0) + side * 7.0, 5.5, front * reach * 0.2], ["near", front * reach * 0.75 - side * 4.0, 1.75, -front * reach * 0.3 + side * 2.0]]:
+			var from: Vector3 = at + v[1]
+			from.y = maxf(t.height_at(from.x, from.z), maxf(t.water_surface(from.x, from.z), at.y - 3.0)) + v[2]
+			world.player.global_position = from
+			await look(from, at + v[3] + Vector3(0, 2.0, 0))
+			for i in 50:
+				await get_tree().process_frame
+			await snap("%s_%s" % [name.replace(" ", "").replace("'", ""), v[0]])
