@@ -508,6 +508,25 @@ and sunstone; and the farthest, diamonds. Going underground
 dims the sky light to the cave's own, turns on a lamp on your hat, and hides
 the landmark labels that would otherwise show through the rock.
 
+### Hills, water and waysides
+
+- **Hills round home** (`Terrain.hillocks`, `_open_country`): the home basin has
+  small rounded hills up to about 19 m (`relief` on the basin feature), kept off
+  the plot, the ring road, the shops' yards and the river banks. Ostars' meadows
+  have the same (`Ostars.MEADOW_HILLS`, `HOME_HILLS`).
+- **Rivers run unbroken.** The channel has a flat bed at least a cell either side
+  of its middle (`RIVER_CORE`), and the plates follow the grid cell by cell along
+  it (`Terrain.river_cells`); bigger plates used to lie across it and dam it.
+- **Ponds and falls** are terrain features (`pond`, `falls`): `World.WATERS`,
+  `Ostars.WATERS`.
+- **Waysides** (`scripts/world/Wayside.gd`, listed in `World.WAYSIDES`): cabins, a
+  windmill, campsites, viewpoints, standing stones, a hollow log, a footbridge,
+  the ponds' jetties and the waterfall, on both maps.
+- **Trees come in ages** (`ChoppableTree.form`): sapling to giant, some leaning,
+  some dead, worked out from the tree's seed, so stand-ins and co-op guests agree.
+  Sizes are weighed so a wood holds about as much timber as before. A third of the
+  groves stand half into another kind's, and `World._in_glade` leaves clearings.
+
 ### Places
 
 Found for their own country by the terrain rather than put at fixed spots, so

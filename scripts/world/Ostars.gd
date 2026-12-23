@@ -28,7 +28,7 @@ extends RefCounted
 ## World coordinates throughout: x east, z south, metres.
 
 ## Bumped whenever the shape changes, so an old map cache is not trusted.
-const VERSION := 3
+const VERSION := 4
 const SEA_FLOOR := -7.0
 const MAP_HALF := 2400.0
 const SNOWLINE := 105.0
@@ -73,7 +73,7 @@ enum Kind { MEADOW, FOREST, OLDWOOD, WILDS, TUNDRA, ASHLAND, SHATTERED, DUNES, B
 
 const REGIONS := [
 	{"name": "Silverflow Meadows", "centre": Vector2(0, 40), "kind": Kind.MEADOW, "scale": 0.8,
-		"biome": Terrain.Biome.WOODLAND, "wood": 0.16,
+		"biome": Terrain.Biome.WOODLAND, "wood": 0.25,
 		"mix": {"Oak": 3.0, "Birch": 3.0, "Pine": 3.0, "Maple": 1.0, "Cherry Blossom": 0.6}},
 	{"name": "Sylvenwood", "centre": Vector2(-700, -260), "kind": Kind.FOREST,
 		"biome": Terrain.Biome.WOODLAND, "wood": 0.9,
@@ -197,8 +197,21 @@ const LAKES := [
 const CRATER := {"name": "Meteor Crater of Kael", "kind": "crater", "centre": Vector2(180, 1450),
 	"radius": 120.0, "rim": 28.0, "floor": 3.0}
 
+## Still water and a waterfall within a walk of home (terrain features, like
+## the crater). The falls' brook is in BROOK below, down to the Silverflow.
+const WATERS := [
+	{"name": "Kettle Pond", "kind": "pond", "centre": Vector2(-70, 262), "radius": 27.0, "depth": 2.0},
+	{"name": "Heron Pond", "kind": "pond", "centre": Vector2(335, -125), "radius": 23.0, "depth": 1.8},
+	{"name": "Silver Falls", "kind": "falls", "centre": Vector2(45, -232), "radius": 17.0, "angle": PI, "height": 16.0},
+]
+const BROOK := {"width": 8.0, "depth": 1.0, "fords": [],
+	"path": [Vector3(38, 0, -232), Vector3(0, 0, -236), Vector3(-40, 0, -228), Vector3(-92, 0, -238)]}
+
 ## Home: the ground round the plot is drawn down low and gentle.
 const HOME_RADIUS := 260.0
+## How high the small hills stand in meadow country, and round home.
+const MEADOW_HILLS := 17.0
+const HOME_HILLS := 12.0
 
 ## Named places, for the map, the compass and discovering them: [name, x, z,
 ## how close counts as having found it].
@@ -437,7 +450,9 @@ func configure(terrain: Terrain) -> void:
 			path.append(Vector3(p.x, 0.0, p.y))
 		terrain.rivers.append({"width": float(r.width), "depth": float(r.depth),
 			"fords": (r.fords as Array).duplicate(true), "path": path})
+	terrain.rivers.append(BROOK.duplicate(true))
 	terrain.features = [CRATER.duplicate(true)]
+	terrain.features.append_array(WATERS.duplicate(true))
 
 # --- Sampling ---------------------------------------------------------------------
 
@@ -503,7 +518,8 @@ func _land(x: float, z: float) -> Array:
 	# Home: low, gentle ground round the plot.
 	var home := 1.0 - smoothstep(HOME_RADIUS * 0.45, HOME_RADIUS, p.length())
 	if home > 0.0:
-		h = lerpf(h, 2.4 + maxf(0.0, h - 6.0) * 0.1, home)
+		h = lerpf(h, 2.4 + maxf(0.0, h - 6.0) * 0.1 \
+			+ HOME_HILLS * Terrain.hillocks(_knoll, x, z) * _open_country(p), home)
 	# The mountain ranges.
 	var mount := 0.0
 	var teeth := false
@@ -560,13 +576,25 @@ func _land(x: float, z: float) -> Array:
 		h = lerpf(bank, h, smoothstep(1.0, 1.5, ld))
 	return [biome, h]
 
+## How free a point is to have a hill on it: not on the plot or the shops'
+## and traders' yards, easing up round them. (The rivers draw their own
+## valleys down.)
+func _open_country(p: Vector2) -> float:
+	var free := smoothstep(62.0, 140.0, p.length())
+	for key in SITES:
+		var at: Array = SITES[key]
+		var r := float(at[2])
+		free = minf(free, smoothstep(r * 1.3, r * 1.3 + 45.0, p.distance_to(Vector2(float(at[0]), float(at[1])))))
+	return free
+
 ## The lie of each kind of country.
 func _shape(kind: int, x: float, z: float) -> float:
 	var e := _hills.get_noise_2d(x, z) * 0.5 + 0.5
 	var d := _detail.get_noise_2d(x, z)
 	match kind:
 		Kind.MEADOW:
-			return 3.0 + 12.0 * e + 3.0 * _knoll.get_noise_2d(x, z) + 0.6 * d
+			return 3.0 + 12.0 * e + 3.0 * _knoll.get_noise_2d(x, z) + 0.6 * d \
+				+ MEADOW_HILLS * Terrain.hillocks(_knoll, x, z) * _open_country(Vector2(x, z))
 		Kind.FOREST:
 			return 4.0 + 28.0 * e + 9.0 * _knoll.get_noise_2d(x, z) + 1.2 * d
 		Kind.OLDWOOD:

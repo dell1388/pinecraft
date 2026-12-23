@@ -24,8 +24,15 @@ uniform vec3 haze_color : source_color = vec3(0.62, 0.78, 0.92);
 uniform float cloud_cover : hint_range(0.0, 1.0) = 0.42;
 uniform vec2 cloud_offset = vec2(0.0);
 
+// Whole-number arithmetic, not the usual fract(sin()): that one blows a
+// rounding difference up into a different answer, and some graphics cards
+// round hash2(i + 1) here and hash2(i) in the next cell differently, which
+// cut the clouds along the cells' edges in hard straight lines.
 float hash2(vec2 p) {
-	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+	uvec2 q = uvec2(ivec2(floor(p + 0.5))) * uvec2(1597334673u, 3812015801u);
+	uint n = (q.x ^ q.y) * 1597334673u;
+	n = (n ^ (n >> 15u)) * 2246822519u;
+	return float((n ^ (n >> 13u)) >> 8u) / 16777215.0;
 }
 
 float hash3(vec3 p) {

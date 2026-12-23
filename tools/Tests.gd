@@ -59,6 +59,10 @@ func _run_all() -> void:
 	await _test(&"ostars: the plot and the build sites lie level, no plate across them", test_ostars_level_ground)
 	await _test(&"grass grows on the ground, on green land, not on roads, water or the plot", test_grass_field)
 	await _test(&"far trees are leaf clusters and tiers, not buns; leaves marked for the shader", test_tree_stand_ins)
+	await _test(&"trees come in all ages, some leaning, some dead, about as much timber as before", test_tree_forms)
+	await _test(&"a leaning tree falls from where it stands, all its wood with it", test_leaning_tree)
+	await _test(&"home has hills, but not under the plot, the shops or the rivers", test_home_hills)
+	await _test(&"waysides: each kind builds, ponds hold water, the falls drop, the footbridge crosses", test_waysides)
 	await _test(&"shaders switch trees and ground between plain and fancy", test_shaders_switch)
 	await _test(&"the sky round the day: a red-gold sun low down, white at noon, the dawn in the east", test_atmosphere)
 	await _test(&"birds fly round you, above the ground, and roost at night", test_birds)
@@ -7867,6 +7871,162 @@ func test_grass_field() -> void:
 ## The far stand-ins are the tree's shape in a hundred-odd triangles - leaf
 ## lumps round a middle for a broadleaf, stacked tiers for a conifer - not
 ## two stacked prisms; leaves carry alpha 0 and bark 1, for the shader.
+func test_tree_forms() -> void:
+	_setup(false)
+	for kind: Dictionary in World.SPECIES:
+		if not kind.name in ["Pine", "Oak", "Birch", "Mahogany"]:
+			continue
+		var plain := 0.0
+		var grown := 0.0
+		var small := 0
+		var big := 0
+		var dead := 0
+		var leaning := 0
+		for i in 3000:
+			var rng := RandomNumberGenerator.new()
+			rng.seed = i + 1
+			rng.randi_range(int(kind.branches[0]), int(kind.branches[1]))
+			var h := rng.randf_range(kind.height[0], kind.height[1])
+			var r := rng.randf_range(kind.radius[0], kind.radius[1])
+			plain += r * r * h
+			var f := ChoppableTree.form(kind, i + 1)
+			grown += float(f.radius) * float(f.radius) * float(f.height)
+			small += 1 if float(f.scale) < 0.6 else 0
+			big += 1 if float(f.scale) > 1.4 else 0
+			dead += 1 if f.dead else 0
+			leaning += 1 if (f.tilt as Basis).y.y < 0.998 else 0
+			check(float(f.height) <= maxf(ChoppableTree.TALLEST, h), "a %s %.0f m tall" % [kind.name, f.height])
+		if kind.has("site"):
+			check(small == 0 and big == 0 and dead == 0, "the rare %s is not always grown and sound" % kind.name)
+			continue
+		check(absf(grown / plain - 1.0) < 0.2, "%s woods hold %.2f times the timber they did" % [kind.name, grown / plain])
+		check(small > 200 and big > 60 and dead > 40 and leaning > 150,
+			"%s: %d saplings, %d giants, %d dead, %d leaning of 3000" % [kind.name, small, big, dead, leaning])
+	done()
+
+func test_leaning_tree() -> void:
+	_setup(false)
+	var tree := _make_tree(8.0, 0.3, 0.6, 4)
+	tree.basis = Basis(Vector3.FORWARD, 0.17)
+	world.add_child(tree)
+	var top := tree.global_transform * Vector3(0, 4.0, 0)
+	var wood := tree.wood_volume()
+	await step(2)
+	tree.fell(tree.global_position + Vector3(0, 0, 3))
+	await get_tree().process_frame
+	var nearest := INF
+	var volume := 0.0
+	for item in manager.free_items():
+		nearest = minf(nearest, item.global_position.distance_to(top))
+		volume += item.mass / item._density()
+	check(nearest < 0.6, "the felled trunk appeared %.2f m from where the tree leaned" % nearest)
+	check(absf(volume - wood) < wood * 0.05, "%.2f m3 came down of %.2f" % [volume, wood])
+	done()
+
+## The home country as the islands have it, cut down to the middle of the map.
+func _home_patch() -> Terrain:
+	var land := Terrain.new()
+	land.half_extent = 420.0
+	land.noise_seed = 20260921
+	land.islands = [{"name": "Home", "centre": Vector2.ZERO, "radius": 1220.0}]
+	land.regions = [World.REGIONS[0], World.REGIONS[1]]
+	land.features = [{"name": "Home Valley", "kind": "basin", "centre": Vector2(-20, 60), "radius": 330.0, "relief": 19.0}]
+	land.features.append_array(World.WATERS.duplicate(true))
+	land.rivers = [{"width": 11.0, "depth": 3.4, "fords": [],
+		"path": [Vector3(-150, 0, -130), Vector3(-115, 0, -30), Vector3(-135, 0, 85), Vector3(-85, 0, 210), Vector3(15, 0, 400)]}]
+	land.reserve_site(Vector3(0, World.PLOT_GROUND, 0), 56.0)
+	land.reserve_clear_square(Vector3(0, World.PLOT_GROUND, 0), 50.0, World.PLOT_GROUND, 10.0)
+	land.reserve_site(Vector3(World.STORE_POSITION.x, NAN, World.STORE_POSITION.z), 20.0)
+	return land
+
+func test_home_hills() -> void:
+	_setup(false)
+	var land := _home_patch()
+	world.add_child(land)
+	await step(2)
+	var flat := 0
+	var tried := 0
+	var highest := -INF
+	for x in range(-240, 241, 12):
+		for z in range(-240, 241, 12):
+			var out := Vector2(x, z).length()
+			if out < 110.0 or out > 240.0:
+				continue
+			var h := land.height_at(x, z)
+			if h < Terrain.WATER_LEVEL:
+				continue
+			tried += 1
+			highest = maxf(highest, h)
+			if absf(land.height_at(x + 10, z) - h) + absf(land.height_at(x, z + 10) - h) < 1.0:
+				flat += 1
+	check(highest > 12.0, "the highest hill round home is %.1f m" % highest)
+	check(flat * 2 < tried, "%d of %d spots round home are flat" % [flat, tried])
+	for p in [Vector2(0, 0), Vector2(48, -48), Vector2(-48, 48)]:
+		check(absf(land.height_at(p.x, p.y) - World.PLOT_GROUND) < 0.1, "the plot is not level at %s" % p)
+	var s := World.STORE_POSITION
+	for off in [Vector3(8, 0, 8), Vector3(-10, 0, 4)]:
+		check(absf(land.height_at(s.x + off.x, s.z + off.z) - land.height_at(s.x, s.z)) < 0.1, "the store's yard is not level")
+	# The river runs: no plate of ground lies across it anywhere.
+	var path: Array = land.rivers[0].path
+	var dams := 0
+	for i in path.size() - 1:
+		for k in 40:
+			var p: Vector3 = (path[i] as Vector3).lerp(path[i + 1], float(k) / 40.0)
+			if land.height_at(p.x, p.z) > -0.3:
+				dams += 1
+	check(dams == 0, "the river is dammed at %d of %d points" % [dams, (path.size() - 1) * 40])
+	done()
+
+func test_waysides() -> void:
+	_setup(false)
+	var land := _home_patch()
+	world.add_child(land)
+	await step(2)
+	for f in World.WATERS:
+		var c: Vector2 = f.centre
+		check(land.height_at(c.x, c.y) < -1.2, "%s is %.1f m deep" % [f.name, -land.height_at(c.x, c.y)])
+		if f.kind == "falls":
+			var back := c - Vector2.from_angle(f.angle) * (float(f.radius) + 12.0)
+			check(land.height_at(back.x, back.y) > 9.0, "the falls drop only %.1f m" % land.height_at(back.x, back.y))
+	var spot := Vector3(150, 0, 250)
+	for sort: Wayside.Sort in Wayside.Sort.values():
+		var w := Wayside.new()
+		var spec := {}
+		var at := land.place(spot)
+		if sort == Wayside.Sort.POND or sort == Wayside.Sort.FALLS:
+			spec = World.WATERS[0] if sort == Wayside.Sort.POND else World.WATERS[2]
+			at = Vector3(spec.centre.x, 0, spec.centre.y)
+		if sort == Wayside.Sort.FOOTBRIDGE:
+			at = World.FOOTBRIDGE[&"isles"][0]
+			w.rotation.y = World.FOOTBRIDGE[&"isles"][1]
+		w.setup_wayside(sort, "Test %d" % sort, land, 5, 50, spec)
+		w.position = at
+		world.add_child(w)
+		check(w.get_node_or_null("WaysideMesh") != null, "wayside %d drew nothing" % sort)
+		if sort == Wayside.Sort.FALLS:
+			var box := (w.get_node("Cascade") as MeshInstance3D).mesh.get_aabb()
+			check(box.size.y > 9.0 and box.position.y < 0.2, "the water falls from %.1f to %.1f m" % [box.end.y, box.position.y])
+		if sort == Wayside.Sort.FOOTBRIDGE:
+			# Dry land to dry land, and short: across the river, not along it.
+			await step(2)
+			var ends := []
+			for s in [-1.0, 1.0]:
+				for k in range(30, 2, -1):
+					var p: Vector3 = w.global_transform * Vector3(s * k, 0, 0)
+					var q := PhysicsRayQueryParameters3D.create(p + Vector3(0, 30, 0), p - Vector3(0, 5, 0), Layers.WORLD)
+					var hit := world.get_world_3d().direct_space_state.intersect_ray(q)
+					if not hit.is_empty() and hit.collider.get_parent() == w:
+						ends.append(p)
+						break
+			check(ends.size() == 2, "the footbridge has no deck to walk on")
+			if ends.size() == 2:
+				check((ends[0] as Vector3).distance_to(ends[1]) < 46.0, "the footbridge is %.0f m long" % (ends[0] as Vector3).distance_to(ends[1]))
+				for e: Vector3 in ends:
+					check(land.height_at(e.x, e.z) > Terrain.WATER_LEVEL, "the footbridge ends in the water")
+		w.queue_free()
+		await step(1)
+	done()
+
 func test_tree_stand_ins() -> void:
 	for kind in World.SPECIES:
 		var mesh := ChoppableTree.stand_in(kind)

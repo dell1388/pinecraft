@@ -228,6 +228,11 @@ func _make_synth() -> void:
 	_sounds[&"squish"] = _wav(_synth(0.45, _squish, true))
 	_sounds[&"thud"] = _wav(_synth(0.35, _thud, true))
 	_sounds[&"fuse"] = _wav(_synth(0.5, _fuse), true)
+	_sounds[&"falls"] = _wav(_synth(4.0, _falls, true), true)
+
+## Falling water: a soft rush that swells and eases (whole cycles in 4 s).
+static func _falls(t: float, n: float) -> float:
+	return n * (0.62 + 0.10 * sin(TAU * 0.5 * t) + 0.07 * sin(TAU * 1.25 * t + 1.0))
 
 ## A stick of TNT going off: a hard crack, a deep thump, a rolling rumble.
 static func _boom(t: float, n: float) -> float:

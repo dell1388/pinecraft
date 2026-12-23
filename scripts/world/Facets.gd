@@ -145,7 +145,8 @@ func _split(t: TileBuf, x: int, z: int, size: int, points: Dictionary) -> void:
 
 ## The finest a square has to go whatever its shape: cave mouths and roads
 ## to the cell - so every plate under a road lies on its flat bed and none
-## pokes up through it - and the water's edge to two.
+## pokes up through it - and so to the cell along a river, and the edge of
+## any other water to two.
 func _needs(x0: int, z0: int, x1: int, z1: int, size: int) -> int:
 	if _on_rim(x0, z0, x1, z1):
 		return 1
@@ -158,7 +159,7 @@ func _needs(x0: int, z0: int, x1: int, z1: int, size: int) -> int:
 			if terrain._hole_near(ix, iz):
 				return 1
 			var i := terrain._index(ix, iz)
-			if terrain._road_mask[i] != 0:
+			if terrain._road_mask[i] != 0 or _rivers[i] != 0:
 				road = true
 			if terrain._heights[i] < Terrain.WATER_LEVEL:
 				wet = true
@@ -184,10 +185,15 @@ func _needs(x0: int, z0: int, x1: int, z1: int, size: int) -> int:
 ## either axis; discs [centre x, z, from, to] in distance from the centre.
 var _rim_squares := PackedFloat32Array()
 var _rim_discs := PackedFloat32Array()
+## The grid points along the rivers (see Terrain.river_cells): the channel is
+## only a few cells across, and a plate any bigger lies right over it, damming
+## the river into a string of puddles.
+var _rivers := PackedByteArray()
 ## How far inside the level the cell-by-cell band starts, in cells.
 const RIM_INSIDE := 2
 
 func _find_rims() -> void:
+	_rivers = terrain.river_cells()
 	_rim_squares = PackedFloat32Array()
 	_rim_discs = PackedFloat32Array()
 	var inside := float(RIM_INSIDE) * Terrain.CELL

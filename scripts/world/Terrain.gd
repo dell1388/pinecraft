@@ -89,7 +89,7 @@ var _road_core := PackedByteArray()
 ## meshing.
 var cache_path: String = ""
 ## Bumped whenever generation changes, so an old cache is not trusted.
-const GENERATOR_VERSION := 27
+const GENERATOR_VERSION := 31
 
 var _cells: int = 0
 var _heights: PackedFloat32Array = PackedFloat32Array()
@@ -540,6 +540,12 @@ func generate() -> void:
 			road_paths.size(), bridges.size(), caves.size()])
 	else:
 		await _pause("No map cache yet: shaping the hills, valleys and coasts, %s height points - the slow part, done once" % UIKit.money((_cells + 1) * (_cells + 1)).replace("$", ""))
+		_river_lines.clear()
+		for river in rivers:
+			var line := PackedVector2Array()
+			for p: Vector3 in river.get("path", []):
+				line.append(Vector2(p.x, p.z))
+			_river_lines.append(line)
 		await _fill_heights()
 		_lap("heights")
 		await _pause("Cutting %d rivers to the sea, with their fords" % rivers.size())
@@ -761,8 +767,43 @@ func _basins(x: float, z: float, h: float) -> float:
 		var d := Vector2(x, z).distance_to(f.centre) / float(f.radius)
 		var w := 1.0 - smoothstep(0.55, 1.35, d)
 		if w > 0.0:
-			h = lerpf(h, SHORE_BASE + 1.2 + maxf(0.0, h - 8.0) * 0.12, w)
+			var low := SHORE_BASE + 1.2 + maxf(0.0, h - 8.0) * 0.12
+			var relief := float(f.get("relief", 0.0))
+			if relief > 0.0:
+				low += relief * hillocks(_mesa, x, z) * _open_country(x, z)
+			h = lerpf(h, low, w)
 	return h
+
+## The river centre-lines flat, for shaping the land beside them.
+var _river_lines: Array[PackedVector2Array] = []
+
+## Small rounded hills with dales between, 0 in the dales to about 1 on the
+## tops: what keeps the country round home from being one big lawn. Two sizes
+## of hill, one on the other, so no two are the same shape.
+static func hillocks(noise: FastNoiseLite, x: float, z: float) -> float:
+	var big := noise.get_noise_2d(x * 1.45 + 2600.0, z * 1.45 - 1900.0)
+	var small := noise.get_noise_2d(x * 3.1 - 800.0, z * 3.1 + 4100.0)
+	return 0.82 * smoothstep(-0.22, 0.55, big) + 0.18 * (small * 0.5 + 0.5)
+
+## How free a point is to have a hill on it: 0 on the plot, the shops' yards
+## and along the rivers, easing up to 1 away from them - so a yard is not cut
+## into a bank and a river has a valley rather than a trench.
+func _open_country(x: float, z: float) -> float:
+	var p := Vector2(x, z)
+	var free := 1.0
+	for zone in clear_zones:
+		var c: Vector3 = zone.centre
+		var out := maxf(absf(x - c.x), absf(z - c.z)) - float(zone.half)
+		free = minf(free, smoothstep(float(zone.margin) + 22.0, float(zone.margin) + 100.0, out))
+	for site in build_sites:
+		var c: Vector3 = site.centre
+		var r := float(site.radius)
+		free = minf(free, smoothstep(r * 1.3, r * 1.3 + 45.0, p.distance_to(Vector2(c.x, c.z))))
+	for line in _river_lines:
+		for i in line.size() - 1:
+			var near := Geometry2D.get_closest_point_to_segment(p, line[i], line[i + 1])
+			free = minf(free, smoothstep(14.0, 75.0, p.distance_to(near)))
+	return free
 
 ## The shape of each kind of country. Every one has real relief - the woods
 ## roll, the desert has dunes and flat-topped mesas, the taiga climbs - and the
@@ -893,6 +934,20 @@ func _feature_at(x: float, z: float) -> Array:
 				var ridge := floor_h + float(f.get("ridge", 46.0)) * sin(clampf(t, 0.0, 1.0) * PI * 0.5)
 				var w := 1.0 - smoothstep(0.7, 1.0, t)
 				return [w, Biome.MOUNTAIN if t < 0.8 else Biome.WOODLAND, ridge]
+			"pond":
+				# A still pool with a low shore that wanders in and out.
+				var edge := r * (1.0 + _coast.get_noise_2d(x * 4.0, z * 4.0) * 0.45)
+				if d > edge + 48.0:
+					continue
+				var bed := -float(f.get("depth", 2.0))
+				if d <= edge:
+					return [1.0, Biome.WOODLAND, lerpf(bed, 0.5, smoothstep(0.45, 1.0, d / edge))]
+				return [1.0 - smoothstep(6.0, 48.0, d - edge), Biome.WOODLAND,
+					lerpf(0.5, 1.5, smoothstep(0.0, 12.0, d - edge))]
+			"falls":
+				if d > r + 82.0:
+					continue
+				return _falls_at(f, off, d)
 			"pit":
 				var q := pit_space(f, x, z)
 				return _pit_at(f, q, q.length())
@@ -904,6 +959,24 @@ func _feature_at(x: float, z: float) -> Array:
 				var t2 := (d - r) / (r * 1.2)
 				return [1.0 - smoothstep(0.3, 1.0, t2), Biome.MOUNTAIN, rim_h * (1.0 - t2 * 0.8)]
 	return []
+
+## A waterfall's ground: a pool with a crag standing round the back of it, a
+## notch in the crag's lip where the water comes over, and low ground in front
+## for the brook to run away through. {radius, angle (which way the brook
+## leaves, radians), height}
+func _falls_at(f: Dictionary, off: Vector2, d: float) -> Array:
+	var r := float(f.radius)
+	var tall := float(f.get("height", 16.0))
+	if d <= r:
+		return [1.0, Biome.WOODLAND, lerpf(-2.6, -0.5, smoothstep(0.5, 1.0, d / r))]
+	var q := off.rotated(-float(f.get("angle", 0.0)))
+	# Round the back and the sides it is rock; toward the front, shore.
+	var back := smoothstep(-0.15, 0.45, -q.x / d)
+	var crag := tall * back * smoothstep(0.0, 8.0, d - r)
+	if q.x < 0.0:
+		crag -= 1.8 * (1.0 - smoothstep(2.0, 7.0, absf(q.y))) * smoothstep(6.0, 12.0, d - r)
+	var ground := maxf(crag, lerpf(0.4, 1.6, smoothstep(0.0, 12.0, d - r)))
+	return [1.0 - smoothstep(20.0, 82.0, d - r), Biome.WOODLAND, ground]
 
 ## An open-pit quarry: a deep round pit with a haul road spiralling down its
 ## wall to a flat floor - benches of road with steep rock between, as a real
@@ -1039,10 +1112,28 @@ func _carve_rivers() -> void:
 				if absf(along - float(ford.get("at", 0.0))) < span * 0.5:
 					bed = -0.45
 					break
-			var t: float = clampf(d / maxf(0.5, width), 0.0, 1.0)
-			# Flat bed in the channel, then a bank up to the old ground.
+			# Flat bed in the channel - at least a grid cell either side of the
+			# middle, or there are places no grid point lands in it and the
+			# river is dammed - then a bank up to the old ground, laid back
+			# further where the ground stands high over it.
+			var bank := clampf(_heights[index] * 1.3, width, maxf(width, width * 2.2 - RIVER_CORE))
+			var t: float = clampf((d - RIVER_CORE) / maxf(0.5, bank), 0.0, 1.0)
 			var carved: float = lerpf(bed, _heights[index], smoothstep(0.0, 1.0, t))
 			_heights[index] = minf(_heights[index], carved)
+
+## Half the width of a river's flat bed, metres.
+const RIVER_CORE := 5.0
+
+## The grid points in and beside the rivers, where the plates have to follow
+## the ground cell by cell (see Facets._needs). Worked out each time the land
+## is drawn, cached or not.
+func river_cells() -> PackedByteArray:
+	var out := PackedByteArray()
+	out.resize(_heights.size())
+	for river in rivers:
+		for index in _cells_near(river.get("path", []), float(river.get("width", 9.0)) + RIVER_CORE):
+			out[index] = 1
+	return out
 
 ## Every grid point within `reach` of a polyline, as index -> Vector2(distance,
 ## distance along). Walks each segment's own bounding box rather than the whole
@@ -1769,15 +1860,18 @@ func _flatten_sites() -> void:
 		var centre: Vector3 = site.centre
 		var radius: float = float(site.radius)
 		var margin: float = radius * 0.45
-		var reach := radius + margin
+		# Level half a cell past the radius, so the triangles at its edge do
+		# not tilt up with the first grid points outside it.
+		var level := radius + CELL * 0.5
+		var reach := level + margin
 		for iz in range(maxi(0, int(floor(_grid_coord(centre.z - reach)))), mini(_cells, int(ceil(_grid_coord(centre.z + reach)))) + 1):
 			for ix in range(maxi(0, int(floor(_grid_coord(centre.x - reach)))), mini(_cells, int(ceil(_grid_coord(centre.x + reach)))) + 1):
 				var x := -half_extent + float(ix) * CELL
 				var z := -half_extent + float(iz) * CELL
 				var d := Vector2(x - centre.x, z - centre.z).length()
-				if d > radius + margin:
+				if d > level + margin:
 					continue
-				var t: float = clampf((d - radius) / maxf(0.01, margin), 0.0, 1.0)
+				var t: float = clampf((d - level) / maxf(0.01, margin), 0.0, 1.0)
 				var index := _index(ix, iz)
 				# Nor under a road graded since (a cave mouth by the road): the
 				# road's surface is laid to its own level.
@@ -2359,7 +2453,7 @@ func _place_requested_sites() -> void:
 					continue
 				var score := _site_score(p, radius)
 				if request.get("high", false) and score > -INF:
-					score += height_at(p.x, p.z) * 0.08
+					score += height_at(p.x, p.z) * float(request.get("climb", 0.08))
 				if score > best_score:
 					best_score = score
 					best = p

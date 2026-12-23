@@ -58,6 +58,61 @@ signal limb_cut(tree: ChoppableTree, wood_volume: float)
 ## A second leaf colour mixed through the canopy (blossom, autumn).
 @export var leaf_accent: Color = Color(0, 0, 0, 0)
 
+## A dead tree still standing: bare grey wood, no leaves (see `form`).
+var dead: bool = false
+const DEAD_BARK := Color(0.50, 0.47, 0.43)
+## No tree grows past these, whatever its age.
+const TALLEST := 23.0
+const FATTEST := 1.25
+
+## What one tree of a kind grew into, from its seed: its age first - a
+## sapling, a young tree, a grown one, an old one or a giant - then whether it
+## leans, and whether it died on its feet. The same seed always gives the same
+## tree, so a field can draw the right stand-in for one it has not built yet,
+## and a co-op guest grows the very tree the host has. The sizes are weighed
+## so that a wood holds about as much timber as it did when every tree was
+## grown. {height, radius, branches, scale, tilt (Basis), dead}
+static func form(kind: Dictionary, seed_value: int) -> Dictionary:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var n := rng.randi_range(int(kind.branches[0]), int(kind.branches[1]))
+	var h := rng.randf_range(float(kind.height[0]), float(kind.height[1]))
+	var r := rng.randf_range(float(kind.radius[0]), float(kind.radius[1]))
+	var out := {"height": h, "radius": r, "branches": n, "scale": 1.0, "tilt": Basis(), "dead": false}
+	# The rare and the hand-placed ones are always grown, sound and upright.
+	if kind.has("site") or kind.has("quota") or kind.get("steady", false) or kind.get("underground", false):
+		return out
+	var age := rng.randf()
+	var size := rng.randf()
+	var sc: float
+	if age < 0.13:
+		sc = lerpf(0.38, 0.58, size)
+		n = maxi(mini(n, 3), n - 2)
+	elif age < 0.33:
+		sc = lerpf(0.68, 0.88, size)
+	elif age < 0.82:
+		sc = lerpf(0.92, 1.12, size)
+	elif age < 0.95:
+		sc = lerpf(1.15, 1.35, size)
+		n += 1 if n > 0 else 0
+	else:
+		sc = lerpf(1.45, 1.7, size)
+		n += 2 if n > 0 else 0
+	out.scale = sc
+	out.height = minf(h * sc, maxf(TALLEST, h))
+	out.radius = minf(r * sc, maxf(FATTEST, r))
+	out.branches = n
+	# Most stand a degree or so off true; one in eight properly leans.
+	var lean := rng.randf_range(0.0, 0.03)
+	if rng.randf() < 0.125:
+		lean = rng.randf_range(0.07, 0.17) * clampf(8.0 / float(out.height), 0.4, 1.0)
+	var way := rng.randf() * TAU
+	out.tilt = Basis(Vector3(cos(way), 0.0, sin(way)), lean)
+	var style: StringName = kind.get("style", &"cone")
+	out.dead = rng.randf() < 0.05 and age > 0.33 and float(kind.get("glow", 0.0)) <= 0.0 \
+		and style != &"bare" and style != &"palm" and style != &"cap"
+	return out
+
 ## Past this a tree is not drawn at all; the fog has it by then.
 const VIEW_RANGE := 300.0
 ## How fast a severed trunk swings over, in radians per second about the cut.
@@ -1288,8 +1343,8 @@ func _sever(height: float, from: Vector3) -> String:
 		# velocity, and a couple of degrees of lean to break the symmetry.
 		var axis := Vector3.UP.cross(dir).normalized()
 		var lean := Basis(axis, 0.06)
-		var centre := global_position + Vector3(0, height + (trunk_height - height) * 0.5, 0)
-		var piece := manager.spawn(wood_item, Transform3D(lean, centre), plot_id,
+		var centre := global_transform * Vector3(0, height + (trunk_height - height) * 0.5, 0)
+		var piece := manager.spawn(wood_item, Transform3D(lean * global_transform.basis.orthonormalized(), centre), plot_id,
 			Vector3.ZERO, upper)
 		if piece != null:
 			# The branches above the cut come down on it, still attached:
@@ -1345,8 +1400,8 @@ func _attach_branch(index: int, piece: LooseItem) -> float:
 	var b: Dictionary = branches[index]
 	var dims := _branch_dims(b)
 	var inv := piece.global_transform.affine_inverse()
-	var origin: Vector3 = inv * (global_position + Vector3(0, float(b.height), 0))
-	var dir: Vector3 = inv.basis * (b.dir as Vector3)
+	var origin: Vector3 = inv * (global_transform * Vector3(0, float(b.height), 0))
+	var dir: Vector3 = inv.basis * (global_transform.basis * (b.dir as Vector3))
 	var visuals: Array = [b.mesh]
 	# The leaves do not come down with it: a felled trunk is bare wood,
 	# branches and all, and the leaves are not worth anything.
@@ -1365,9 +1420,9 @@ func _drop_branch(index: int, impulse: Vector3) -> float:
 	var b: Dictionary = branches[index]
 	var dims := _branch_dims(b)
 	if manager != null:
-		var basis := _basis_from_up(b.dir)
-		var pos: Vector3 = global_position + Vector3(0, float(b.height), 0) \
-			+ (b.dir as Vector3) * float(b.length) * 0.5
+		var basis := global_transform.basis * _basis_from_up(b.dir)
+		var pos: Vector3 = global_transform * (Vector3(0, float(b.height), 0) \
+			+ (b.dir as Vector3) * float(b.length) * 0.5)
 		manager.spawn(wood_item, Transform3D(basis, pos), plot_id,
 			impulse + (b.dir as Vector3) * 0.8, dims)
 	(b.mesh as MeshInstance3D).queue_free()

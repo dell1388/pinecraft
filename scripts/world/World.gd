@@ -338,9 +338,11 @@ func _ready() -> void:
 	if WorldMap.is_ostars():
 		await _detail("Opening the shops, and the traders' yards: Old Bjorn, Dusty and Granny Opal")
 		_build_ostars_places()
+		_build_waysides()
 	else:
 		await _detail("Building the outposts, trading posts and miners' camps")
 		_build_outposts()
+		_build_waysides()
 		await _detail("Opening the sell depot")
 		_build_depot()
 		await _detail("Stocking the hardware store, the vehicle dealer and the machine works")
@@ -580,6 +582,9 @@ func _build_terrain() -> void:
 			"path": [Vector3(390, 0, -250), Vector3(240, 0, -170), Vector3(110, 0, -135),
 				Vector3(-55, 0, -155), Vector3(-250, 0, -240), Vector3(-600, 0, -350),
 				Vector3(-1000, 0, -420), Vector3(-1350, 0, -450)]},
+		# The brook from Silver Falls down to the second river.
+		{"width": 8.0, "depth": 1.0, "fords": [],
+			"path": [Vector3(222, 0, -76), Vector3(204, 0, -104), Vector3(178, 0, -128), Vector3(165, 0, -152)]},
 	]
 	# Roads. Round home a ring road, with the drive up from the plot and the
 	# yard meeting it square on; the rest leave the ring square on too, as
@@ -623,7 +628,7 @@ func _build_terrain() -> void:
 	# into it, on Hollow Isle; and the crater where the starmetal came down.
 	# And the low, sheltered valley round home that the plot sits in.
 	terrain.features = [
-		{"name": "Home Valley", "kind": "basin", "centre": Vector2(-20, 60), "radius": 330.0},
+		{"name": "Home Valley", "kind": "basin", "centre": Vector2(-20, 60), "radius": 330.0, "relief": 19.0},
 		# Its gorge faces home, wide enough for a truck and a trailer, and the
 		# road runs in through it.
 		{"name": HIDDEN_VALLEY, "kind": "valley", "centre": Vector2(-1470, 1480), "radius": 55.0,
@@ -634,6 +639,7 @@ func _build_terrain() -> void:
 		# twice round its wall from the rim on the road side down to the floor.
 		quarry_feature(),
 	]
+	terrain.features.append_array(WATERS.duplicate(true))
 	# Everything that has to stand on the level, and all of it above the water
 	# line so a levelled site is never under the sheet.
 	terrain.reserve_site(Vector3(0, PLOT_GROUND, 0), 56.0)
@@ -680,6 +686,7 @@ func _build_terrain() -> void:
 	terrain.site_requests.append({"name": SUMMIT_STORE, "biomes": [Terrain.Biome.SNOW],
 		"radius": 18.0, "near": 1500.0, "far": 2300.0})
 	terrain.spur_sites.append(SUMMIT_STORE)
+	_ask_for_waysides()
 	terrain.cache_path = "user://terrain_cache.bin"
 	if staged_load:
 		terrain.loading_hook = _detail
@@ -690,6 +697,7 @@ func _build_terrain() -> void:
 	await _detail("Walling the edge of the map and building %d bridges" % terrain.bridges.size())
 	_build_map_edge()
 	_build_bridges()
+	_keep_waysides_clear()
 	await _detail("Standing up the landmarks: spires, arches and lookouts")
 	landmarks = Landmarks.new()
 	landmarks.name = "Landmarks"
@@ -700,6 +708,93 @@ func _build_terrain() -> void:
 	roads.name = "RoadSurface"
 	roads.setup(terrain)
 	add_child(roads)
+
+## Ponds and a waterfall within a walk of home on the islands (terrain
+## features; Ostars has its own, see Ostars.WATERS).
+const WATERS := [
+	{"name": "Kettle Pond", "kind": "pond", "centre": Vector2(-255, 175), "radius": 27.0, "depth": 2.0},
+	{"name": "Heron Pond", "kind": "pond", "centre": Vector2(345, 172), "radius": 24.0, "depth": 1.8},
+	{"name": "Silver Falls", "kind": "falls", "centre": Vector2(228, -68), "radius": 17.0, "angle": 2.16, "height": 16.0},
+]
+## The little places to come across (see Wayside), found for their country by
+## the terrain like the outposts are. A `climb` one wants a hilltop.
+const WAYSIDES := [
+	{"name": "Old Windmill", "sort": Wayside.Sort.WINDMILL, "radius": 9.0, "near": 150.0, "far": 330.0,
+		"biomes": [Terrain.Biome.WOODLAND], "climb": 0.45},
+	{"name": "Fern Hollow Cabin", "sort": Wayside.Sort.CABIN, "radius": 10.0, "near": 190.0, "far": 420.0,
+		"biomes": [Terrain.Biome.WOODLAND]},
+	{"name": "Skylark Seat", "sort": Wayside.Sort.OVERLOOK, "radius": 6.0, "near": 170.0, "far": 420.0,
+		"biomes": [Terrain.Biome.WOODLAND], "climb": 0.5},
+	{"name": "Birch Rest", "sort": Wayside.Sort.CAMPSITE, "radius": 8.0, "near": 150.0, "far": 400.0,
+		"biomes": [Terrain.Biome.WOODLAND]},
+	{"name": "The Fallen Giant", "sort": Wayside.Sort.GIANT_LOG, "radius": 10.0, "near": 220.0, "far": 600.0,
+		"biomes": [Terrain.Biome.WOODLAND, Terrain.Biome.TAIGA]},
+	{"name": "Whispering Stones", "sort": Wayside.Sort.STONES, "radius": 11.0, "near": 260.0, "far": 650.0,
+		"biomes": [Terrain.Biome.WOODLAND, Terrain.Biome.TAIGA], "climb": 0.2},
+	{"name": "Trapper's Cabin", "sort": Wayside.Sort.CABIN, "radius": 10.0, "near": 500.0, "far": 1150.0,
+		"biomes": [Terrain.Biome.TAIGA]},
+	{"name": "Drover's Camp", "sort": Wayside.Sort.CAMPSITE, "radius": 8.0, "near": 450.0, "far": 1100.0,
+		"biomes": [Terrain.Biome.DESERT]},
+	{"name": "Ridge Seat", "sort": Wayside.Sort.OVERLOOK, "radius": 6.0, "near": 450.0, "far": 1150.0,
+		"biomes": [Terrain.Biome.TAIGA, Terrain.Biome.MOUNTAIN], "climb": 0.2},
+]
+## Where the old footbridge stands over the river, and which way it crosses
+## (the yaw that turns its +X across the water), per map.
+const FOOTBRIDGE := {
+	&"isles": [Vector3(-131, 0, -76), 0.34],
+	&"ostars": [Vector3(-215, 0, -69), -0.86],
+}
+
+## Asks the terrain for a patch of the right country for each wayside.
+func _ask_for_waysides() -> void:
+	for w in WAYSIDES:
+		var request := {"name": w.name, "biomes": w.biomes, "radius": w.radius, "near": w.near, "far": w.far}
+		if w.has("climb"):
+			request["high"] = true
+			request["climb"] = w.climb
+		terrain.site_requests.append(request)
+
+## Once the land is made: nothing grows or sits in the falls, the ponds'
+## jetties or the footbridge's ends.
+func _keep_waysides_clear() -> void:
+	for f in terrain.features:
+		var c: Vector2 = f.centre
+		match String(f.kind):
+			"pond":
+				terrain.mark_blocked(Vector3(c.x, 0, c.y), float(f.radius) * 1.3 + 4.0)
+			"falls":
+				terrain.mark_blocked(Vector3(c.x, 0, c.y), float(f.radius) + 5.0)
+				var back := -Vector2.from_angle(float(f.angle))
+				for k in 7:
+					var p := c + back * (float(f.radius) + float(k) * 5.0)
+					terrain.mark_blocked(Vector3(p.x, 0, p.y), 7.0)
+	var at: Vector3 = FOOTBRIDGE[WorldMap.current][0]
+	terrain.mark_blocked(at, 24.0)
+
+func _build_waysides() -> void:
+	for w in WAYSIDES:
+		if not terrain.found_sites.has(w.name):
+			continue
+		var at: Vector3 = terrain.found_sites[w.name]
+		# Near home and easy to reach, so the caches are small ones.
+		var reward := int(30.0 + Vector2(at.x, at.z).length() * 0.3)
+		_add_wayside(w.sort, w.name, at, atan2(-at.x, -at.z), reward)
+	for f in terrain.features:
+		if String(f.kind) == "pond" or String(f.kind) == "falls":
+			var c: Vector2 = f.centre
+			_add_wayside(Wayside.Sort.POND if String(f.kind) == "pond" else Wayside.Sort.FALLS,
+				String(f.name), Vector3(c.x, Terrain.WATER_LEVEL, c.y), 0.0, 0, f)
+	var bridge: Array = FOOTBRIDGE[WorldMap.current]
+	_add_wayside(Wayside.Sort.FOOTBRIDGE, "Old Footbridge", bridge[0], bridge[1], 0)
+
+func _add_wayside(sort: Wayside.Sort, place: String, at: Vector3, yaw: float, reward: int, spec: Dictionary = {}) -> void:
+	var w := Wayside.new()
+	w.name = place.replace(" ", "").replace("'", "")
+	w.setup_wayside(sort, place, terrain, hash(place), reward, spec)
+	w.position = at
+	w.rotation.y = yaw
+	add_child(w)
+	outposts.append(w)
 
 ## A wall at the map edge, so nothing drives off the world.
 func _build_map_edge() -> void:
@@ -742,6 +837,7 @@ func _build_ostars_terrain() -> void:
 	terrain.cave_count = 12
 	for zone in Ostars.CAVE_ZONES:
 		terrain.cave_zones.append({"centre": zone.centre, "radius": zone.radius * 0.92, "count": zone.mouths})
+	_ask_for_waysides()
 	terrain.cache_path = "user://terrain_cache_ostars.bin"
 	if staged_load:
 		terrain.loading_hook = _detail
@@ -751,6 +847,7 @@ func _build_ostars_terrain() -> void:
 	await _detail("Walling the edge of the map and building %d bridges" % terrain.bridges.size())
 	_build_map_edge()
 	_build_bridges()
+	_keep_waysides_clear()
 	await _detail("Laying %d roads' surfaces, kerbs and markings" % terrain.road_paths.size())
 	var surface := RoadSurface.new()
 	surface.name = "RoadSurface"
@@ -906,7 +1003,7 @@ func _build_forest() -> void:
 		await _detail("Growing %d %s trees in their groves (%d of %d kinds)" % [quota, String(kind.name).to_lower(), i + 1, species.size()])
 		var field := _tree_field(kind, quota)
 		# Each species grows in groves of its own, with a few strays between.
-		var sampler := _from_pool(pool) if kind.has("site") else _grove_sampler(kind, pool, _groves(pool, String(kind.name)))
+		var sampler := _from_pool(pool) if kind.has("site") else _grove_sampler(kind, pool, _groves(pool, kind))
 		field.setup([kind], _build_tree, sampler, _rng.randi())
 		add_child(field)
 		field.prefill()
@@ -1149,18 +1246,33 @@ const GROVE_SPOTS := 48
 
 ## Where a species' groves stand: spots picked from its own country, kept
 ## apart from each other. The same seed gives the same woods.
-func _groves(pool: PackedVector3Array, species_name: String) -> PackedVector3Array:
+##
+## A third of them are set beside a grove of some other kind that is already
+## there, half into it, so the woods run from one kind of tree into the next
+## instead of standing about as single-species clumps.
+func _groves(pool: PackedVector3Array, kind: Dictionary) -> PackedVector3Array:
 	var out := PackedVector3Array()
 	if pool.is_empty():
 		return out
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash("groves:" + species_name)
+	rng.seed = hash("groves:" + String(kind.name))
+	var near := float(kind.get("near", 0.0))
+	var far := float(kind.get("far", INF))
 	var want := clampi(pool.size() / GROVE_SPOTS, 1, 48)
 	var apart := GROVE_RADIUS * 2.6
 	for attempt in want * 12:
 		if out.size() >= want:
 			break
 		var p := pool[rng.randi() % pool.size()]
+		if not _grove_centres.is_empty() and rng.randf() < 0.34:
+			var beside := _grove_centres[rng.randi() % _grove_centres.size()]
+			var a := rng.randf() * TAU
+			var r := GROVE_RADIUS * rng.randf_range(0.8, 1.2)
+			var spot := Vector3(beside.x + cos(a) * r, 0.0, beside.z + sin(a) * r)
+			var from_home := Vector2(spot.x, spot.z).length()
+			if from_home < near or from_home > far or not _tree_can_stand(spot.x, spot.z, kind.biomes, float(kind.get("wet", 0.0))):
+				continue
+			p = terrain.place(spot)
 		var ok := true
 		for q in out:
 			if Vector2(p.x - q.x, p.z - q.z).length() < apart:
@@ -1168,7 +1280,23 @@ func _groves(pool: PackedVector3Array, species_name: String) -> PackedVector3Arr
 				break
 		if ok:
 			out.append(p)
+	_grove_centres.append_array(out)
 	return out
+
+## Every grove's middle so far, of every kind (while the forest is planted).
+var _grove_centres := PackedVector3Array()
+## Where the woods open out: patches a few strides across with no trees.
+var _glades: FastNoiseLite
+
+## In a clearing? A wood this thick wants somewhere the light gets in.
+func _in_glade(x: float, z: float) -> bool:
+	if _glades == null:
+		_glades = FastNoiseLite.new()
+		_glades.seed = 7719
+		_glades.noise_type = FastNoiseLite.TYPE_SIMPLEX
+		_glades.frequency = 0.021
+		_glades.fractal_octaves = 1
+	return _glades.get_noise_2d(x, z) > 0.42
 
 ## Draws a spot for a tree: most of the time somewhere in one of its groves,
 ## denser toward the middle; now and then a stray anywhere in its country. A
@@ -1186,9 +1314,17 @@ func _grove_sampler(kind: Dictionary, pool: PackedVector3Array, groves: PackedVe
 			var r := GROVE_RADIUS * pow(rng.randf(), 0.7)
 			var x := centre.x + cos(a) * r
 			var z := centre.z + sin(a) * r
-			if _tree_can_stand(x, z, biomes, wet):
+			if _tree_can_stand(x, z, biomes, wet) and not _in_glade(x, z) and _clear_of_other_kinds(x, z):
 				return terrain.place(Vector3(x, 0.0, z))
 		return scatter.call(rng)
+
+## Not up against a tree of another kind: each field only keeps its own apart.
+func _clear_of_other_kinds(x: float, z: float) -> bool:
+	var p := terrain.place(Vector3(x, 0.0, z))
+	for field in tree_fields:
+		if not field._spacing_clear(p):
+			return false
+	return true
 
 func _tree_can_stand(x: float, z: float, biomes: Array, wet: float) -> bool:
 	if not biomes.has(int(terrain.biome_at(x, z))):
@@ -1325,17 +1461,17 @@ static func _tree_impostor(kind: Dictionary) -> Mesh:
 	return ChoppableTree.stand_in(kind)
 
 func _build_tree(kind: Dictionary, form_seed: int) -> Node3D:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = form_seed
+	var form := ChoppableTree.form(kind, form_seed)
 	var tree := ChoppableTree.new()
 	tree.manager = manager
 	tree.plot_id = 0
 	tree.wood_item = kind.item
 	tree.species = String(kind.name)
 	tree.seed_form(form_seed)
-	tree.branch_count = rng.randi_range(int(kind.branches[0]), int(kind.branches[1]))
-	tree.trunk_height = rng.randf_range(kind.height[0], kind.height[1])
-	tree.trunk_radius = rng.randf_range(kind.radius[0], kind.radius[1])
+	tree.branch_count = int(form.branches)
+	tree.trunk_height = float(form.height)
+	tree.trunk_radius = float(form.radius)
+	tree.basis = form.tilt
 	tree.trunk_taper = float(kind.taper)
 	tree.work_per_m2 = float(kind.work) * Balance.num("cutting.chop_work_multiplier", 1.0)
 	tree.leaf_color = kind.leaf
@@ -1350,6 +1486,11 @@ func _build_tree(kind: Dictionary, form_seed: int) -> Node3D:
 	tree.leaf_accent = kind.get("accent", Color(0, 0, 0, 0))
 	tree.bark_marks = bool(kind.get("marks", false))
 	tree.leaf_glow = float(kind.get("glow", 0.0))
+	if form.dead:
+		tree.dead = true
+		tree.foliage_style = &"bare"
+		tree.bark_color = ChoppableTree.DEAD_BARK
+		tree.bark_marks = false
 	return tree
 
 ## Ore is not only in the quarry. Each kind has country it turns up in out on
@@ -1590,7 +1731,7 @@ func _build_ostars_places() -> void:
 		tp.watch = func(): return player
 		tp.vehicles = func(): return vehicles()
 		if pair[1] == TradePost.Kind.LUMBER and not pine.is_empty():
-			tp.tree_builder = func(form_seed: int) -> Node3D: return _build_tree(pine, form_seed)
+			tp.tree_builder = func(form_seed: int) -> Node3D: return _build_tree(pine.merged({"steady": true}), form_seed)
 		tp.position = terrain.place(Vector3(float(at[0]), 0.0, float(at[1])))
 		tp.rotation.y = Ostars.facing(float(at[0]), float(at[1]))
 		add_child(tp)

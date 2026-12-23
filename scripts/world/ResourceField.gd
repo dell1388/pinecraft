@@ -130,7 +130,17 @@ func _add_note(note: Dictionary) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(note.seed)
 	var sc := rng.randf_range(0.85, 1.15)
-	note["xform"] = Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * sc), note.position)
+	var tilt := Basis()
+	var entry: Dictionary = note.entry
+	if impostor != null and entry.has("height") and entry.has("branches"):
+		# As tall, as tilted and as dead as the tree it stands in for.
+		var form := ChoppableTree.form(entry, int(note.seed))
+		note["dead"] = bool(form.dead)
+		tilt = form.tilt
+		var tall: float = impostor_height if form.dead else _stand_in_list()[_stand_in_index(entry)][1]
+		if tall > 0.0:
+			sc = float(form.height) / tall
+	note["xform"] = Transform3D(tilt * Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * sc), note.position)
 	var key := _tile_of(note.position)
 	note["tile"] = key
 	note["i"] = dormant.size()
@@ -265,13 +275,16 @@ func _refresh_impostors() -> void:
 			xforms.append([])
 			casters.append([])
 		for note in _tiles.get(key, []):
-			(xforms[_stand_in_index(note.get("entry"))] as Array).append(note.xform)
+			var k: int = kinds.size() - 1 if note.get("dead", false) else _stand_in_index(note.get("entry"))
+			(xforms[k] as Array).append(note.xform)
 		for node in shadows_by_tile.get(key, []):
 			var tree := node as ChoppableTree
 			var k := _stand_in_index(tree.get_meta("entry", null))
+			if tree.dead:
+				k = kinds.size() - 1
 			var tall: float = kinds[k][1]
 			var sc := tree.trunk_height / tall if tall > 0.0 else 1.0
-			(casters[k] as Array).append(Transform3D(Basis().scaled(Vector3(1.0, sc, 1.0)), tree.position))
+			(casters[k] as Array).append(Transform3D(tree.basis.orthonormalized().scaled_local(Vector3.ONE * sc), tree.position))
 			_shadowed[tree.get_instance_id()] = key
 		for k in kinds.size():
 			var mesh: Mesh = kinds[k][0]
@@ -292,7 +305,15 @@ func _stand_in_list() -> Array:
 		for name in stand_ins:
 			var pair: Array = stand_ins[name]
 			_stand_in_cache.append([pair[0], pair[1], String(name)])
+		# Last, the one for trees that died standing: a bare grey trunk.
+		var bare: Mesh = impostor
+		if impostor != null and not species.is_empty() and species[0].has("branches"):
+			bare = ChoppableTree.stand_in(species[0].merged({"style": &"bare", "bark": ChoppableTree.DEAD_BARK}, true))
+		_stand_in_cache.append([bare, impostor_height, DEAD])
 	return _stand_in_cache
+
+## The dead trees' stand-in, by name (no species is called this).
+const DEAD := "~dead"
 
 ## Once a species has a tree built and merged, its stand-in's crown is fitted
 ## to that tree's, so near and far agree; every tile is redrawn with it.
@@ -302,11 +323,18 @@ func _calibrate_stand_ins(kinds: Array) -> void:
 	# A mixed field draws every tree with its species' own; the default is spare.
 	if not stand_ins.is_empty():
 		_calibrated[0] = true
+	# A dead tree has no crown to fit.
+	_calibrated[kinds.size() - 1] = true
 	if _calibrated.size() >= kinds.size():
 		return
 	for node in alive:
 		var tree := node as ChoppableTree
 		if tree == null or not is_instance_valid(tree) or not tree.is_merged() or tree.trunk_height <= 0.0:
+			continue
+		# Fitted to a grown tree: a sapling's few boughs are no guide.
+		var grown: Dictionary = ChoppableTree.form(tree.get_meta("entry"), int(tree.get_meta("form_seed"))) \
+			if tree.has_meta("entry") and (tree.get_meta("entry") as Dictionary).has("branches") else {}
+		if tree.dead or absf(float(grown.get("scale", 1.0)) - 1.0) > 0.13:
 			continue
 		var k := _stand_in_index(tree.get_meta("entry", null))
 		if _calibrated.has(k):
