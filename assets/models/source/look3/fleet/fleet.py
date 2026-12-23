@@ -162,6 +162,29 @@ def v_knuckle():
     for k,(w,m) in enumerate(((.155,'steel'),(.120,'steel'),(.088,'steel'))): NODE[0]=f'Slide{k+1}'; girder([(-2.9,w,-w*.6,w*.6),(0,w,-w*.6,w*.6)],m,.008); girder([(-.07,w+.035,-w*.6-.018,w*.6+.018),(.02,w+.035,-w*.6-.018,w*.6+.018)],'black',.006)
     NODE[0]='Tip'; girder([(-.26,.12,-.08,.08),(-.10,.15,-.12,.11),(.06,.13,-.12,.08)],'body',.012); pin(0,-.05,.2,.045); sheave(0,.0,-.07,.09,.05)
     NODE[0]='Barrel1'; ram(1.00,.075); NODE[0]='Rod1'; rod(.042); NODE[0]='Barrel2'; ram(1.25,.060); NODE[0]='Rod2'; rod(.034); grapple(); foot_and_beam(.85); NODE[0]='Body'
+def v_forks():
+    """What goes on the wheel loader's arms besides its bucket: the log forks, and the clamps that shut on either.
+    Hinge at the origin, the mouth toward -y; W, D and H are the loader's own (data/vehicles.json)."""
+    mats(YEL); W,D,H=2.6,1.2,.85; xs=[W*.42*q for q in(-1,-1/3,1/3,1)]; top=H*1.35
+    NODE[0]='Rack'; L=D*1.35
+    for x in xs:
+        F(prism(rpoly([(.10,.02),(.10,-.15),(-.10,-.17),(-L*.7,-.13),(-L+.02,-.055),(-L-.05,.10),(-L-.015,.155),(-L+.075,.03),(-L*.8,0),(-.05,0)],[.02,.05,.04,.03,.03,.01,.01,.03,.02,.01],2),x-.07,x+.07),'iron',.010)
+        F(prism(rpoly([(0,-.02),(.17,-.10),(.19,.30),(.12,top-.05),(.0,top+.02)],[.01,.03,.03,.03,.01],2),x-.06,x+.06),'body',.012)
+        F(prism([(0,top-.02),(.10,top-.02),(.05,top+.17)],x-.05,x+.05),'iron',.008)
+        bxm((x,-.16,-.085),(.19,.22,.13),'iron',.012); [F(cyl((x+e*.095,-.16,-.085),(x+e*.112,-.16,-.085),.035,6),'steel') for e in(-1,1)]
+    for z,h in((.10,.20),(H*.72,.13),(top-.10,.15)): bxm((0,.075,z),(W*.95,.11,h),'body',.015)
+    for e in(-1,1): F(prism(rpoly([(.02,-.10),(.20,-.10),(.22,.25),(.14,top),(.02,top)],.03,2),*sorted((e*W*.475,e*(W*.475+.05)))),'body',.01)
+    # lugs behind for the arms' pins, and the hydraulic lines up to the clamp
+    for e in(-1,1): [F(prism(rpoly([(.10,-.10),(.36,-.09),(.36,.09),(.20,.34),(.10,.34)],.05,2),e*.7+o-.025,e*.7+o+.025),'body',.008) for o in(-.13,.13)]; F(cyl((e*.7-.18,.27,0),(e*.7+.18,.27,0),.06,16),'steel'); T([(e*.30,.24,.05),(e*.30,.26,.45),(e*.34,.20,.80),(e*.40,.12,top-.02)],.020,'black',6,.08)
+    bxm((0,.137,H*.42),(.46,.012,.16),'black',.004)
+    def clamp(name,reach,hook,s):
+        NODE[0]=name; F(cyl((-W*.45,0,0),(W*.45,0,0),.065,18),'iron'); xc=[W*.38*q for q in(-1,-1/3,1/3,1)]
+        for x in xc:
+            F(prism(rpoly([(.05,-.05),(.07,.08),(-.10,.15*s),(-reach*.55,.20*s),(-reach*.92,.10*s),(-reach-.06,-hook*.45),(-reach+.01,-hook),(-reach+.09,-hook*.5),(-reach*.80,-.03),(-reach*.45,.04*s),(-.10,-.05)],[.03,.03,.05,.08,.10,.05,.005,.04,.08,.08,.03],2),x-.05,x+.05),'iron',.010); F(cyl((x-.075,0,0),(x+.075,0,0),.095,16),'body')
+        for q,z in((.42,.115*s),(.82,.05*s)): F(cyl((-W*.38,-reach*q,z),(W*.38,-reach*q,z),.042,12),'iron')
+        for a,b in((0,1),(2,3)):
+            x=(xc[a]+xc[b])/2; F(cyl((x,.03,.12),(x,-reach*.24,.17*s+.03),.052,14),'black'); F(cyl((x,-reach*.24,.17*s+.03),(x,-reach*.42,.13*s+.02),.030,12),'steel'); [bxm((x+e*.06,.02,.07),(.03,.12,.17),'body',.01) for e in(-1,1)]
+    clamp('Clamp',D*1.25,.50,1.); clamp('Thumb',D*.95,.28,.7); NODE[0]='Body'
 def v_boom():
     """The mobile crane's telescope: a yellow outer box and five dark ones inside it."""
     mats(YEL); NODE[0]='Outer'; Y1=8.4; W,H=.62,.78
@@ -329,7 +352,7 @@ def v_pickup():
             for q in(o,g): q.data.set_sharp_from_angle(angle=math.radians(25))
         elif lo[1]>y1-.09 and hi[1]<y1+.05 and lo[2]>.7 and max(abs(lo[0]),abs(hi[0]))<.85: o['node']='Tailgate'
     bxm((0,3.0,.60),(.09,.16,.05),'iron'); F(lathe([(0,.07),(.035,.06),(.045,.03),(.025,0),(0,0)],(0,3.06,.62),(0,0,1),12),'steel')
-LIN={'knuckle':(v_knuckle,3,0,0),'boom':(v_boom,6,3,0),'pickup':(v_pickup,3.1,.28,.80),'buggy':(v_buggy,2.35,.0,.80),'dirtbike':(v_bike,1.35,.0,.50),'quad':(v_quad,1.55,.0,.45),'hauler':(v_hauler,3.75,.0,1.05),'log_truck':(v_service,3.75,.0,1.45),'dump_truck':(v_dump,4.55,.0,1.35),'loader':(v_loader,3.6,-.95,1.10),'crane_truck':(v_crane,5.9,-.35,2.6),
+LIN={'forks':(v_forks,3,0,0),'knuckle':(v_knuckle,3,0,0),'boom':(v_boom,6,3,0),'pickup':(v_pickup,3.1,.28,.80),'buggy':(v_buggy,2.35,.0,.80),'dirtbike':(v_bike,1.35,.0,.50),'quad':(v_quad,1.55,.0,.45),'hauler':(v_hauler,3.75,.0,1.05),'log_truck':(v_service,3.75,.0,1.45),'dump_truck':(v_dump,4.55,.0,1.35),'loader':(v_loader,3.6,-.95,1.10),'crane_truck':(v_crane,5.9,-.35,2.6),
  'trailer':(v_cage,2.5,-.35,.85),'mower_trailer':(v_staketrailer,1.75,-.25,.50),'log_trailer':(lambda:v_logs(),6.6,-.35,.9),'dump_trailer':(v_dumptrailer,3.35,-.35,1.0),'low_loader':(v_flat,4.9,-.35,.95)}
 _m=mats
 def mats(b): _m(b); logmats()

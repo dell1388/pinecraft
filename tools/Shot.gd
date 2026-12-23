@@ -207,6 +207,37 @@ func shot_loader() -> void:
 		await get_tree().physics_frame
 	await look(at + Vector3(-6, 3.5, -7), at + Vector3(0, 1, -1.5))
 	await snap("loader_grapple")
+	# A log on the tines, clamped, and the arms up.
+	var l := v.loader
+	l.tilt = 0.15
+	for i in 10:
+		await get_tree().physics_frame
+	world.manager.spawn(&"wood_pine", Transform3D(LooseItem.lying_basis(PI * 0.5), l.bucket.global_transform * Vector3(0, 0.35, -l.depth * 0.6)), 0, Vector3.ZERO, Solid.cylinder(0.24, 0.22, 3.4))
+	for i in 50:
+		await get_tree().physics_frame
+	print("fleet at ", l.set_locked(true))
+	for i in 150:
+		l.drive(1.0, 0.0, 1.0 / 60.0)
+		await get_tree().physics_frame
+	await look(at + Vector3(-5, 2.6, -6.5), at + Vector3(0, 1.5, -3.0))
+	await snap("loader_grapple_log")
+	await look(at + Vector3(3.6, 3.4, -7.4), at + Vector3(0, 1.7, -3.6))
+	await snap("loader_grapple_front")
+	l.set_locked(false)
+	v.queue_free()
+	v = Hauler.new()
+	v.setup(world.manager, 0, &"loader")
+	world.add_child(v)
+	at += Vector3(9, 0, 0)
+	at.y = world.terrain.height_at(at.x, at.z)
+	v.global_position = at + Vector3(0, v.spawn_height(), 0)
+	for i in 30:
+		await get_tree().physics_frame
+	v.loader.set_locked(true)
+	for i in 60:
+		await get_tree().physics_frame
+	await look(at + Vector3(-4.5, 2.8, -6.5), at + Vector3(0, 1, -2.5))
+	await snap("loader_bucket")
 
 func shot_fell() -> void:
 	var trees: Array = world.trees()
