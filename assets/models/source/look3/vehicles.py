@@ -15,14 +15,14 @@ CREAM=(.93,.87,.72); RED=(.72,.05,.03); AMB=(1.,.45,.06); VINYL=(.62,.36,.20)
 def skin(m,mat,P,out,tint=1.,**k):
     """A panel whose outside faces `out`, whichever way its points run."""
     P=np.array(P,float); n=np.cross(np.gradient(P,axis=0),np.gradient(P,axis=1)).reshape(-1,3).sum(0); m.grid(mat,P,None,tint,flip=(n@np.array(out,float))<0,**k)
-def wheel(r,w,tread=20,seg=28):
+def wheel(r,w,tread=14,seg=22):
     """Steel wheel, chrome hub cap, thin white wall. Modelled on X, then stood on Y the way the game's wheels are."""
     m=M(70); h=w/2; ri=r*.62; k=r/.38
     for Q in(R(0,0,-pi/2),R(0,0,-pi/2)@R(pi)):
         m.lathe('rubber',[(ri,h*.80),(r*.74,h*1.0),(r*.80,h*1.02)][::-1],rot=Q,seg=seg); m.lathe('paint_w',[(r*.80,h*1.02),(r*.76,h*1.012)],rot=Q,seg=seg,tint=CREAM); m.lathe('rubber',[(r*.985,0),(r*.985,h*.72),(r*.95,h*.92),(r*.80,h*1.02)],rot=Q,seg=seg)
         m.lathe('chrome',[(ri*1.04,h*.80),(ri*.98,h*.88),(ri*.92,h*.80)],rot=Q,seg=seg); m.lathe('paint_w',[(ri*.92,h*.80),(ri*.84,h*.35),(ri*.62,h*.50),(ri*.50,h*.52)],rot=Q,seg=seg,tint=CREAM)
-        m.lathe('chrome',[(ri*.50,h*.50),(ri*.48,h*.62),(ri*.34,h*.74),(ri*.12,h*.80),(0,h*.80)],rot=Q,seg=18)
-        for i in range(8): a=i/8*2*pi; m.ball('iron',Q@V(math.cos(a)*ri*.73,h*.43,math.sin(a)*ri*.73),(.022*k,)*3,6,tint=.35)
+        m.lathe('chrome',[(ri*.50,h*.50),(ri*.48,h*.62),(ri*.34,h*.74),(ri*.12,h*.80),(0,h*.80)],rot=Q,seg=14)
+        for i in range(8): a=i/8*2*pi; m.box('iron',(.034*k,.02,.034*k),Q@V(math.cos(a)*ri*.73,h*.43,math.sin(a)*ri*.73),Q@R(0,-a,0),ch=0,tint=.3)
     for i in range(tread):
         for s in(-1,1): a=(i+(.5 if s>0 else 0))/tread*2*pi; q=V(0,math.cos(a),math.sin(a)); B=np.stack([V(1,0,0),q,np.cross(V(1,0,0),q)],1); m.box('rubber',(h*.84,.024*k,r*3.6/tread),q*(r*.985)+V(s*h*.50,0,0),B@R(0,s*.30,0),ch=0,tint=1.2)
     Z=R(0,0,-pi/2); return m.warp(lambda P:P@Z.T)
@@ -69,7 +69,7 @@ def pickup(v):
         u=(y-sill)/(belt-sill); x=W-.045*(1-u)**2.2-.035*max(0,u-.5)**1.3*2; x+=.012*math.exp(-((y-top-.10)/.03)**2); return x+f-.10*max(0,1-(z-N)/.10)**2
     for s in(-1,1):
         for a,c in((N+.01,zd-.006),(zd+.006,cb-.10),(cb-.088,cb),(b['front']-.10,T-.01)):
-            zs=sorted(set(np.linspace(a,c,max(3,int((c-a)/.055))).tolist()+[q+e*ar*g for q in(zf,zr) for e in(-1,1) for g in(.999,.97,.9) if a<q+e*ar*g<c]))
+            zs=sorted(set(np.linspace(a,c,max(3,int((c-a)/.085))).tolist()+[q+e*ar*g for q in(zf,zr) for e in(-1,1) for g in(.999,.97,.9) if a<q+e*ar*g<c]))
             for k,(mat,tint) in enumerate((('paint',.92),('paint_w',CREAM),('paint',1.))):
                 y0=lambda z:max(low(z),[sill,lines[0],lines[1]][k]); y1=lambda z:max(y0(z),[lines[0],lines[1],ytop(z)-.03][k]); seg=5 if k!=1 else 4
                 skin(m,mat,[[(s*side(z,y0(z)+(y1(z)-y0(z))*t),y0(z)+(y1(z)-y0(z))*t,z) for t in np.linspace(0,1,seg)] for z in zs],(s,0,0),tint)
