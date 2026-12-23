@@ -6,12 +6,16 @@ extends Node
 ##   godot --headless --path . scenes/net_probe.tscn -- --join
 ## Each checks its side and prints PASS or FAIL lines, then quits.
 
-const PORT := 24599
+## Another with --port=<n>, so two sessions' probes do not meet.
+var PORT := 24599
 var world: World
 var failures: int = 0
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
+	for arg in args:
+		if arg.begins_with("--port="):
+			PORT = int(arg.trim_prefix("--port="))
 	if args.has("--host"):
 		await _host()
 	else:
@@ -72,6 +76,10 @@ func _host() -> void:
 	Economy.add_money(12345)
 	# Tools are not: this one is the guest's alone.
 	guest.kit.give_tool(&"steel_axe")
+	# Nor is hunger, or what is in the pack.
+	guest.kit.vitals.fed = 0.5
+	guest.kit.vitals.add_food(&"stew", 2)
+	_check(PlayerState.vitals.food_count() == 0, "the guest's food is not the host's")
 	_check(not PlayerState.owns_tool(&"steel_axe"), "the guest's new axe is not the host's")
 	t = 0.0
 	while guest.selected_slot != 0 and t < 40.0:
@@ -107,6 +115,7 @@ func _host() -> void:
 	var truck := Hauler.new()
 	truck.setup(world.manager, 0, &"pickup")
 	truck.terrain = world.terrain
+	truck.set_parts({&"dune_tires": 2})
 	world.add_child(truck)
 	var at := guest.global_position + Vector3(3.5, 0, 0)
 	truck.global_position = Vector3(at.x, world.terrain.height_at(at.x, at.z) + truck.spawn_height(), at.z)
@@ -315,6 +324,9 @@ func _join() -> void:
 		await get_tree().create_timer(1.0).timeout
 		t += 1.0
 	_check(world.player.driving() and world.player.vehicle == truck, "this player is in the truck here too")
+	var mine := PlayerState.vitals
+	_check(mine.fed < 0.55 and int(mine.pack.get(&"stew", 0)) == 2, "this player's hunger and food came over (%s)" % str(mine.to_dict()))
+	_check(int(truck.part_levels.get(&"dune_tires", 1)) == 2, "the truck's parts came over (%s)" % str(truck.part_levels))
 	var from_truck := truck.global_position
 	Input.action_press("move_forward")
 	await get_tree().create_timer(4.0).timeout
