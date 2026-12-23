@@ -24,6 +24,7 @@ const GROUPS := [
 		[[&"throw"], "Throw the piece in hand, or the top one off the rack"],
 		[[&"use"], "Use: deposit, sell, pay, load, talk"],
 		[[&"eat"], "Eat or drink from your pack: water when hot, something warm when cold"],
+		[[&"food_box"], "In or at a truck: store your food in it, or take it out. Eating uses it too"],
 		[[&"sprint", &"use"], "Empty a storage bin onto the ground"],
 		[[&"machine_output"], "At a machine: change the size of what it makes"],
 	]},

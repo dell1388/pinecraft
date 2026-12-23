@@ -32,6 +32,7 @@ const ACTIONS := [
 	[&"drop_all", "Drop everything / reel in (seated)", "Hands and tools", ["G"]],
 	[&"throw", "Throw: the piece in hand, or the top one off the rack", "Hands and tools", ["V"]],
 	[&"eat", "Eat or drink", "Hands and tools", ["N"]],
+	[&"food_box", "Truck food box: put food in / take it out", "Hands and tools", ["0"]],
 	[&"turn_ccw", "Turn held piece / crane log / tip bucket", "Hands and tools", ["Q"]],
 	[&"turn_cw", "Turn held piece / crane log / curl bucket", "Hands and tools", ["E"]],
 	[&"wheel_up", "Closer / previous / zoom in", "Hands and tools", ["WheelUp"]],

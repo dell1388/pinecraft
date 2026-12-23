@@ -30,7 +30,11 @@ them, keep the numbers in `data/`, and expect them to change.
 - Hunger, and a grocery store. Not fed means 20% work speed. **(owner)** Read as
   "works at 20% of normal speed"; keep it one number in `balance.json`.
 - Shade, water and an oasis cool you; fires and indoors warm you. **(proposed)**
-- Nothing here kills you outright; it slows or stops you. **(proposed)**
+- Hunger eventually kills you. **(owner)** After 10 minutes on an empty stomach
+  (`starve_minutes`) you collapse and come round at base, half fed. Nothing is
+  lost. **(proposed)** Heat and cold only slow or stop you. **(proposed)**
+- Trucks store food. **(owner)** A food box of 12 meals in every truck, on [0];
+  eating uses it when your pack has nothing. **(proposed)**
 
 ## Trucks
 

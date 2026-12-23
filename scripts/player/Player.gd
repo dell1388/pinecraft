@@ -301,6 +301,17 @@ var passenger: bool = false
 ## Heat, cold and hunger (scripts/survival).
 var survival := Survival.new(self)
 
+## The truck whose food box is to hand: the one sat in, or the one looked at.
+func food_truck() -> Hauler:
+	var truck: Hauler = null
+	if driving():
+		truck = vehicle as Hauler
+	else:
+		var hit := aim_hit()
+		if not hit.is_empty():
+			truck = _owner_of(hit.collider) as Hauler
+	return truck if truck != null and truck.food_room() > 0 else null
+
 ## Sat down, overheated: no walking or working until cooled off.
 func resting() -> bool:
 	return kit_of().vitals.resting
@@ -553,7 +564,16 @@ func _on_key(event: InputEvent) -> void:
 		return
 	if Controls.pressed(event, &"eat") and not (build_system != null and build_system.active):
 		act(&"use")
-		interacted.emit(kit_of().vitals.consume())
+		var by := food_truck()
+		interacted.emit(kit_of().vitals.consume(by.larder if by != null else {}))
+		return
+	if Controls.pressed(event, &"food_box") and not (build_system != null and build_system.active):
+		var by := food_truck()
+		if by == null:
+			interacted.emit("no truck here to keep food in")
+		else:
+			act(&"use")
+			interacted.emit(by.swap_food(kit_of().vitals.pack))
 		return
 	var building := build_system != null and build_system.active
 	if building:
@@ -781,6 +801,10 @@ func _physics_process(delta: float) -> void:
 	input.end_frame()
 
 func _physics_step(delta: float) -> void:
+	if fainted():
+		_faint_step(delta)
+		if not fainted():
+			return
 	if crushed():
 		_crushed_step(delta)
 		return
@@ -1283,6 +1307,7 @@ func _update_prompt() -> void:
 				h.display_name.to_lower(), h.cargo_count(), h.cargo_summary()]
 		else:
 			last_prompt = "[F] drive the %s" % h.display_name.to_lower()
+		last_prompt += h.food_prompt(kit_of().vitals.pack)
 	else:
 		last_prompt = ""
 
@@ -2109,6 +2134,8 @@ func _tumble_step(delta: float) -> void:
 		_tumble_still += delta
 	else:
 		_tumble_still = 0.0
+	if fainted():
+		return
 	if (_tumble_still > TUMBLE_REST and _tumble_t > 1.2) or _tumble_t > TUMBLE_MOST:
 		stand_up()
 
@@ -2261,6 +2288,52 @@ func crush(at: Vector3) -> void:
 	camera.top_level = true
 	camera.global_position = at + Vector3(0, 4.0, 7.0)
 	interacted.emit("you went through the crusher")
+
+## Starved to death: down in a heap where they stand, then back at base with
+## something in them. Nothing is lost but the walk.
+const FAINT_SECONDS := 5.0
+var _faint_t: float = -1.0
+var _fallen: bool = false
+
+func fainted() -> bool:
+	return _faint_t >= 0.0
+
+func starve() -> void:
+	if fainted() or crushed() or grinding():
+		return
+	interacted.emit("you starved to death")
+	if driving():
+		# Out by the door they got in at.
+		var was := vehicle as Hauler
+		var side := -1.0 if passenger else 1.0
+		exit_vehicle()
+		if was != null and is_instance_valid(was):
+			if side > 0.0:
+				was.driver = null
+			else:
+				was.passengers.erase(self)
+			global_position = was.global_position + was.global_transform.basis.x * side * (was.body_size.x * 0.5 + 1.3) + Vector3(0, 1.0, 0)
+	if build_system != null and build_system.active:
+		build_system.set_active(false)
+	_faint_t = FAINT_SECONDS
+	_fallen = false
+
+func _faint_step(delta: float) -> void:
+	_faint_t -= delta
+	# A moment later than the rest: out of a vehicle, the body has to be solid first.
+	if not _fallen and _faint_t < FAINT_SECONDS - 0.1:
+		_fallen = true
+		knock(-global_transform.basis.z * 0.8)
+	if _faint_t > 0.0:
+		return
+	_faint_t = -1.0
+	kit_of().vitals.wake()
+	var w := get_parent()
+	if w != null and w.has_method("return_to_base"):
+		w.call("return_to_base", self)
+	else:
+		stand_up()
+	interacted.emit("you came round at base - somebody fed you")
 
 func _crushed_step(delta: float) -> void:
 	velocity = Vector3.ZERO

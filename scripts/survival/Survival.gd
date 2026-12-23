@@ -28,6 +28,8 @@ func step(delta: float) -> void:
 	var world := player.get_parent()
 	if world != null and world.get("playing") == false:
 		return
+	if player.fainted():
+		return
 	_look -= delta
 	if _look <= 0.0:
 		_look = LOOK_EVERY
@@ -47,6 +49,12 @@ func step(delta: float) -> void:
 	_warn(&"cold", v.cold > 0.35, v.cold < 0.1, "the cold is slowing you down - get to a fire, a roof or a warm jacket")
 	_warn(&"peckish", v.fed < Vitals.WELL_FED + 0.12, v.fed > 0.5, "getting hungry - eat something [N]")
 	_warn(&"hungry", not v.well_fed(), v.fed > Vitals.WELL_FED + 0.05, "too hungry to work properly - eat something [N]")
+
+	var left := (1.0 - v.starving) * Vitals.STARVE_SECONDS / 60.0
+	_warn(&"starving", v.starving > 0.0, v.fed > 0.0, "you are STARVING - eat within %d minutes or you will die [N]" % maxi(1, roundi(left)))
+	_warn(&"dying", v.starving > 0.7, v.fed > 0.0, "you are about to starve to death - eat now! [N]")
+	if v.starved():
+		player.starve()
 
 ## Says a thing once, and not again until it has properly passed.
 func _warn(key: StringName, now: bool, over: bool, text: String) -> void:

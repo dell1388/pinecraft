@@ -67,10 +67,13 @@
   },
 
   "survival": {
-    "_about": "Heat, cold and hunger. Climate runs from -1 (freezing) to +1 (scorching). hungry_work: work speed when not well fed, as a share of normal. well_fed: how full (0 to 1) still counts as well fed. hunger_minutes: play time from full to empty. heat_comfort / cold_comfort: how far from mild bare skin can take before heat or cold builds. heat_rate / chill_rate: how fast it then builds, per second. cool_rate / warm_rate: how fast it goes again. rest_rate: cooling while sat down overheated; rest_until: how cool before you can get up. shade: how much cooler shade is. shelter: how much warmer a roof is. cold_pace: walking speed frozen through, as a share of normal. sip: how much heat one drink takes off.",
+    "_about": "Heat, cold and hunger. Climate runs from -1 (freezing) to +1 (scorching). hungry_work: work speed when not well fed, as a share of normal. well_fed: how full (0 to 1) still counts as well fed. hunger_minutes: play time from full to empty. starve_minutes: play time on empty before you die of it. wake_fed: how full you are when you come round at base after. truck_food: meals a truck's food box holds. heat_comfort / cold_comfort: how far from mild bare skin can take before heat or cold builds. heat_rate / chill_rate: how fast it then builds, per second. cool_rate / warm_rate: how fast it goes again. rest_rate: cooling while sat down overheated; rest_until: how cool before you can get up. shade: how much cooler shade is. shelter: how much warmer a roof is. cold_pace: walking speed frozen through, as a share of normal. sip: how much heat one drink takes off.",
     "hungry_work": 0.2,
     "well_fed": 0.25,
     "hunger_minutes": 30.0,
+    "starve_minutes": 10.0,
+    "wake_fed": 0.5,
+    "truck_food": 12,
     "heat_comfort": 0.25,
     "cold_comfort": 0.3,
     "heat_rate": 0.02,

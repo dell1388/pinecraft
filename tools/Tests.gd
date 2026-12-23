@@ -268,6 +268,8 @@ func _run_all() -> void:
 	await _test(&"cold slows you, fire and jackets warm you", test_vitals_cold)
 	await _test(&"hungry, you work at a fifth of the speed", test_vitals_hunger)
 	await _test(&"the grocery sells food you can eat", test_grocery)
+	await _test(&"starving long enough kills you, and you come round at base", test_starving)
+	await _test(&"trucks keep food, through a save and a new truck", test_truck_food)
 	await _test(&"heat, hunger and food are saved, and old saves load", test_vitals_save)
 	await _test(&"driving from the cab, and back to behind", test_cab_view)
 
@@ -9781,6 +9783,97 @@ func test_vitals_hunger() -> void:
 	var hours := Vitals.new()
 	hours.tick(Vitals.HUNGER_SECONDS * 0.5, 0.0)
 	check_near(hours.fed, 0.5, 0.01, "hunger comes on at the wrong pace")
+	done()
+
+func test_starving() -> void:
+	_setup()
+	var p := _make_player()
+	world.add_child(p)
+	p.global_position = Vector3(0, 0.1, 0)
+	await step(5)
+	var v := PlayerState.vitals
+	v.add_food(&"apple", 2)
+	v.fed = 0.0
+	v.tick(Vitals.STARVE_SECONDS * 0.5, 0.0)
+	check_near(v.starving, 0.5, 0.01, "starving comes on at the wrong pace")
+	check(not v.starved(), "dead at half time")
+	v.consume()
+	check_eq(v.starving, 0.0, "eating did not stop the starving")
+	v.fed = 0.0
+	v.starving = 0.9999
+	await step(20)
+	check(p.fainted() and p.knocked(), "starved, and still on their feet")
+	await step(int(Player.FAINT_SECONDS * 60.0) + 10)
+	check(not p.fainted() and not p.knocked(), "never came round")
+	check_near(v.fed, Vitals.WAKE_FED, 0.01, "came round hungry")
+	check_eq(v.starving, 0.0, "came round still starving")
+	check_eq(v.food_count(), 1, "the food in the pack was lost")
+	check_eq(p.collision_layer, Layers.PLAYER, "came round without a body")
+	# At the wheel too: out of the seat, and the truck left without a driver.
+	var truck := Hauler.new()
+	truck.setup(manager, 0)
+	world.add_child(truck)
+	truck.global_position = Vector3(10, truck.spawn_height(), 0)
+	await step(5)
+	p.enter_vehicle(truck)
+	truck.driver = p
+	v.fed = 0.0
+	v.starving = 0.9999
+	await step(20)
+	check(p.fainted() and not p.driving() and truck.driver == null, "starved at the wheel, and still driving")
+	await step(int(Player.FAINT_SECONDS * 60.0) + 10)
+	check(not p.fainted(), "never came round from the wheel")
+	v.reset()
+	done()
+
+func test_truck_food() -> void:
+	_setup()
+	var truck := Hauler.new()
+	truck.setup(manager, 0)
+	world.add_child(truck)
+	await step(2)
+	var room := truck.food_room()
+	check(room > 0, "a truck has no food box")
+	var v := Vitals.new()
+	v.add_food(&"sandwich", room + 3)
+	truck.swap_food(v.pack)
+	check_eq(Vitals.count(truck.larder), room, "the box did not fill")
+	check_eq(v.food_count(), 3, "food was lost or made putting it in")
+	truck.swap_food(v.pack)
+	check_eq(Vitals.count(truck.larder), room, "the box went over full")
+	# Your own first, then the truck's.
+	v.pack = {&"apple": 1}
+	v.fed = 0.5
+	v.consume(truck.larder)
+	check(v.food_count() == 0 and Vitals.count(truck.larder) == room, "ate the truck's food before their own")
+	v.fed = 0.1
+	v.consume(truck.larder)
+	check(v.fed > 0.5 and Vitals.count(truck.larder) == room - 1, "could not eat out of the truck")
+	# Saved with the truck; an old save has none.
+	var again := Hauler.new()
+	again.setup(manager, 0)
+	world.add_child(again)
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(truck.to_dict()))
+	again.from_dict(saved)
+	check_eq(int(again.larder.get(&"sandwich", 0)), room - 1, "the food was not saved")
+	saved.erase("food")
+	again.from_dict(saved)
+	check(again.larder.is_empty(), "an old save came back with food")
+	truck.swap_food(v.pack)
+	check(truck.larder.is_empty() and v.food_count() == room - 1, "could not take it out again")
+	var trailer := Hauler.new()
+	trailer.setup(manager, 0, &"trailer")
+	world.add_child(trailer)
+	check_eq(trailer.food_room(), 0, "a trailer has a food box")
+	# A pad sending for a new truck passes the food on.
+	var pad := VehiclePad.new()
+	world.add_child(pad)
+	pad.manager = manager
+	pad.global_position = Vector3(40, 0, 0)
+	var first := pad.spawn() as Hauler
+	first.larder = {&"stew": 2}
+	var second := pad.spawn() as Hauler
+	check(second != first and int(second.larder.get(&"stew", 0)) == 2, "the food went with the old truck")
 	done()
 
 func test_grocery() -> void:
