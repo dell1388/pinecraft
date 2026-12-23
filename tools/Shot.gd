@@ -1560,6 +1560,9 @@ func shot_ingame() -> void:
 ## Heat, cold, hunger and rough country: the cab view, the desert, a rest in
 ## the sun, and the grocery.
 func shot_survival() -> void:
+	# Hidden away, it must not wait on a screen that never asks for a frame.
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 0
 	var land := world.terrain
 	var spot := Vector3.INF
 	for ring in range(300, 2600, 40):
@@ -1587,6 +1590,7 @@ func shot_survival() -> void:
 	var p := world.player
 	p.global_position = spot + Vector3(0, 0.5, 0)
 	PlayerState.vitals.heat = 1.0
+	PlayerState.vitals.resting = true
 	PlayerState.vitals.fed = 0.2
 	PlayerState.vitals.add_food(&"sandwich", 2)
 	p.set_third_person(true)
@@ -1599,7 +1603,7 @@ func shot_survival() -> void:
 		var v := Hauler.new()
 		v.setup(world.manager, 0, id)
 		v.terrain = land
-		v.position = spot + Vector3(12, v.spawn_height() + 0.5, 0)
+		v.position = spot + Vector3(0, v.spawn_height() + 0.6, 0)
 		world.add_child(v)
 		for i in 60:
 			await get_tree().physics_frame

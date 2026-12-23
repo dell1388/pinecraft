@@ -8818,6 +8818,16 @@ func test_trail_flood() -> void:
 	Input.action_press("move_forward")
 	await step(40)
 	check(not truck.trail.flooded, "a ford floods the engine")
+	for id in [&"quad", &"dirtbike", &"pickup"]:
+		var low := Hauler.new()
+		low.setup(manager, 0, id)
+		low.terrain = land
+		low.position = Vector3(200, low.spawn_height(), 250)
+		world.add_child(low)
+		low.driver = truck.driver
+		await step(50)
+		check(not low.trail.flooded, "a ford floods the %s" % id)
+		low.free()
 	land.deep = 1.6
 	land.deep_from = -truck.global_position.z + 8.0
 	await step(240)

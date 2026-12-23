@@ -340,7 +340,8 @@ func closed_cab() -> bool:
 ## The cab is a solid box, so in one they are at its windscreen.
 func eye_point(passenger: bool = false) -> Vector3:
 	if not closed_cab():
-		var at := PlayerAvatar.seat_hips(self) + Vector3(0, 1.65, -0.12)
+		var at := PlayerAvatar.seat_hips(self) \
+			+ Vector3(0, 1.65 - (PlayerAvatar.HIP_HEIGHT - PlayerAvatar.THIGH), -0.12)
 		return at + Vector3(0, 0.08, 0.5) if passenger else at
 	var cab: Dictionary = spec.cab
 	var size := _vec(cab.size)

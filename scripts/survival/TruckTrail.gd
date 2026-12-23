@@ -21,6 +21,10 @@ const LOOK_EVERY := 0.1
 const BOG_GRIP := 0.06           ## what the spinning wheels have, stuck
 const BOG_DRAG := 3.0            ## how hard the sand holds, per second
 const WATER_DRAG := 0.9          ## and deep water
+## The engine breathes at least this far up, metres: a ford is 0.45 m deep, and
+## a low truck bouncing through one must not drown.
+const INTAKE := 0.65
+const SWALLOW := 0.4             ## seconds under before it takes water in
 
 var truck: Hauler
 var ground: StringName = &""     ## &"" firm, or &"sand", &"snow", &"ice", &"mountain"
@@ -39,6 +43,7 @@ var _slide: float = 0.0
 var _into: float = 1.0           ## which way it was driven into the water
 var _dry: float = 0.0
 var _under: bool = false
+var _gulp: float = 0.0
 
 func _init(t: Hauler) -> void:
 	truck = t
@@ -105,7 +110,7 @@ func _sense(running: bool) -> void:
 			Terrain.Biome.MOUNTAIN:
 				ground = &"mountain"
 	# The water is where the land says it is, so a dammed stream is a dry one.
-	var intake := truck.global_transform * Vector3(0, 0, truck._front_z)
+	var intake := truck.global_transform * Vector3(0, maxf(0.0, INTAKE - (truck.spawn_height() - 0.3 - Hauler.SAG)), truck._front_z)
 	var deep := land.water_depth(intake.x, intake.z)
 	_under = deep > 0.0 and intake.y < land.height_at(intake.x, intake.z) + deep \
 		and not (CaveNetwork.active != null and CaveNetwork.active.contains(intake, 1.0))
@@ -137,9 +142,10 @@ func _hold_back(drag: float) -> void:
 func _water(delta: float, running: bool) -> void:
 	if _under and truck.linear_velocity.length() > 0.5:
 		_hold_back(WATER_DRAG)
+	_gulp = _gulp + delta if _under else 0.0
 	if _under and running:
 		_dry = FLOOD_DRY
-		if not flooded:
+		if not flooded and _gulp > SWALLOW:
 			flooded = true
 			var v := truck.linear_velocity.dot(-truck.global_transform.basis.z)
 			_into = signf(v) if absf(v) > 0.3 else (signf(truck.input_throttle) if truck.input_throttle != 0.0 else 1.0)
