@@ -1,0 +1,161 @@
+# Pinecraft rebuild: design and working agreement
+
+Started 2026-12-23. `docs/GUIDE.md` describes the game as it is; this file says
+where it is going and who builds what. Lines marked **(owner)** are the owner's
+own decisions. Lines marked **(proposed)** are the lead's defaults: build to
+them, keep the numbers in `data/`, and expect them to change.
+
+## The game
+
+- A first-person survival and base-building game. Good alone, much better with
+  friends, or on a server where everyone has their own plot. **(owner)**
+- Age of Empires III is the art style only, not how it plays. **(owner)**
+- Keep the driving feel, the map and its general ideas (the mines and so on).
+  Add to the map, do not replace it. **(owner)**
+- Moving items about needs a lot of work. **(owner)**
+- It needs more direction and purpose. **(owner)** The town growing round your
+  yard as orders are filled is the long goal. **(proposed)**
+- The map being extended is Pinecraft Isles. **(owner)** Ostars has to keep working.
+
+## Survival
+
+- Desert: with no cooling gear you overheat and have to sit down, even in the
+  middle of a job. **(owner)**
+- Alpine and snow: with no warm jacket you get cold and move slowly. **(owner)**
+- Hunger, and a grocery store. Not fed means 20% work speed. **(owner)** Read as
+  "works at 20% of normal speed"; keep it one number in `balance.json`.
+- Shade, water and an oasis cool you; fires and indoors warm you. **(proposed)**
+- Nothing here kills you outright; it slows or stops you. **(proposed)**
+
+## Trucks
+
+- Snow chains: more traction in the mountains. **(owner)**
+- Dune tires (bought): without them you can still drive the desert, but much
+  slower, and get stuck briefly: the wheels spin, the truck slides a little, and
+  it is free again after 1 to 2 seconds. **(owner)**
+- Advanced cooling: without it the truck can overheat and stop. **(owner)**
+- Deep water floods the engine. **(owner)**
+- First-person driving view. **(owner)** The chase view stays, on a key. **(proposed)**
+- With no upgrade fitted and off sand, snow and water, a truck must drive
+  exactly as it did on `main` at 4dcebec, the baseline.
+
+## Items
+
+Weight you can feel, holding, throwing, stacking, two-player carry, and a winch
+and crane for big logs. **(owner)** Measured on the old code, for comparison:
+
+| Piece | 90 degree turn settles in | Speed when let go mid-turn | Right-mouse throw |
+|---|---|---|---|
+| 3 kg | 0.43 s | 14.0 m/s | 4.5 m/s |
+| 30 kg | 0.43 s | 14.0 m/s | 4.5 m/s |
+| 143 kg | 0.48 s | 12.7 m/s | 1.9 m/s |
+| 386 kg | 1.03 s | 4.8 m/s | 0.8 m/s |
+| 628 kg | 1.40 s | 3.9 m/s | 0.6 m/s |
+
+A held piece is weightless and locked at one angle, and letting go mid-turn
+flings it three times harder than throwing it. An 11 kg log pushed into a stack
+of 53 kg logs moved them up to 0.22 m.
+
+## World
+
+- More points of interest: abandoned mine camp, desert oasis, snowy ranger
+  station, collapsed bridge, buried caravan, summit shrine, smugglers' dock,
+  star crater dig. The list is **(proposed)**, wanting more of them is **(owner)**.
+- Valuable wood is behind hard driving **(owner)**, several different kinds:
+  a narrow path of roots that needs care and limits how many trailers you can
+  bring; a climb with rocks rolling down the cliff; more in that spirit.
+- Some places need a bridge you build, by laying trees across or by sawing
+  planks and bringing them. **(owner)**
+- Some streams have to be blocked up before a truck can cross without flooding
+  its engine. **(owner)**
+- Race tracks and time trials, against friends or your own best, one lap or
+  five, with a ghost car of your best lap and leaderboards. **(owner)**
+- Tracks: Redsand Raceway (desert circuit), Spine Hillclimb, Frostreach Ice Run,
+  Greenwood Sprint. **(proposed)**
+
+## The look
+
+Look 3, the golden frontier: every model completely redesigned, at roughly the
+detail of Age of Empires III. **(owner)** In practice:
+
+- Low golden sun, blue sky behind it, warm haze. Timber, brass, canvas, rubble
+  stone, wrought iron. Textured surfaces with worn edges, not flat colours.
+- Trucks are 1930s haulers: round wings, spoked wheels, brass radiator, stake bed.
+- Models are built by Blender scripts kept in `assets/models/source/`.
+- Triangle budgets **(proposed)**: truck 25k, building 20k, person 15k, tree 2k,
+  small prop 1.5k, each with a cheaper far version where many are drawn.
+
+## Who owns what
+
+| Session | Owns | Branch |
+|---|---|---|
+| Lead (art, doc, merges) | `assets/`, `Greeble`, `VehicleModel`, `PlayerAvatar`, `NpcFigure`, `ToolModel`, `Textures`, `BoxArt`, `Atmosphere`, `GrassField`, `Decor`, how `ChoppableTree` and `Terrain` are drawn, `UITheme`, this file | `rebuild/art` |
+| Item physics | `scripts/physics/`, holding and throwing in `Player.gd`, `VehicleRig.gd`, `WinchReticle.gd` | `rebuild/items` |
+| Survival and trucks | `Hauler.gd`, `PlayerState`, `PlayerKit`, `Store.gd`, new `scripts/survival/`, movement and driving camera in `Player.gd` | `rebuild/survival` |
+| World and POIs | `World.gd`, `Terrain.gd` heights and water, `Landmarks`, `Wayside`, `Bridge`, `Outpost`, new `scripts/race/` | `world-content` |
+
+Need something in another session's file? Keep the change small and tell that
+session. Put new code in new files where you can.
+
+## Where the pieces meet
+
+Agree on these names, so that each branch works before the others land:
+
+- **Climate.** Survival owns `scripts/survival/Climate.gd` with
+  `static func at(point: Vector3) -> float`, from -1 (freezing) through 0 to +1
+  (scorching). A place that warms or cools joins the group `climate_zone` and has
+  two metas: `climate_shift` (float, added on) and `climate_radius` (metres).
+  World puts those on its fires, oases and shelters.
+- **Water.** Everyone asks `terrain.water_depth(x, z)`. When World dams a stream,
+  that function has to give the new depth. Survival floods the engine from it.
+- **Ground.** Survival takes sand and snow from `terrain.biome_at`, and
+  `terrain.is_road` counts as firm ground.
+- **Truck upgrades.** Tracks in `upgrades.json` called `dune_tires`, `cooling` and
+  `snow_chains`, read through `Hauler.part_stat`. Art hangs the models on them.
+- **Building materials.** A bridge or dam takes ordinary `LooseItem`s: it reads the
+  item id and volume, and removes them through `LooseItemManager`.
+- **Races.** World records the ghost from the truck's transform only, and never
+  touches how a truck drives.
+- **Art stand-ins.** Build new things from `Greeble` shapes, one function per
+  object named `_look_<thing>()`, with collision separate from looks. Art swaps
+  the insides of that function and nothing else.
+- **Saves.** One new top-level key each: `survival`, `items`, `world_built`,
+  `races`. A save without the key must still load.
+- **Numbers** go in `data/`, each session in its own section of `balance.json`.
+- **Co-op.** The host decides everything. A new thing guests should see goes
+  through `NetHost` and `NetClient`; note any change to the messages in the merge
+  request. Test it with `tools/NetProbe.gd`.
+
+## Working together
+
+1. Do not work in `~/Qwen/pinecraft` itself; the lead keeps it on `main`. Make
+   your own folder:
+   `git worktree add ~/Qwen/pinecraft-items -b rebuild/items main` (or `-survival`;
+   World already has `~/Qwen/pinecraft-world` on `world-content`),
+   then import once: `godot --headless --path <folder> --import`.
+2. Leave the version hook on. The version line will clash at every merge; the
+   lead sorts that out.
+3. Checks: `python3 tools/tests_parallel.py <folder> 3` runs the whole suite in
+   three parts. For a few tests: `TEST_ONLY="word|word"` with the usual command.
+   Give those their own `XDG_DATA_HOME`, so tests never touch real saves (the
+   parallel runner does it for you).
+   Four sessions share this computer, so three parts at most, and only near a merge.
+4. Add tests for what you build, in `tools/Tests.gd`, under a heading of your own.
+5. To merge: bring `main` into your branch, get the suite passing, then tell the
+   lead the branch, the commit, what changed for the player, any shared file you
+   touched, and the test result. Small and often beats one big merge.
+6. The lead reruns the suite on the merged result before moving `main`. If it
+   fails, the merge waits and you hear why.
+7. Nothing is pushed to GitHub unless the owner asks.
+8. Rely on automated tests. Launch the game rarely, and never over what the owner
+   is doing on screen.
+
+**Merge order (proposed):** items, survival, world, then art in slices all along.
+Item physics comes first because bridges, dams and two-player carry stand on it.
+
+## Still open for the owner
+
+- How many players a server should hold, which decides how many plots there are.
+- Whether there is any danger apart from weather and land, such as animals.
+- How heavy big logs should feel: carried slowly by one, or two players, winch or
+  crane only.

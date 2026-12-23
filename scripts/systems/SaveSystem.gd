@@ -107,6 +107,7 @@ static func save_game(plot: Plot, player: Node3D = null, path: String = "",
 			p = truck.global_position + truck.global_transform.basis.x * out + Vector3(0, 1.0, 0)
 		doc["player_position"] = [p.x, p.y, p.z]
 		doc["player_yaw"] = player.rotation.y
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path.get_base_dir()))
 	var file := FileAccess.open(path, FileAccess.WRITE)
 	if file == null:
 		push_error("SaveSystem: cannot write %s (%d)" % [path, FileAccess.get_open_error()])
