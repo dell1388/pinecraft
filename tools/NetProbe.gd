@@ -32,7 +32,12 @@ func _check(ok: bool, what: String) -> void:
 func _load_world() -> void:
 	world = load("res://scenes/world.tscn").instantiate()
 	world.autosave = false
+	# As the boot screen loads it: in stages, with frames (and the network)
+	# going by, not one long freeze.
+	world.staged_load = true
+	world.show_menu = false
 	add_child(world)
+	await world.finished_loading
 	await get_tree().physics_frame
 
 func _host() -> void:
@@ -161,9 +166,14 @@ func _host() -> void:
 	# Now the host drives, and the guest rides along in the passenger seat.
 	world.drive(truck)
 	t = 0.0
-	while not guest.driving() and t < 30.0:
+	var apart := 0.0
+	while is_instance_valid(guest) and not guest.driving() and t < 30.0:
+		apart = guest.global_position.distance_to(truck.global_position)
 		await get_tree().create_timer(0.25).timeout
 		t += 0.25
+	if not is_instance_valid(guest):
+		_check(false, "the guest left without getting in (%.1f m from the truck, rolling at %.1f m/s)" % [apart, truck.linear_velocity.length()])
+		return
 	_check(guest.driving() and guest.passenger and truck.passengers.has(guest) and truck.driver == world.player,
 		"the guest got in beside the host's driver")
 	var ride_from := truck.global_position
@@ -391,6 +401,14 @@ func _join() -> void:
 		t += 1.0 / 60.0
 		rose = maxf(rose, truck.global_position.y - low)
 	_check(rose > 0.8, "recovering the truck lifted it here too (%.2f m)" % rose)
+	# Down on its wheels and stopped first: stepping out as it drops, it rolls
+	# under you and carries you off.
+	Input.action_press("jump")
+	t = 0.0
+	while t < 1.0 or (truck.linear_velocity.length() > 0.2 and t < 10.0):
+		await get_tree().create_timer(0.25).timeout
+		t += 0.25
+	Input.action_release("jump")
 	client.send_press(_key(KEY_F))
 	t = 0.0
 	while world.player.driving() and t < 10.0:

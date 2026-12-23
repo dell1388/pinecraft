@@ -12,7 +12,8 @@ extends Node
 enum Mode { OFFLINE, HOST, CLIENT }
 
 const PORT := 24565
-const MAX_GUESTS := 7
+## Ten players in all, the host among them.
+const MAX_GUESTS := 9
 
 signal hosting_started()
 signal peer_joined(id: int)
@@ -30,6 +31,9 @@ var port: int = PORT
 ## The world-side ends: NetHost on the host, NetClient on a guest.
 var host_side: Object = null
 var client_side: Object = null
+## Guests who said they were ready while the host's own world was still being
+## built: peer -> name, let in once it is (admit_waiting).
+var _waiting: Dictionary = {}
 ## The world on screen is a copy of a host's. Sticks when the connection goes,
 ## so that copy is never saved over the guest's own game.
 var guest_world: bool = false
@@ -113,6 +117,7 @@ func join(p_address: String, p_port: int = PORT) -> String:
 
 func leave() -> void:
 	var was := mode
+	_waiting.clear()
 	if multiplayer.multiplayer_peer != null and not multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
 		multiplayer.multiplayer_peer.close()
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
@@ -135,6 +140,7 @@ func _on_peer_connected(id: int) -> void:
 
 func _on_peer_disconnected(id: int) -> void:
 	if is_host():
+		_waiting.erase(id)
 		if host_side != null:
 			host_side.call("on_guest_left", id)
 		peer_left.emit(id)
@@ -178,8 +184,19 @@ func h_map(id: String) -> void:
 func c_hello(name: String) -> void:
 	if OS.has_environment("NET_TRACE"):
 		print("[net] hello from ", multiplayer.get_remote_sender_id(), " host_side ", host_side)
-	if is_host() and host_side != null:
-		host_side.call("on_guest_ready", multiplayer.get_remote_sender_id(), name)
+	if not is_host():
+		return
+	_waiting[multiplayer.get_remote_sender_id()] = name
+	admit_waiting()
+
+## Lets in everyone who has said they are ready, if the host's world is there.
+func admit_waiting() -> void:
+	if host_side == null:
+		return
+	var due := _waiting
+	_waiting = {}
+	for peer: int in due:
+		host_side.call("on_guest_ready", peer, due[peer])
 
 ## What the guest is holding down, and where it is looking. Many a second.
 @rpc("any_peer", "unreliable_ordered")

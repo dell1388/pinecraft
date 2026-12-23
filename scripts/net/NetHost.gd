@@ -39,6 +39,8 @@ func _ready() -> void:
 	# Guests keep being sent the world while the host sits in a menu.
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	process_physics_priority = 100    # after the world has moved
+	# Anyone who got here before the world did.
+	Net.admit_waiting.call_deferred()
 
 func _exit_tree() -> void:
 	if Net.host_side == self:

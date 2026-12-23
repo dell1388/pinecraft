@@ -69,6 +69,8 @@ func _run_all() -> void:
 	await _test(&"frontier: every place builds and stands on its ground", test_frontier_places)
 	await _test(&"frontier: the root path carries a wheel all the way, the rock arch is as low as it says", test_root_path_and_arch)
 	await _test(&"frontier: boulders come down the slope, bowl you over and go away", test_rock_slide)
+	await _test(&"no function is kept in a static", test_no_static_functions)
+	await _test(&"co-op: a guest ready before the host's world is let in when it is", test_early_guest)
 	await _test(&"shaders switch trees and ground between plain and fancy", test_shaders_switch)
 	await _test(&"the sky round the day: a red-gold sun low down, white at noon, the dawn in the east", test_atmosphere)
 	await _test(&"birds fly round you, above the ground, and roost at night", test_birds)
@@ -284,6 +286,8 @@ func _test(name: StringName, fn: Callable) -> void:
 	var before := _failures.size()
 	var checks_before := _checks
 	_finished = false
+	# Its own luck, whatever ran before it.
+	seed(hash(String(name)))
 	await fn.call()
 	# A test that dies part way through - a parse error in what it exercises,
 	# say - used to contribute fewer checks and still read as a pass, so each
@@ -292,6 +296,9 @@ func _test(name: StringName, fn: Callable) -> void:
 		_failures.append("%s: did not run to completion (%d checks in)" % [
 			_current, _checks - checks_before])
 	_teardown()
+	# Until the old world is really gone: the next is built in the same place,
+	# and would share its first moments with the last one's bodies.
+	await step(2)
 	var status := "ok  " if _failures.size() == before else "FAIL"
 	_say("  [%s] %s" % [status, _current])
 
@@ -9557,4 +9564,45 @@ func test_rock_slide() -> void:
 	folk.clear()
 	await step(int(60 * (RockSlide.LIFE + 3.0)))
 	check_eq(slide.rocks(), 0, "the rocks never went away")
+	done()
+
+## A function kept in a static outlives the script it was written in, and
+## freeing it at quit corrupts memory: the game crashed on every exit so.
+func test_no_static_functions() -> void:
+	var wrong := RegEx.create_from_string("(?m)^static var \\w+\\s*:\\s*(Callable|Array\\[Callable\\])")
+	var looked := 0
+	var folders: Array[String] = ["res://scripts"]
+	while not folders.is_empty():
+		var at: String = folders.pop_back()
+		for sub in DirAccess.get_directories_at(at):
+			folders.append(at.path_join(sub))
+		for file in DirAccess.get_files_at(at):
+			if file.get_extension() != "gd":
+				continue
+			looked += 1
+			var hit := wrong.search(FileAccess.get_file_as_string(at.path_join(file)))
+			check(hit == null, "%s keeps a function in a static" % file)
+	check(looked > 50, "only %d scripts looked at" % looked)
+	done()
+
+## Stands in for NetHost: only writes down who was let in.
+class Doorman extends RefCounted:
+	var let_in: Array = []
+	func on_guest_ready(peer: int, display: String) -> void:
+		let_in.append([peer, display])
+
+func test_early_guest() -> void:
+	var door := Doorman.new()
+	var was: Object = Net.host_side
+	Net.host_side = null
+	Net._waiting = {7: "Ann"}
+	Net.admit_waiting()
+	check_eq(Net._waiting.size(), 1, "the early guest was forgotten")
+	Net.host_side = door
+	Net.admit_waiting()
+	Net.admit_waiting()
+	check_eq(door.let_in, [[7, "Ann"]], "let in once, by name")
+	Net.host_side = was
+	Net._waiting = {}
+	check_eq(Net.MAX_GUESTS + 1, 10, "players in one game")
 	done()

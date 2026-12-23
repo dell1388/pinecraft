@@ -62,7 +62,9 @@ var ground: Callable
 ## The player (or anyone) he looks at and talks to when they come close.
 var watch: Callable
 ## For figures nobody gave a `watch`: the world sets this to the player.
-static var default_watch: Callable
+## The node itself, never a function: a static holding one of World's lambdas
+## outlives World's script, and freeing it at quit corrupts memory and crashes.
+static var default_watch: Node3D
 ## Works nowhere: a trader at a counter, leaning on his tool all day.
 var stationary: bool = false
 ## The miner's rock or the lumberman's tree, in the parent's frame: he
@@ -369,10 +371,7 @@ func _process(delta: float) -> void:
 
 ## Whoever he watches (the player), or null.
 func _watcher() -> Variant:
-	var w := watch if watch.is_valid() else default_watch
-	if not w.is_valid():
-		return null
-	var who: Variant = w.call()
+	var who: Variant = watch.call() if watch.is_valid() else default_watch
 	return who if who is Node3D and is_instance_valid(who) else null
 
 func _someone_within(reach: float) -> bool:

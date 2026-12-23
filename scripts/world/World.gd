@@ -362,7 +362,7 @@ func _ready() -> void:
 	player = _make_player()
 	add_child(player)
 	# The traders look at you and talk to you.
-	NpcFigure.default_watch = func(): return player
+	NpcFigure.default_watch = player
 	# Fields keep their churn and spawning away from wherever the player is.
 	for field in tree_fields + rock_fields:
 		field.focus = player
