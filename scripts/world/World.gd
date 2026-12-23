@@ -299,6 +299,7 @@ func _ready() -> void:
 	manager.register_plot(0, Vector3(0, 6, 0))
 	manager.ground_height = _ground_for_items
 	Net.guest_world = Net.is_client()
+	WorldBuilt.reset()
 	if Net.is_client():
 		# Every piece here is a copy of one on the host, moved by the host.
 		manager.mirror = true
@@ -347,6 +348,9 @@ func _ready() -> void:
 		_build_depot()
 		await _detail("Stocking the hardware store, the vehicle dealer and the machine works")
 		_build_store()
+	if not WorldMap.is_ostars():
+		await _detail("Out on the frontier: the old mine camp, the oasis, the ranger station and the broken bridge")
+		FrontierBuilder.build(self)
 	_lap("places")
 	await _stage(LOAD_STAGES[5][0], LOAD_STAGES[5][1])
 	await _detail("Making you, your tools and your build kit")

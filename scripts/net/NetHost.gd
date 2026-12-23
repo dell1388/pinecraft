@@ -423,6 +423,7 @@ func _econ_entry() -> Dictionary:
 	var quests: Variant = world.get("quests")
 	var plot: Plot = world.get("plot")
 	return {"t": "econ", "e": Economy.to_dict(), "p": PlayerState.to_dict(), "land": plot.tier,
+		"w": WorldBuilt.to_dict(),
 		"q": quests.call("to_dict") if quests != null else {}}
 
 ## What decides whether a guest needs telling again. The clock ticks all the
@@ -431,7 +432,7 @@ static func _econ_sig(econ: Dictionary) -> int:
 	var e: Dictionary = (econ.e as Dictionary).duplicate()
 	var clock := int(float(e.get("day_time", 0.0)) / 10.0)
 	e.erase("day_time")
-	return hash([e, econ.p, econ.q, econ.land, clock])
+	return hash([e, econ.p, econ.q, econ.land, clock, econ.get("w", {})])
 
 ## The shared state as one guest sees it: their own tools and gear in place
 ## of the host's.

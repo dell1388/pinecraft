@@ -317,7 +317,7 @@ func water_depth() -> float:
 		return 0.0
 	# Standing clear of the water line - on a bridge over the sea - you are
 	# not in it, however deep it is underneath.
-	if global_position.y > Terrain.WATER_LEVEL + 0.2:
+	if global_position.y > _water_surface() + 0.2:
 		return 0.0
 	# Nor in a cave below sea level: the rock keeps the sea out.
 	if CaveNetwork.active != null and CaveNetwork.active.contains(global_position, 1.0):
@@ -325,7 +325,9 @@ func water_depth() -> float:
 	return terrain.water_depth(global_position.x, global_position.z)
 
 func _water_surface() -> float:
-	return Terrain.WATER_LEVEL
+	if terrain == null:
+		return Terrain.WATER_LEVEL
+	return terrain.water_surface(global_position.x, global_position.z)
 
 func swimming() -> bool:
 	return water_depth() > WADE_DEPTH

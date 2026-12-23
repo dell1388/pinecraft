@@ -1,0 +1,223 @@
+class_name FrontierBuilder
+extends RefCounted
+
+## Puts the newer places up on the ground Groundwork made for them: what
+## stands there, the crossings the player builds, the good wood behind them,
+## the loose slope and the water. Called once by the world as it loads.
+
+const PLACES := {
+	"Abandoned Mine Camp": FrontierPlace.Look.MINE_CAMP,
+	"Redsand Oasis": FrontierPlace.Look.OASIS,
+	"Ranger Station": FrontierPlace.Look.RANGER,
+	"Buried Caravan": FrontierPlace.Look.CARAVAN,
+	"Summit Shrine": FrontierPlace.Look.SHRINE,
+	"Smugglers' Dock": FrontierPlace.Look.DOCK,
+	"Star Crater Dig": FrontierPlace.Look.DIG,
+	"Raven's Table": FrontierPlace.Look.RAVEN,
+	"Beaver Eyot": FrontierPlace.Look.BEAVER,
+	"Old Root Island": FrontierPlace.Look.ROOTS,
+	"Cinder Ledge": FrontierPlace.Look.CINDER,
+	"The Needle's Eye": FrontierPlace.Look.NEEDLE,
+}
+
+## The wood in each: the kinds, how many stand at once, and how long one that
+## is cut takes to be replaced (seconds).
+const GROVES := {
+	"Raven's Table": {"kinds": ["Redwood", "Ebony", "Cherry Blossom"], "quota": 14},
+	"Beaver Eyot": {"kinds": ["Cherry Blossom", "Ebony", "Maple"], "quota": 14},
+	"Old Root Island": {"kinds": ["Spirit Tree", "Spirit Tree", "Willow"], "quota": 12},
+	"Cinder Ledge": {"kinds": ["Emberbark"], "quota": 9},
+	"The Needle's Eye": {"kinds": ["Baobab", "Desert Ironwood", "Desert Ironwood"], "quota": 14},
+}
+
+static var REFILL: float = Balance.num("frontier.grove_refill_seconds", 75.0)
+static var PLANKS_M3: float = Balance.num("frontier.bridge_planks_m3", 5.0)
+static var LOGS_M3: float = Balance.num("frontier.log_bridge_m3", 8.0)
+static var DAM_M3: float = Balance.num("frontier.dam_m3", 6.0)
+static var SHAFT_M3: float = Balance.num("frontier.shaft_props_m3", 2.0)
+static var CACHE_SHARE: float = Balance.num("frontier.cache_reward_share", 0.7)
+
+static func build(world: World) -> void:
+	var t := world.terrain
+	for w in t.inland:
+		var sheet := InlandWater.new()
+		sheet.name = String(w.name).validate_node_name()
+		sheet.setup(w)
+		world.add_child(sheet)
+	for name: String in PLACES:
+		if not t.works_done.has(name):
+			continue
+		var ground: Dictionary = t.works_done[name]
+		var at: Vector3 = ground.at
+		var place := FrontierPlace.new()
+		place.name = name.replace(" ", "").validate_node_name()
+		place.setup_place(PLACES[name], name, t, ground, int(80.0 + Vector2(at.x, at.z).length() * CACHE_SHARE))
+		place.position = at
+		var front := way_in(t, ground)
+		place.rotation.y = atan2(front.x, front.z)
+		world.add_child(place)
+		world.outposts.append(place)
+	_crossings(world, t)
+	for name: String in GROVES:
+		if t.works_done.has(name):
+			_grove(world, t, name, GROVES[name])
+	if t.works_done.has("Rockfall Road"):
+		var slide := RockSlide.new()
+		slide.name = "RockSlide"
+		slide.setup(world.manager, t, t.works_done["Rockfall Road"].path, world.players)
+		world.add_child(slide)
+
+## The side of a place its road arrives on, flat; toward home without one.
+static func way_in(t: Terrain, ground: Dictionary) -> Vector3:
+	var at: Vector3 = ground.at
+	var to := Vector3.ZERO
+	if ground.has("gap"):
+		return ground.gap
+	if ground.has("road_end"):
+		to = ground.road_end
+	else:
+		var near := t._nearest_road_point(at)
+		if not near.is_empty():
+			to = near.at
+	var d := Vector3(to.x - at.x, 0.0, to.z - at.z)
+	return d.normalized() if d.length() > 1.0 else Vector3.BACK
+
+static func _add(world: World, c: Crossing, at: Vector3) -> Crossing:
+	c.name = c.place.replace(" ", "").validate_node_name() + "Work"
+	c.position = at
+	world.add_child(c)
+	return c
+
+static func _crossings(world: World, t: Terrain) -> void:
+	var up := Vector3(0, 0.05, 0)
+	if t.works_done.has("Collapsed Bridge"):
+		var w: Dictionary = t.works_done["Collapsed Bridge"]
+		var c := Crossing.new()
+		c.setup(Crossing.Kind.PLANKS, "Collapsed Bridge", world.manager, t, w.a + up, w.b + up)
+		c.stub = 12.0
+		c.width = 5.4
+		c.need = PLANKS_M3
+		c.worth = {"lumber": 1.0}
+		c.wants = "planks"
+		c.job = "mend the bridge"
+		var dir: Vector3 = (w.b - w.a).normalized()
+		var side := Vector3.UP.cross(dir)
+		for s in [-1.0, 1.0]:
+			var p: Vector3 = (w.a if s < 0.0 else w.b) + dir * s * 6.0 + side * 7.5
+			c.piles.append(t.place(p))
+		_add(world, c, w.at)
+		# On the map and the compass like any place, and found the same way.
+		var mark := FrontierMark.new()
+		mark.name = "CollapsedBridge"
+		mark.setup(Outpost.Kind.CAMP, "Collapsed Bridge", 1, 0)
+		mark.position = w.a
+		world.add_child(mark)
+		world.outposts.append(mark)
+	if t.works_done.has("Raven's Table"):
+		var w: Dictionary = t.works_done["Raven's Table"]
+		var front := way_in(t, w)
+		var c := Crossing.new()
+		c.setup(Crossing.Kind.LOGS, "Raven's Bridge", world.manager, t,
+			w.at + front * (float(w.outer) + 1.0) + up, w.at + front * (float(w.inner) - 1.0) + up)
+		c.width = 5.0
+		c.need = LOGS_M3
+		c.worth = {"wood": 1.0, "lumber": 2.0}
+		c.wants = "logs"
+		c.job = "lay a bridge over the ravine"
+		c.piles.append(t.place(w.at + front * (float(w.outer) + 7.0) - Vector3.UP.cross(front) * 8.0))
+		_add(world, c, w.at + front * float(w.outer))
+	if t.works_done.has("Beaver Eyot"):
+		var w: Dictionary = t.works_done["Beaver Eyot"]
+		var feed: Vector3 = w.feed
+		var side := Vector3.UP.cross(feed)
+		var dam: Vector3 = w.dam
+		var c := Crossing.new()
+		c.setup(Crossing.Kind.DAM, "Beaver Brook Dam", world.manager, t, dam - side * 8.0, dam + side * 8.0)
+		c.need = DAM_M3
+		c.worth = {"wood": 1.0, "stone": 1.0, "lumber": 1.5}
+		c.wants = "logs or stone"
+		c.job = "dam the brook"
+		c.lowers = [["Beaver Eyot", 1.45], ["Beaver Eyot Brook", 1.2]]
+		c.piles.append(t.place(dam - side * 15.0))
+		_add(world, c, dam)
+	if t.works_done.has("Abandoned Mine Camp"):
+		var place := world.get_node_or_null("AbandonedMineCamp") as Node3D
+		if place != null:
+			var c := Crossing.new()
+			var x := place.global_transform
+			c.setup(Crossing.Kind.SHAFT, "Old Shaft", world.manager, t, x * Vector3(0, 0, -8.6), x * Vector3(0, 0, -12.8))
+			c.width = 4.2
+			c.need = SHAFT_M3
+			c.worth = {"lumber": 1.0}
+			c.wants = "planks"
+			c.job = "prop the old shaft"
+			c.piles.append(t.place(x * Vector3(-7.0, 0, 1.0)))
+			_old_ore(world, t, c, x)
+			_add(world, c, x * Vector3(0, 0, -8.0))
+
+## The old workings: ore along the yard's edges once the shaft is safe to use.
+static func _old_ore(world: World, t: Terrain, shaft: Crossing, x: Transform3D) -> void:
+	var pool := PackedVector3Array()
+	for spot in [Vector2(-1.2, -11.2), Vector2(1.2, -10.2), Vector2(16.5, 3.0), Vector2(17.0, -1.5), Vector2(14.0, 8.0), Vector2(-16.0, 7.0), Vector2(-17.0, 3.0)]:
+		pool.append(t.place(x * Vector3(spot.x, 0, spot.y)))
+	var field := ResourceField.new()
+	field.name = "OldShaft_Ore"
+	field.quota = 5
+	field.min_spacing = 2.4
+	field.spawn_clearance = 0.0
+	field.refill_seconds = 90.0
+	field.setup([{"item": &"ore_silver", "volume": [0.3, 1.2], "embed": [0.3, 0.55]},
+		{"item": &"ore_magnetite", "volume": [0.3, 1.2], "embed": [0.3, 0.55]}],
+		world._build_rock, func(rng: RandomNumberGenerator) -> Vector3: return pool[rng.randi() % pool.size()], 77)
+	shaft.finished.connect(func(_c: Crossing) -> void:
+		if field.get_parent() == null:
+			world.add_child(field)
+			world.rock_fields.append(field)
+			field.focus = world.player
+			field.prefill())
+	shaft.tree_exited.connect(func() -> void:
+		if is_instance_valid(field) and field.get_parent() == null:
+			field.free())
+
+static func _grove(world: World, t: Terrain, name: String, spec: Dictionary) -> void:
+	var ground: Dictionary = t.works_done[name]
+	var at: Vector3 = ground.at
+	var reach := float(ground.get("inner", float(ground.reach))) - 6.0
+	var front := way_in(t, ground)
+	var pool := PackedVector3Array()
+	var n := int(reach / 3.0)
+	for iz in range(-n, n + 1):
+		for ix in range(-n, n + 1):
+			var off := Vector3(ix, 0, iz) * 3.0
+			# Room to drive in and turn round: the middle and the way to it.
+			var ahead := off.dot(front)
+			var aside := absf(off.dot(Vector3.UP.cross(front)))
+			if off.length() > reach or off.length() < 8.0 or (ahead > 0.0 and aside < 6.0):
+				continue
+			if t.is_road(at.x + off.x, at.z + off.z):
+				continue
+			pool.append(t.place(at + off))
+	var kinds: Array = []
+	for want: String in spec.kinds:
+		for kind: Dictionary in World.SPECIES:
+			if kind.name == want:
+				var copy := kind.duplicate()
+				# These stand where they were put, whatever the country.
+				copy["biomes"] = Terrain.Biome.values()
+				kinds.append(copy)
+	if pool.is_empty() or kinds.is_empty():
+		return
+	var field := ResourceField.new()
+	field.name = "Grove_" + name.replace(" ", "").validate_node_name()
+	field.quota = int(spec.quota)
+	field.min_spacing = 6.0
+	field.refill_seconds = REFILL
+	field.wake_distance = World.TREE_WAKE
+	field.impostor = World._tree_impostor(kinds[0])
+	field.impostor_height = (float(kinds[0].height[0]) + float(kinds[0].height[1])) * 0.5
+	field.stand_ins = World._stand_ins(kinds)
+	field.setup(kinds, world._build_tree, func(rng: RandomNumberGenerator) -> Vector3:
+		return t.place(pool[rng.randi() % pool.size()] + Vector3(rng.randf_range(-1.0, 1.0), 0, rng.randf_range(-1.0, 1.0))), hash(name))
+	world.add_child(field)
+	field.prefill()
+	world.tree_fields.append(field)
