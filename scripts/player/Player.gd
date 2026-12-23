@@ -170,8 +170,13 @@ func _process(delta: float) -> void:
 		_update_down_camera(delta)
 	# Every drawn frame, not every physics tick: the mouse turns the camera
 	# each frame, and placed only on the ticks it steps round in jerks.
+	elif cab_view():
+		_update_cab_camera()
 	elif driving():
 		_update_chase_camera(delta)
+	if (_dash != null or _cab_look != Vector2.ZERO) and not cab_view():
+		_drop_dash()
+	survival.ease_view(delta)
 	# In the crusher's wheels, the view shakes.
 	if grinding():
 		camera.h_offset = randf_range(-1.0, 1.0) * 0.06 * _shake
@@ -196,7 +201,7 @@ func _swing_viewmodel() -> void:
 		return
 	if _viewmodel_tween != null:
 		_viewmodel_tween.kill()
-	var t := maxf(0.12, float(selected_tool_def().get("cooldown", 0.4)))
+	var t: float = maxf(0.12, float(selected_tool_def().get("cooldown", 0.4))) / kit_of().vitals.work_rate()
 	_viewmodel_pivot.rotation = VIEWMODEL_REST
 	_viewmodel_tween = create_tween()
 	_viewmodel_tween.tween_property(_viewmodel_pivot, "rotation", VIEWMODEL_REST + Vector3(-1.2, 0.2, 0.3), t * 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
@@ -296,6 +301,50 @@ func driving() -> bool:
 ## In a vehicle but not at the wheel: riding along in co-op.
 var passenger: bool = false
 
+## Heat, cold and hunger (scripts/survival).
+var survival := Survival.new(self)
+
+## Sat down, overheated: no walking or working until cooled off.
+func resting() -> bool:
+	return kit_of().vitals.resting
+
+func _rest_step(delta: float) -> void:
+	velocity.x = 0.0
+	velocity.z = 0.0
+	if not is_on_floor():
+		velocity += get_gravity() * delta
+	move_and_slide()
+	if not net_view:
+		_update_rack()
+		_update_prompt()
+
+## Looking out of the cab rather than from behind the truck.
+func cab_view() -> bool:
+	return driving() and not input.remote and Settings.flag(&"drive_first_person") \
+		and vehicle is Hauler and not steering_load()
+
+var _cab_look: Vector2 = Vector2.ZERO    ## yaw off straight ahead, and pitch
+var _dash: Node3D
+
+func _update_cab_camera() -> void:
+	var truck := vehicle as Hauler
+	var basis := truck.global_transform.basis.orthonormalized()
+	rotation.y = truck.global_rotation.y + _cab_look.x
+	camera.global_transform = Transform3D(basis * Basis.from_euler(Vector3(_cab_look.y, _cab_look.x, 0.0)),
+		truck.global_transform * truck.eye_point(passenger))
+	if _dash == null and truck.closed_cab() and not passenger:
+		_dash = SurvivalLooks.dash()
+		truck.add_child(_dash)
+		_dash.position = truck.eye_point()
+	if _dash != null:
+		SurvivalLooks.turn_wheel(_dash, truck.input_steer)
+
+func _drop_dash() -> void:
+	if is_instance_valid(_dash):
+		_dash.queue_free()
+	_dash = null
+	_cab_look = Vector2.ZERO
+
 ## At the wheel (not a passenger): the keys work the vehicle.
 func at_wheel() -> bool:
 	return driving() and not passenger
@@ -373,6 +422,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			camera.rotation.y -= event.relative.x * sens
 			camera.rotation.x = clampf(camera.rotation.x - look_y * sens, -1.45, 1.45)
 			return
+		if cab_view():
+			_cab_look.x = clampf(_cab_look.x - event.relative.x * sens, -1.9, 1.9)
+			_cab_look.y = clampf(_cab_look.y - look_y * sens, -1.2, 1.2)
+			return
 		rotate_y(-event.relative.x * sens)
 		camera.rotate_x(-look_y * sens)
 		camera.rotation.x = clampf(camera.rotation.x, -1.45, 1.45)
@@ -390,6 +443,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		capture_mouse(true)
 		return
 	if net_view:
+		# Which way a guest looks at things is their own business.
+		if Controls.pressed(event, &"camera_view"):
+			_on_key(event)
+			return
 		# A co-op guest builds here - the host is asked to put it up - and
 		# every other press is the host's to act on.
 		var building := build_system != null and build_system.active
@@ -411,6 +468,10 @@ func _unhandled_input(event: InputEvent) -> void:
 ## bound to. Returns true when the event was one of them.
 func _on_mouse_action(event: InputEvent) -> bool:
 	var building := build_system != null and build_system.active
+	if resting() and not building and not driving() \
+			and (Controls.pressed(event, &"primary") or Controls.pressed(event, &"secondary")):
+		interacted.emit("too hot - sit until you cool off, or have a drink [N]")
+		return true
 	if Controls.pressed(event, &"primary"):
 		if building:
 			build_system.try_place()
@@ -482,11 +543,18 @@ func cycle_hotbar(step: int) -> void:
 		_release_dragged()
 
 func _on_key(event: InputEvent) -> void:
+	if Controls.pressed(event, &"camera_view") and driving():
+		Settings.set_value(&"drive_first_person", not Settings.flag(&"drive_first_person"))
+		return
 	if Controls.pressed(event, &"camera_view"):
 		set_third_person(not third_person)
 		return
 	if at_wheel() and _on_driving_key(event):
 		act(&"lever")
+		return
+	if Controls.pressed(event, &"eat") and not (build_system != null and build_system.active):
+		act(&"use")
+		interacted.emit(kit_of().vitals.consume())
 		return
 	var building := build_system != null and build_system.active
 	if building:
@@ -708,6 +776,8 @@ func _said(problem: String, success: String) -> String:
 # --- Movement --------------------------------------------------------------
 
 func _physics_process(delta: float) -> void:
+	if not net_view:
+		survival.step(delta)
 	_physics_step(delta)
 	input.end_frame()
 
@@ -735,7 +805,8 @@ func _physics_step(delta: float) -> void:
 		if vehicle is Hauler and (vehicle as Hauler).net_mirror and not passenger:
 			_update_vehicle_controls(delta)
 		return
-	_swing_cd = maxf(0.0, _swing_cd - delta)
+	# On an empty stomach the arms take five times as long to come round.
+	_swing_cd = maxf(0.0, _swing_cd - delta * kit_of().vitals.work_rate())
 	if net_follow and driving():
 		_follow_last = null
 	if driving():
@@ -758,6 +829,9 @@ func _physics_step(delta: float) -> void:
 		_update_prompt()
 		return
 
+	if resting():
+		_rest_step(delta)
+		return
 	var ladder := _ladder_here()
 	if ladder != null:
 		# On a ladder: forward or jump climbs, down climbs down, and nothing
@@ -779,7 +853,7 @@ func _physics_step(delta: float) -> void:
 	var sprint: float = kit_of().stat(&"boots", "sprint", 8.5) * WALK_MULT
 	# Hauling a full rack slows you down: the reason to build belts.
 	var load_factor: float = 1.0 - 0.35 * clampf(carried_volume() / maxf(0.01, capacity_m3()), 0.0, 1.0)
-	var speed: float = (sprint if sprinting() else walk) * load_factor
+	var speed: float = (sprint if sprinting() else walk) * load_factor * kit_of().vitals.pace()
 	# Spec: the player bobs slowly across water rather than swimming it.
 	var depth := water_depth()
 	if depth > WADE_DEPTH:

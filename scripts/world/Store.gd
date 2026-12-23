@@ -109,6 +109,8 @@ func price_of(slot: Dictionary) -> int:
 		&"item":
 			var def := GameData.item(target)
 			return def.cost if def != null and def.cost > 0 else -1
+		&"food":
+			return int(GameData.food(target).get("cost", -1))
 		&"tier":
 			var tier: int = int(slot.tier)
 			if tier <= 1:
@@ -317,6 +319,9 @@ func open_box(item: LooseItem, kit: Object = null) -> String:
 			inside.owned = true
 			what = "%s unpacked%s" % [GameData.item_name(target),
 				" - [E] on it lights the fuse, then throw it" if target == &"tnt_stick" else ""]
+		&"food":
+			kit.vitals.add_food(target)
+			what = "%s in your pack - [N] to eat or drink" % String(GameData.food(target).get("display_name", target)).to_lower()
 		&"tool":
 			if not kit.give_tool(target):
 				return "you already have a %s" % GameData.tool_name(target)
@@ -329,7 +334,7 @@ func open_box(item: LooseItem, kit: Object = null) -> String:
 			if kit is PlayerKit and PlayerKit.personal(target):
 				if not (kit as PlayerKit).level_up(target):
 					return "your %s is as good as it gets" % String(target)
-				what = "%s is now %s" % [String(target), kit.label(target)]
+				what = "%s is now %s" % [String(target).replace("_", " "), kit.label(target)]
 			elif kit.at_max(target):
 				return "your %s is as good as it gets" % String(target)
 			else:
@@ -357,7 +362,7 @@ func _unlock(target: StringName) -> void:
 func _level_up(track: StringName) -> String:
 	PlayerState.levels[track] = PlayerState.level(track) + 1
 	PlayerState.upgraded.emit(track, PlayerState.level(track))
-	return "%s is now %s" % [String(track), PlayerState.label(track)]
+	return "%s is now %s" % [String(track).replace("_", " "), PlayerState.label(track)]
 
 ## Spec: the store also sells land.
 func buy_land() -> String:

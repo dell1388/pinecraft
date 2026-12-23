@@ -258,6 +258,8 @@ func _model_for(product: Dictionary) -> Node3D:
 				for x in [-0.18, 0.18]:
 					g.block(Vector3(0.22, 0.4, 0.28), Vector3(x, 0.2, 0), Color.WHITE)
 					g.block(Vector3(0.24, 0.12, 0.5), Vector3(x, 0.06, 0.12), Color.WHITE)
+			elif SurvivalLooks.draws(target):
+				SurvivalLooks.draw(g, target)
 			elif target == &"transmission":
 				# A gearbox: a casing with a shaft through it and two gears.
 				g.block(Vector3(0.55, 0.36, 0.4), Vector3(0, 0.18, 0), Color.WHITE)
@@ -274,6 +276,10 @@ func _model_for(product: Dictionary) -> Node3D:
 				for y in [0.25, 0.55]:
 					g.block(Vector3(0.6, 0.05, 0.3), Vector3(0, y, 0.12), Color.WHITE)
 			return g.instance("Upgrade")
+		"food":
+			var g := Greeble.new()
+			SurvivalLooks.draw(g, target)
+			return g.instance("Food")
 		"item":
 			# Sticks of dynamite lying in a bundle, two under one, taped round,
 			# a fuse curling out of one end.

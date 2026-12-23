@@ -132,8 +132,136 @@
         {
           "level": 4,
           "cost": 38000,
-          "label": "Lugged Tyres and Chains",
+          "label": "Lugged Tyres",
           "grip": 1.4
+        }
+      ]
+    },
+    {
+      "id": "sun_gear",
+      "display_name": "Sun Gear",
+      "levels": [
+        {
+          "level": 1,
+          "cost": 0,
+          "label": "Bare Head",
+          "cool": 0.0
+        },
+        {
+          "level": 2,
+          "cost": 90,
+          "label": "Sun Hat",
+          "cool": 0.3
+        },
+        {
+          "level": 3,
+          "cost": 650,
+          "label": "Hat and Desert Cloak",
+          "cool": 0.65
+        }
+      ]
+    },
+    {
+      "id": "warm_gear",
+      "display_name": "Warm Clothes",
+      "levels": [
+        {
+          "level": 1,
+          "cost": 0,
+          "label": "Work Shirt",
+          "warm": 0.0
+        },
+        {
+          "level": 2,
+          "cost": 450,
+          "label": "Warm Jacket",
+          "warm": 0.6
+        },
+        {
+          "level": 3,
+          "cost": 3800,
+          "label": "Fur-Lined Parka",
+          "warm": 0.9
+        }
+      ]
+    },
+    {
+      "id": "canteen",
+      "display_name": "Canteen",
+      "levels": [
+        {
+          "level": 1,
+          "cost": 0,
+          "label": "No Canteen",
+          "sips": 0
+        },
+        {
+          "level": 2,
+          "cost": 60,
+          "label": "Canteen",
+          "sips": 3
+        },
+        {
+          "level": 3,
+          "cost": 900,
+          "label": "Big Water Skin",
+          "sips": 8
+        }
+      ]
+    },
+    {
+      "id": "dune_tires",
+      "display_name": "Dune Tires",
+      "levels": [
+        {
+          "level": 1,
+          "cost": 0,
+          "label": "No Dune Tires",
+          "sand": 0
+        },
+        {
+          "level": 2,
+          "cost": 2600,
+          "label": "Dune Tires",
+          "sand": 1
+        }
+      ]
+    },
+    {
+      "id": "cooling",
+      "display_name": "Cooling",
+      "levels": [
+        {
+          "level": 1,
+          "cost": 0,
+          "label": "Stock Radiator",
+          "cool": 0.0
+        },
+        {
+          "level": 2,
+          "cost": 3200,
+          "label": "Advanced Cooling",
+          "cool": 0.8
+        }
+      ]
+    },
+    {
+      "id": "snow_chains",
+      "display_name": "Snow Chains",
+      "levels": [
+        {
+          "level": 1,
+          "cost": 0,
+          "label": "No Chains",
+          "snow_grip": 0,
+          "mountain_grip": 1.0
+        },
+        {
+          "level": 2,
+          "cost": 2400,
+          "label": "Snow Chains",
+          "snow_grip": 1.15,
+          "mountain_grip": 1.25
         }
       ]
     },

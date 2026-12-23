@@ -21,6 +21,8 @@ var start_tools: Array[StringName] = []
 var price_config: Dictionary = {}
 var quest_config: Dictionary = {}
 var store_config: Dictionary = {}
+## What the grocery sells to eat and drink, id -> Dictionary.
+var foods: Dictionary = {}
 
 var load_errors: Array[String] = []
 ## What each material is worth along its processing path: id -> {path, raw_item,
@@ -50,6 +52,9 @@ func load_all() -> void:
 	machines.clear()
 	upgrade_tracks.clear()
 	plot_expansions.clear()
+	foods.clear()
+	for entry in _read("food.json").get("foods", []):
+		foods[StringName(entry["id"])] = entry
 
 	for entry in _read("items.json").get("items", []):
 		var def := ItemDef.from_dict(entry)
@@ -221,6 +226,9 @@ func _validate() -> void:
 			"tool":
 				if not tools.has(target):
 					load_errors.append("store box '%s' holds unknown tool '%s'" % [box, target])
+			"food":
+				if not foods.has(target):
+					load_errors.append("store box '%s' holds unknown food '%s'" % [box, target])
 			"upgrade", "part":
 				if not upgrade_tracks.has(target):
 					load_errors.append("store box '%s' upgrades unknown track '%s'" % [box, target])
@@ -255,6 +263,9 @@ func tool(id: StringName) -> Dictionary:
 
 func tool_name(id: StringName) -> String:
 	return String(tool(id).get("display_name", id))
+
+func food(id: StringName) -> Dictionary:
+	return foods.get(id, {})
 
 func vehicle(id: StringName) -> Dictionary:
 	return vehicles.get(id, {})
@@ -377,6 +388,8 @@ func product_name(p: Dictionary) -> String:
 			return part_name(target, int(p.get("level", 2)))
 		"item":
 			return item_name(target)
+		"food":
+			return String(food(target).get("display_name", target))
 	var def := building(target)
 	return def.display_name if def != null else String(target)
 
