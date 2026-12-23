@@ -2690,3 +2690,21 @@ func shot_solids() -> void:
 					print("  face corner of ", cs.name, " ", w.snapped(Vector3.ONE * 0.01), " over ground %.2f" % (w.y - world.terrain.height_at(w.x, w.z)))
 		elif Vector2(at.x - p.x, at.z - p.z).length() < 8.0:
 			print("  ", cs.name, " ", cs.shape.get("size"), " at ", at, " local ", place.to_local(at))
+
+## What a stuck hauler touches on the root path: `--at` along the root line.
+func shot_rootstick() -> void:
+	var place := world.get_node(^"BogrootIsland") as FrontierPlace
+	var line: Array = place.root_line().map(func(p: Vector3) -> Vector3: return place.to_global(p))
+	for i in line.size():
+		print("%d  %s  land %.2f" % [i, line[i], world.terrain.height_at(line[i].x, line[i].z)])
+	var space := world.get_world_3d().direct_space_state
+	for i in line.size() - 1:
+		var a: Vector3 = line[i]
+		var b: Vector3 = line[i + 1]
+		var across := (b - a).cross(Vector3.UP).normalized()
+		var row := ""
+		for k in 9:
+			var p := a + across * (float(k) - 4.0) * 0.7
+			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3.UP * 6.0, p + Vector3.DOWN * 6.0, Layers.WORLD | Layers.TREE | Layers.LOOSE))
+			row += " %5.2f" % (hit.position.y if not hit.is_empty() else -9.0)
+		print("ROW %d%s" % [i, row])

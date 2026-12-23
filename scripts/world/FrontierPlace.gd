@@ -22,8 +22,8 @@ const EYE_WIDTH := 5.0
 ## The share of a sign's width clear between its posts.
 const SIGN_CLEAR := 0.77
 ## The root path: how wide, and how far it winds either side of straight.
-const ROOT_WIDTH := 4.0
-const ROOT_WIND := 5.5
+const ROOT_WIDTH := 4.6
+const ROOT_WIND := 4.12
 
 var look: Look = Look.MINE_CAMP
 ## What the ground pass made here (Terrain.works_done).
