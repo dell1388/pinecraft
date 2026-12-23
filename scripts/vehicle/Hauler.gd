@@ -142,6 +142,12 @@ var _still_for: Dictionary = {}
 const HEAP_HEIGHT := 2.5
 const FIX_SPEED := 0.25          ## m/s relative to the bed, and rad/s of spin
 const FIX_SECONDS := 0.4
+## With nobody in the seat, a fixed load is let go below this speed (m/s).
+const LOOSE_SPEED := 0.5
+## Physics steps after the last loose piece left the bed before the truck's
+## sweep comes back on: what was tipped out is still against the tailgate.
+const SWEEP_WAIT := 60
+var _sweep_wait: int = 0
 var _tailgate: CollisionShape3D
 ## A low-loader's loading ramps: up (stowed on end at the back, a gate) or
 ## down to the ground to drive a machine aboard.
@@ -897,29 +903,34 @@ func _poll_bed() -> void:
 		cargo_changed.emit(_load.size(), cargo_capacity_m3)
 	# A moving truck is cause to move for everything on it: nothing in the
 	# bed may doze off and be left hanging in the air as the deck drives
-	# away beneath it. And at speed, a piece that hits a wall must not pass
-	# through it.
+	# away beneath it. None of it is swept (continuous collision), and nor is
+	# the truck (_update_sweep): both go the same way at much the same speed,
+	# and a sweep takes the boards coming along with a piece for a wall in
+	# its way.
 	var moving := linear_velocity.length() > 0.3 or angular_velocity.length() > 0.2
-	var fast := linear_velocity.length() > 5.0
 	for item in _load:
 		if moving and item.sleeping:
 			item.sleeping = false
-		if item.ccd_active != fast:
-			item.continuous_cd = fast
-			item.ccd_active = fast
+		if item.ccd_active:
+			item.continuous_cd = false
+			item.ccd_active = false
 
 # --- A load fixed in place -------------------------------------------------------
 
 ## With someone in the seat, the load that has settled in the bed becomes part
 ## of the truck, exactly as it lies: nothing in it shifts, slides or bounces
 ## out however the truck is driven. It comes loose again when the driver gets
-## out, the crane goes to work, or the load is tipped or dropped off.
+## out (once the truck has rolled to a stop, if he jumped), the crane goes to
+## work, or the load is tipped or dropped off.
 func _update_fixed(delta: float) -> void:
 	var manned := lead().driver != null
 	var may_fix := manned and not _crane_busy() and _tipping_items().is_empty() \
 		and _tub_angle < 0.001 and _tub_target < 0.001
 	if not may_fix:
-		if not _fixed.is_empty():
+		var rolling := not manned and linear_velocity.length() > LOOSE_SPEED \
+			and not _crane_busy() and _tipping_items().is_empty() \
+			and _tub_angle < 0.001 and _tub_target < 0.001
+		if not _fixed.is_empty() and not rolling:
 			release_load()
 		_still_for.clear()
 		return
@@ -933,6 +944,17 @@ func _update_fixed(delta: float) -> void:
 		_still_for[item] = float(_still_for.get(item, 0.0)) + delta if still else 0.0
 		if float(_still_for[item]) >= FIX_SECONDS:
 			_fix(item)
+
+## The truck's own sweep against tunnelling (continuous collision) is off while
+## anything lies loose in the bed: swept against its own load it is stopped dead
+## by it, step after step, while the load flies on through the boards - a full
+## bed bursting everywhere when the driver got out at speed. A box this size
+## moves a third of a metre a step and has no need of it for that moment.
+func _update_sweep() -> void:
+	_sweep_wait = SWEEP_WAIT if _load.size() > _fixed.size() else maxi(0, _sweep_wait - 1)
+	var sweep := _sweep_wait == 0
+	if continuous_cd != sweep:
+		continuous_cd = sweep
 
 ## A load does not weigh the truck down: its weight on the bed is met by an
 ## equal push up under each piece, so the springs never feel it. The pieces
@@ -1002,7 +1024,9 @@ func release_load() -> void:
 		item.set_state(LooseItem.State.FREE)
 		item.teleport(at)
 		item.linear_velocity = linear_velocity + angular_velocity.cross(at.origin - global_position)
+		item.angular_velocity = angular_velocity
 	_fixed.clear()
+	_update_sweep()
 
 ## How many pieces of the load are fixed in place.
 func fixed_count() -> int:
@@ -1335,6 +1359,7 @@ func _physics_process(delta: float) -> void:
 	_update_ramps(delta)
 	_update_tub(delta)
 	_update_fixed(delta)
+	_update_sweep()
 	_carry_load()
 
 	if towed_by != null and not is_instance_valid(towed_by):

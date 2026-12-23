@@ -209,6 +209,11 @@ func _run_all() -> void:
 	await _test(&"per-plot cap is enforced", test_cap)
 	await _test(&"the cap takes pieces off the property, never on it", test_cap_spares_property)
 	await _test(&"shop stock stays on the shelf however busy the world gets", test_shop_stock_kept)
+	# --- Item physics (rebuild/items) ---
+	await _test(&"what the player owns is never deleted, however many pieces there are", test_owned_never_recycled)
+	await _test(&"a full bed stays aboard when the driver jumps out at speed", test_full_bed_driver_jumps)
+	await _test(&"a full bed of loose pieces does not stop the truck or burst", test_full_bed_loose_at_speed)
+	await _test(&"a loose load in a crash meets the headboard, not the cab", test_loose_load_crash)
 	await _test(&"ore blocks are built to fit any box", test_ore_look_fits_any_box)
 	await _test(&"a knock throws the player limp, and he gets back up", test_knocked_flying)
 	await _test(&"a truck driving into a player sends him flying", test_truck_knocks_player)
@@ -5758,6 +5763,11 @@ func test_load_fixed_while_driven() -> void:
 		check(now.origin.distance_to((was[item] as Transform3D).origin) < 0.001, "a fixed piece shifted in the bed")
 	check_eq(truck.cargo_count(), aboard, "driving hard lost a piece of the fixed load")
 	truck.driver = null
+	# Still rolling, it holds on to the load; stopped, it lets go.
+	for f in 300:
+		if truck.linear_velocity.length() < Hauler.LOOSE_SPEED:
+			break
+		await step(1)
 	await step(3)
 	check_eq(truck.fixed_count(), 0, "getting out did not let the load loose")
 	check_near(truck.mass, mass_empty, 0.5, "the load's weight stayed on the truck")
@@ -6564,6 +6574,136 @@ func test_cap_spares_property() -> void:
 	await step(2)
 	for it in home:
 		check(it.state == LooseItem.State.FREE and it.global_position.x < 0.0, "a piece on the property was recycled once the cap was full")
+	done()
+
+## Off the property and far past the cap: every piece the player owns is still
+## there, untouched, and only litter makes room.
+func test_owned_never_recycled() -> void:
+	_setup()
+	check(Tuning.LOOSE_ITEMS_PER_PLOT >= 1000, "the cap is low enough to be met in ordinary play")
+	manager.per_plot_cap = 20
+	manager.on_property = func(_p: Vector3) -> bool: return false
+	await step(2)
+	var mine: Array[LooseItem] = []
+	for i in 60:
+		var it := spawn(&"wood_pine", Vector3(-20.0 + float(i % 10) * 1.5, 0.5, -10.0 + float(i / 10) * 3.0))
+		it.owned = true
+		it.set_meta(&"mine", i)
+		mine.append(it)
+	check_eq(manager.stat_recycled, 0, "the player's own pieces filled the cap")
+	for i in 40:
+		spawn(&"wood_pine", Vector3(20.0, 0.5 + float(i) * 0.5, 10.0))
+	await step(5)
+	for i in mine.size():
+		check(mine[i].state == LooseItem.State.FREE and mine[i].owned and mine[i].spawn_index < 60, "the player's piece %d was deleted" % i)
+	check_eq(manager.stat_recycled, 20, "litter over the cap was not recycled")
+	check_eq(manager.active_count(), 80, "the wrong number of pieces is left")
+	done()
+
+## A hauler heaped with ore, settled.
+func _full_hauler() -> Hauler:
+	_setup(false)
+	manager.per_plot_cap = 5000
+	var truck := Hauler.new()
+	truck.setup(manager, 0)
+	world.add_child(truck)
+	truck.global_position = Vector3(0, truck.spawn_height(), 30)
+	await step(40)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	for i in 120:
+		spawn(&"ore_iron", truck.global_transform * Vector3(rng.randf_range(-0.5, 0.5), truck.bed_floor + truck.wall_height + 1.5,
+			truck.bed_mid_z + rng.randf_range(-0.6, 0.6)), Solid.chunk(0.03))
+		await step(5)
+	await step(150)
+	return truck
+
+## Up to speed with a driver aboard and the load fixed.
+func _run_up(truck: Hauler) -> void:
+	var driver := Node3D.new()
+	world.add_child(driver)
+	truck.driver = driver
+	await step(100)
+	Input.action_press("move_forward")
+	await step(100)
+	Input.action_release("move_forward")
+
+## Coasts for `frames`, watching the truck: the furthest it fell short, in one
+## step, of where its speed should have taken it.
+func _worst_snag(truck: Hauler, frames: int) -> float:
+	var worst := 0.0
+	for f in frames:
+		var was := truck.global_position
+		await step(1)
+		worst = maxf(worst, truck.linear_velocity.length() / 60.0 - truck.global_position.distance_to(was))
+	return worst
+
+func test_full_bed_driver_jumps() -> void:
+	var truck: Hauler = await _full_hauler()
+	var aboard := truck.cargo_count()
+	check(aboard > 100, "the test load did not go in the bed (%d)" % aboard)
+	await _run_up(truck)
+	check(truck.linear_velocity.length() > 12.0, "the truck never got up to speed (%.1f)" % truck.linear_velocity.length())
+	truck.driver = null
+	var snag := await _worst_snag(truck, 240)
+	check(snag < 0.1, "the truck snagged on its load (%.2f m in a step)" % snag)
+	check(truck.linear_velocity.length() < 0.5, "the truck never rolled to a stop")
+	check_eq(truck.fixed_count(), 0, "the load was still fixed after the truck stopped")
+	check(truck.continuous_cd == false, "the truck sweeps against its own loose load")
+	check(truck.cargo_count() >= aboard - 2, "%d of %d pieces left the bed" % [aboard - truck.cargo_count(), aboard])
+	done()
+
+## The same load let loose at speed: it shifts, but the truck runs on through
+## it and nothing is fired through the boards. Then it is all tipped out.
+func test_full_bed_loose_at_speed() -> void:
+	var truck: Hauler = await _full_hauler()
+	var aboard := truck.cargo_count()
+	await _run_up(truck)
+	truck.release_load()
+	truck.driver = null
+	var speed := truck.linear_velocity.length()
+	var snag := await _worst_snag(truck, 120)
+	check(snag < 0.1, "the truck snagged on its load (%.2f m in a step)" % snag)
+	check(truck.cargo_count() >= int(aboard * 0.9), "%d of %d loose pieces left the bed" % [aboard - truck.cargo_count(), aboard])
+	for it in manager.free_items():
+		check(it.global_position.y > -0.3 and it.linear_velocity.length() < speed + 2.0, "a piece was fired out (%s at %.1f m/s)" % [it.global_position, it.linear_velocity.length()])
+	truck.unload()
+	await step(420)
+	if truck.cargo_count() == 0:
+		await step(Hauler.SWEEP_WAIT + 10)
+		check(truck.continuous_cd, "the truck's sweep never came back with the bed empty")
+	done()
+
+## Into a wall at full speed with the load loose: it may go over the headboard,
+## but no piece goes through the boards, the floor or the ground.
+func test_loose_load_crash() -> void:
+	var truck: Hauler = await _full_hauler()
+	var wall := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(20, 8, 2)
+	cs.shape = box
+	wall.add_child(cs)
+	wall.collision_layer = Layers.WORLD
+	world.add_child(wall)
+	wall.global_position = Vector3(0, 4, -20)
+	await _run_up(truck)
+	truck.release_load()
+	truck.driver = null
+	truck.autopilot = true
+	truck.input_throttle = 1.0
+	var through := {}
+	var speed := truck.linear_velocity.length()
+	for f in 200:
+		await step(1)
+		var inverse := truck.global_transform.affine_inverse()
+		for it in manager.free_items():
+			var l := inverse * it.global_position
+			if it.global_position.y < -0.3 or (absf(l.x) < truck.bed_half_width - 0.2 and l.z > truck.bed_front and l.z < truck.bed_back and l.y < truck.bed_floor - 0.15 and l.y > 0.0):
+				through[it] = true
+	check(speed > 12.0, "the truck was not going fast enough (%.1f)" % speed)
+	check(truck.linear_velocity.length() < 2.0, "the truck never hit the wall")
+	check_eq(through.size(), 0, "pieces went through the bed or the ground in the crash")
 	done()
 
 func test_shop_stock_kept() -> void:

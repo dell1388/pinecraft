@@ -473,25 +473,25 @@
       "tier": 0,
       "cost": 0,
       "half_extent": 22.0,
-      "item_cap": 200
+      "item_cap": 1500
     },
     {
       "tier": 1,
       "cost": 25000,
       "half_extent": 30.0,
-      "item_cap": 260
+      "item_cap": 1700
     },
     {
       "tier": 2,
       "cost": 80000,
       "half_extent": 38.0,
-      "item_cap": 320
+      "item_cap": 1900
     },
     {
       "tier": 3,
       "cost": 300000,
       "half_extent": 48.0,
-      "item_cap": 400
+      "item_cap": 2200
     }
   ],
   "vehicle": {
