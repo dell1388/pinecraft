@@ -150,6 +150,15 @@ func _host() -> void:
 	var ring := world.races.track("Redsand Raceway")
 	ring.change_laps()
 	RaceBook.enter(RaceBook.bracket(ring.place_name, 5, "pickup", 1), "Host", 71.5)
+	# A supply run is going, for the guest to take.
+	var run := {}
+	for i in 60:
+		run = world.commissions.make("supply", 0)
+		if not run.is_empty():
+			break
+	JobBook.day = Economy.day
+	JobBook.offers = [run]
+	JobBook.version += 1
 	# The guest walks forward for a while (it presses W at its end).
 	t = 0.0
 	while guest.global_position.distance_to(from) < 2.0 and t < 30.0:
@@ -400,6 +409,19 @@ func _join() -> void:
 	var ring := world.races.track("Redsand Raceway")
 	_check(ring.laps == 5 and absf(RaceBook.best(RaceBook.bracket(ring.place_name, 5, "pickup", 1), "Host") - 71.5) < 0.01,
 		"the race board says here what it says on the host")
+	# Take the supply run going: the host says yes, and its stakes stand here.
+	t = 0.0
+	var asked := -1
+	while t < 20.0 and JobBook.taken.is_empty():
+		for o: Dictionary in JobBook.offers:
+			if o.kind == "supply" and asked < 0:
+				asked = int(o.id)
+				client.send_event({"t": "job", "do": "take", "id": asked})
+		await get_tree().create_timer(0.25).timeout
+		t += 0.25
+	await get_tree().create_timer(0.5).timeout
+	_check(JobBook.taken.size() == 1 and int(JobBook.taken[0].id) == asked, "the guest took a job through the host")
+	_check(world.commissions._sites.has(asked), "the job's stakes stand on the guest's side")
 	# Build a bin: the host puts it up, and here it is solid.
 	var def := GameData.building(&"storage")
 	client.send_build({"op": "place", "def": "storage", "tier": 1, "size": [def.size.x, def.size.y, def.size.z],

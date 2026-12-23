@@ -80,7 +80,7 @@ defaults:
 | F (build) | select the building you aim at for editing (again to finish) |
 | 1 / 2 / 3, drag a handle (editing) | move / scale / rotate it; Del removes |
 | Esc | pause menu (closes the build menu, journal or build mode first) |
-| Tab / M / P / U / F1 | journal: orders / map / market / upgrades / controls |
+| Tab / M / P / U / F1 | journal: orders / jobs / map / market / upgrades / controls |
 | H / F3 | hide the key hints and the crane banner / debug readout |
 | F5 / F9 / F8 | quick save / quick load (the slot being played) / new game (asks first) |
 | F at a vehicle / F in it | get in (third-person while driving) / get out |
@@ -680,6 +680,23 @@ that, so the mines stay where they were.
   stakes: [E] gives what you carry, and pieces of yours left on the ground there are
   used too. It is saved under `world_built`.
 - Water above sea level is real water: you swim in it and it floods an engine.
+
+### Jobs
+- People out on the map want work done at a set place. Read what is going in the
+  journal's **Jobs** tab, or at a job board (one by the Hardware Store, one in each
+  town of Three Steps). Three can be on at once; each is marked on the compass and map.
+- **Clear the road**: haul the logs and rocks off a blocked stretch. They are yours to keep.
+- **Build**: mend a bridge or a dam, or put up a shelter, a market stall or a log
+  store at a place. Bring wood to the stakes.
+- **Fell and deliver**: cut one kind of tree at a marked grove, bring it to another place
+  as logs or planks.
+- **Supply run**: load the crates waiting by the shop and take them to somebody far off.
+- Each pays money and reputation. A better name brings bigger jobs and better pay, and
+  what was done stays there. New jobs go up every day; one that is on has no deadline.
+- Saved under `jobs`. In co-op the host decides, anyone can take or give up a job, and
+  the pay goes to the shared purse. Knobs: `commissions` in `data/balance.json`.
+- `scenes/shot.tscn -- --map=steps --shot=jobs` makes up many of each, then does one of
+  each; `--shot=jobsave` saves and loads half way.
 
 ### Races
 

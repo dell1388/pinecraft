@@ -184,6 +184,10 @@ func on_guest_event(peer: int, ev: Dictionary) -> void:
 				var f: Node = (fe[0] as Dictionary).node
 				if (f is Filter or f is Splitter) and ev.get("state") is Dictionary:
 					f.call("from_dict", ev.state)
+		"job":
+			var jobs: Commissions = world.get("commissions")
+			if jobs != null:
+				tell_peer(peer, jobs.take(int(ev.get("id", -1))) if String(ev.get("do", "")) == "take" else jobs.drop(int(ev.get("id", -1))))
 		"hotbar":
 			if p.kit != null:
 				p.kit.set_hotbar(int(ev.get("slot", -1)), StringName(String(ev.get("id", ""))))
@@ -447,7 +451,7 @@ func _econ_entry() -> Dictionary:
 	var quests: Variant = world.get("quests")
 	var plot: Plot = world.get("plot")
 	return {"t": "econ", "e": Economy.to_dict(), "p": PlayerState.to_dict(), "land": plot.tier,
-		"w": WorldBuilt.to_dict(),
+		"w": WorldBuilt.to_dict(), "j": JobBook.to_dict(),
 		"q": quests.call("to_dict") if quests != null else {}}
 
 ## What decides whether a guest needs telling again. The clock ticks all the
@@ -456,7 +460,7 @@ static func _econ_sig(econ: Dictionary) -> int:
 	var e: Dictionary = (econ.e as Dictionary).duplicate()
 	var clock := int(float(e.get("day_time", 0.0)) / 10.0)
 	e.erase("day_time")
-	return hash([e, econ.p, econ.q, econ.land, clock, econ.get("w", {})])
+	return hash([e, econ.p, econ.q, econ.land, clock, econ.get("w", {}), econ.get("j", {})])
 
 ## The shared state as one guest sees it: their own tools and gear in place
 ## of the host's.

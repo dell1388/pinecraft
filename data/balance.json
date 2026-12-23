@@ -168,5 +168,17 @@
     "rock_knock_speed": 4.0,
     "race_countdown_seconds": 3.0,
     "race_checkpoint_metres": 90.0
+  },
+  "commissions": {
+    "_about": "Jobs out on the map. offers: how many are going at once. most_taken: how many can be on at once. base_pay + pay_per_metre for the way there + pay_per_road_piece, pay_per_crate or pay_per_m3 for the work make up what one pays; rank_bonus is what each step of reputation adds (0.08 is 8%). nearest_metres: no job is nearer home than this.",
+    "offers": 4,
+    "most_taken": 3,
+    "base_pay": 500.0,
+    "pay_per_metre": 0.7,
+    "pay_per_road_piece": 80.0,
+    "pay_per_crate": 90.0,
+    "pay_per_m3": 260.0,
+    "rank_bonus": 0.08,
+    "nearest_metres": 160.0
   }
 }

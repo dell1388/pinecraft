@@ -89,6 +89,7 @@ var caves: Array[Cave] = []
 var outposts: Array[Outpost] = []
 ## The race tracks; none on the Ostars map.
 var races: Races = null
+var commissions: Commissions = null
 var bridges: Array[Bridge] = []
 var network: CaveNetwork
 var landmarks: Landmarks
@@ -310,6 +311,7 @@ func _ready() -> void:
 	Net.guest_world = Net.is_client()
 	WorldBuilt.reset()
 	RaceBook.reset()
+	JobBook.reset()
 	if Net.is_client():
 		# Every piece here is a copy of one on the host, moved by the host.
 		manager.mirror = true
@@ -364,6 +366,7 @@ func _ready() -> void:
 		await _detail("Out on the frontier: the old mine camp, the oasis, the ranger station and the broken bridge")
 		FrontierBuilder.build(self)
 		races = Races.build(self)
+	commissions = Commissions.build(self)
 	_lap("places")
 	await _stage(LOAD_STAGES[5][0], LOAD_STAGES[5][1])
 	await _detail("Making you, your tools and your build kit")
@@ -2412,6 +2415,15 @@ func compass_markers() -> Array[Dictionary]:
 					if v.vehicle_id == kind and v != player.vehicle:
 						return v.global_position
 				return null})
+	# The jobs taken on: where each starts and where it ends.
+	for slot in Commissions.MOST_TAKEN:
+		for first: bool in [true, false]:
+			base.append({"name": func() -> String:
+					var m: Variant = Commissions.marker(slot, first)
+					return m[0] if m != null else "",
+				"color": Color(1.0, 0.55, 0.25), "where": func() -> Variant:
+					var m: Variant = Commissions.marker(slot, first)
+					return m[1] if m != null else null})
 	# Places out on the map: named once found, a "?" when close and not yet.
 	var markers: Array[Dictionary] = base
 	for poi in points_of_interest():

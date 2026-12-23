@@ -86,6 +86,9 @@ func _run_all() -> void:
 	await _test(&"steps: raised water is water, over its own bed and nowhere else", test_steps_water)
 	await _test(&"steps: roads reach every shop and trader, tracks lie on open ground", test_steps_roads)
 	await _test(&"steps: every place has its ground, and every broken bridge a gap", test_steps_places)
+	await _test(&"jobs: the book saves, loads and ranks", test_job_book)
+	await _test(&"jobs: a site takes what it wants and nothing else", test_job_site)
+	await _test(&"jobs: taking, giving up and being paid", test_job_taking)
 	await _test(&"steps: a town's houses stand on the ground, shut, off the way in", test_settlement)
 	await _test(&"ostars: ore by hardness, the best in the hardest country", test_ostars_ore)
 	await _test(&"traders: each has a model, a tool or a chair, and pivots", test_trader_models)
@@ -10481,4 +10484,97 @@ func test_early_guest() -> void:
 	Net.host_side = was
 	Net._waiting = {}
 	check_eq(Net.MAX_GUESTS + 1, 10, "players in one game")
+	done()
+
+func _some_job(kind: String, more: Dictionary = {}) -> Dictionary:
+	var j := {"id": 7, "kind": kind, "title": "Test Job", "text": "", "from": [], "from_name": "", "to": [0, 0, 0], "to_name": "Here",
+		"yaw": 0.0, "item": "", "what": "", "place": "", "need": 1.0, "have": 0.0, "pay": 900, "rep": 3, "rank": 0}
+	j.merge(more, true)
+	return j
+
+func test_job_book() -> void:
+	JobBook.reset()
+	check_eq(JobBook.rank(), 0, "a new game has a name already")
+	JobBook.rep = 17
+	check_eq(JobBook.rank_name(), "Trusted", "rank at 17")
+	check_eq(JobBook.next_rank_at(), 32, "next rank from 17")
+	JobBook.taken = [_some_job("supply", {"need": 4, "have": 2})]
+	JobBook.left = [{"what": "stall", "at": [1, 2, 3], "yaw": 0.5, "name": "Here"}]
+	var text := JSON.stringify(JobBook.to_dict())
+	JobBook.reset()
+	check(JobBook.taken.is_empty() and JobBook.rep == 0, "reset left something behind")
+	JobBook.from_dict(JSON.parse_string(text))
+	check_eq(JobBook.taken.size(), 1, "the job was not saved")
+	check_eq(JobBook.rep, 17, "the name was not saved")
+	check_near(JobBook.share(JobBook.taken[0]), 0.5, 0.001, "how far the job had got")
+	check_eq(JobBook.point(JobBook.left[0].at), Vector3(1, 2, 3), "where the stall stands")
+	JobBook.from_dict(null)
+	check_eq(JobBook.next_id, 1, "a save from before there were jobs")
+	JobBook.reset()
+	done()
+
+func test_job_site() -> void:
+	_setup(false)
+	JobBook.reset()
+	WorldBuilt.reset()
+	var j := _some_job("fell", {"item": "wood_pine", "need": 1.0})
+	var site := JobSite.new()
+	site.setup_task(j, null, manager, null)
+	world.add_child(site)
+	await step(2)
+	check(site.can_accept(&"wood_pine") and site.can_accept(&"lumber_pine"), "pine, as logs or planks, should do")
+	check(not site.can_accept(&"wood_oak") and not site.can_accept(&"supply_crate"), "it takes what was not asked for")
+	var oak := manager.spawn(&"wood_oak", Transform3D(Basis(), Vector3(0, 0.6, 0)), 0, Vector3.ZERO, Solid.cylinder(0.2, 0.2, 1.0), true)
+	for i in 4:
+		manager.spawn(&"wood_pine", Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(-1.5 + float(i), 0.6, 1.0)), 0, Vector3.ZERO, Solid.cylinder(0.25, 0.25, 1.6), true)
+	await step(60 * 6)
+	check(site.done(), "1.26 m3 of pine by the stakes did not fill 1 m3 (%.2f)" % float(j.have))
+	check(is_instance_valid(oak) and oak.state == LooseItem.State.FREE, "the oak was taken as well")
+	site.queue_free()
+	var b := _some_job("build", {"what": "stall", "place": "Test Stall", "need": 1.0})
+	var stall := JobSite.new()
+	stall.setup_task(b, null, manager, null)
+	world.add_child(stall)
+	await step(2)
+	check(stall._body.get_child_count() == 0, "a stall nobody has built is solid")
+	WorldBuilt.add("Test Stall", &"lumber_oak", 1.0)
+	await step(5)
+	check(stall.done() and stall._body.get_child_count() > 3, "the stall did not go up")
+	for what: StringName in JobLooks.BUILDS.keys() + [&"crates", &"logs", &"roadsign"]:
+		var g := Greeble.new()
+		JobLooks.draw(what, g, null, 1.0)
+		check(not g.is_empty(), "%s looks like nothing" % what)
+	check(not GameData.item(Commissions.CRATE).sellable, "supply crates can be sold")
+	stall.queue_free()
+	WorldBuilt.reset()
+	done()
+
+func test_job_taking() -> void:
+	_setup(false)
+	JobBook.reset()
+	var c := Commissions.new()
+	c.manager = manager
+	c.terrain = null
+	var a := _some_job("supply")
+	var b := _some_job("supply", {"id": 8})
+	var f := _some_job("fell", {"id": 9, "item": "wood_pine", "to": [40, 0, 0]})
+	JobBook.offers = [a, b, f]
+	c.take(7)
+	check_eq(JobBook.taken.size(), 1, "the job was not taken")
+	c.take(8)
+	check_eq(JobBook.taken.size(), 1, "two supply runs at once would mix their crates")
+	c.take(9)
+	check_eq(JobBook.taken.size(), 2, "a second kind of job was refused")
+	c.take(99)
+	check_eq(JobBook.taken.size(), 2, "a job nobody offered was taken")
+	c.drop(9)
+	check_eq(JobBook.taken.size(), 1, "the job was not given up")
+	var money := Economy.money
+	a.have = a.need
+	c._work(a, 0.5)
+	check_eq(Economy.money - money, 900, "the pay")
+	check_eq(JobBook.rep, 3, "the name made")
+	check(JobBook.taken.is_empty() and JobBook.left.size() == 1, "the finished job is still on, or left nothing behind")
+	c.free()
+	JobBook.reset()
 	done()

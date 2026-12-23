@@ -2690,3 +2690,149 @@ func shot_solids() -> void:
 					print("  face corner of ", cs.name, " ", w.snapped(Vector3.ONE * 0.01), " over ground %.2f" % (w.y - world.terrain.height_at(w.x, w.z)))
 		elif Vector2(at.x - p.x, at.z - p.z).length() < 8.0:
 			print("  ", cs.name, " ", cs.shape.get("size"), " at ", at, " local ", place.to_local(at))
+
+## Commissions on this map: many of each kind made up and looked over, then one
+## of each taken and done the way a player would leave it. `--snap=1` pictures.
+func shot_jobs() -> void:
+	var c: Commissions = world.commissions
+	world.playing = true
+	for i in 60:
+		await get_tree().physics_frame
+	c.set_process(false)
+	JobBook.offers.clear()
+	var each := int(args.get("each", "12"))
+	var picked := {}
+	for kind: String in ["clear", "build", "fell", "supply"]:
+		var made := 0
+		var pays: Array = []
+		var slowest := 0
+		var where := {}
+		for i in each:
+			var t := Time.get_ticks_msec()
+			var j := c.make(kind, i % 4)
+			slowest = maxi(slowest, Time.get_ticks_msec() - t)
+			if j.is_empty():
+				continue
+			made += 1
+			pays.append(int(j.pay))
+			where[j.to_name] = true
+			if not picked.has(kind) or (kind == "build" and picked[kind].what == "" and j.what != ""):
+				picked[kind] = j
+			if i < 2:
+				print("   %s | %s | $%d" % [j.title, j.text, int(j.pay)])
+		pays.sort()
+		print("JOBS %s: %d of %d made, pay %s to %s, %d places, slowest %d ms" % [kind, made, each, pays[0] if made > 0 else "-", pays[-1] if made > 0 else "-", where.size(), slowest])
+	var space := world.get_world_3d().direct_space_state
+	c.set_process(true)
+	JobBook.day = Economy.day
+	for kind: String in picked:
+		var j: Dictionary = picked[kind]
+		JobBook.offers = [j]
+		print("TAKE ", c.take(int(j.id)))
+		var to := JobBook.point(j.to)
+		var site_at := to if (j.from as Array).is_empty() else JobBook.point(j.from)
+		world.player.global_position = to + Vector3(9, 3, 9)
+		world.player.set_physics_process(false)
+		for i in 60 * 6:
+			await get_tree().physics_frame
+		await _job_snap(j, "%s-before" % kind)
+		var money := Economy.money
+		match kind:
+			"clear":
+				print("   in the way: %d of %d" % [c._debris(j).size(), int(j.need)])
+				var n := 0
+				for p in c._debris(j):
+					p.teleport(Transform3D(Basis(), world.terrain.place(to + Basis(Vector3.UP, float(j.yaw)) * Vector3(11.0 + float(n % 3) * 1.5, 0, -6.0 + 2.0 * float(n))) + Vector3.UP))
+					n += 1
+			"build":
+				for i in 40:
+					if not JobBook.taken.has(j):
+						break
+					var pile := to + Basis(Vector3.UP, float(j.yaw)) * Vector3(0, 0, 8.0) if j.what != "" else to
+					world.manager.spawn(&"lumber_oak", Transform3D(Basis(), world.terrain.place(pile) + Vector3(0, 0.8, 0)), 0, Vector3.ZERO, Solid.box(Vector3(0.6, 0.3, 2.4)), true)
+					for k in 60:
+						await get_tree().physics_frame
+					if i == 2:
+						await _job_snap(j, "%s-during" % kind)
+			"fell":
+				for i in 30:
+					if not JobBook.taken.has(j):
+						break
+					world.manager.spawn(StringName(j.item), Transform3D(Basis(Vector3.RIGHT, PI * 0.5), to + Vector3(0, 0.8, 0)), 0, Vector3.ZERO, Solid.cylinder(0.25, 0.22, 2.4), true)
+					for k in 60:
+						await get_tree().physics_frame
+			"supply":
+				print("   crates waiting: %d of %d, %.0f m apart" % [c._crates().size(), int(j.need), site_at.distance_to(to)])
+				for crate in c._crates():
+					crate.teleport(Transform3D(Basis(), to + Vector3(0, 0.8, 0)))
+					for k in 60:
+						await get_tree().physics_frame
+		for i in 60 * 3:
+			await get_tree().physics_frame
+		print("DONE %s: %s, paid %d of %d, rep %d, left standing %d" % [kind, not JobBook.taken.has(j), Economy.money - money, int(j.pay), JobBook.rep, JobBook.left.size()])
+		await _job_snap(j, "%s-after" % kind)
+	print("JOBS END board %s offers %d" % [JobBook.board, JobBook.offers.size()])
+	if args.has("snap"):
+		for i in 60 * 5:
+			await get_tree().physics_frame
+		var b := JobBook.point(JobBook.board)
+		var out := Vector3(sin(float(JobBook.board[3])), 0, cos(float(JobBook.board[3])))
+		world.player.global_position = b + out * 12.0 + Vector3.UP * 3.0
+		await look(b + out * 5.0 + Vector3(1.5, 1.9, 0), b + Vector3(0, 1.4, 0))
+		await snap("job_board")
+		world.hud.visible = true
+		if not JobBook.offers.is_empty():
+			c.take(int(JobBook.offers[0].id))
+		world.hud.open_journal("Jobs")
+		for i in 40:
+			await get_tree().process_frame
+		await snap("job_journal")
+
+func _job_snap(j: Dictionary, name: String) -> void:
+	if not args.has("snap"):
+		return
+	var to := JobBook.point(j.to)
+	var out := Vector3(sin(float(j.yaw)), 0, cos(float(j.yaw)))
+	var from := to + out * 15.0 + Vector3.UP.cross(out) * 6.0
+	from.y = world.terrain.height_at(from.x, from.z) + 4.2
+	world.player.global_position = from + Vector3.UP * 3.0
+	await look(from, to + Vector3(0, 0.8, 0))
+	for i in 30:
+		await get_tree().process_frame
+	await snap("job_" + name)
+
+## Jobs taken from home, saved half done and loaded again.
+func shot_jobsave() -> void:
+	var c: Commissions = world.commissions
+	world.playing = true
+	for i in 60:
+		await get_tree().physics_frame
+	var road := {}
+	var run := {}
+	for i in 60:
+		road = c.make("clear", 0) if road.is_empty() else road
+		run = c.make("supply", 0) if run.is_empty() else run
+	JobBook.day = Economy.day
+	JobBook.offers = [road, run]
+	c.take(int(road.id))
+	c.take(int(run.id))
+	for i in 60 * 12:
+		await get_tree().physics_frame
+	var id := int(road.id)
+	print("FAR from home (%.0f m): %d of %d in the way, have %d, crates %d of %d" % [world.player.global_position.distance_to(JobBook.point(road.to)),
+		c._debris(road).size(), int(road.need), int(road.have), c._crates().size(), int(run.need)])
+	for p in c._debris(road).slice(0, 4):
+		p.teleport(Transform3D(Basis(), JobBook.point(road.to) + Basis(Vector3.UP, float(road.yaw)) * Vector3(12, 2, 0)))
+	for i in 60 * 2:
+		await get_tree().physics_frame
+	print("MOVED four: have %d" % int(road.have))
+	var path := "user://jobsave_test.json"
+	var money := Economy.money
+	SaveSystem.save_game(world.plot, world.player, path, world.manager)
+	SaveSystem.load_game(world.plot, world.player, path, world.manager)
+	for i in 60 * 8:
+		await get_tree().physics_frame
+	var back := JobBook.find(JobBook.taken, id)
+	print("LOADED: jobs on %d, have %s, in the way %d, crates %d, money moved %d" % [JobBook.taken.size(), back.get("have"),
+		c._debris(back).size() if not back.is_empty() else -1, c._crates().size(), Economy.money - money])
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
