@@ -7,4 +7,4 @@ extends RefCounted
 ## Do not edit the lines below otherwise: the hook rewrites them.
 
 const NUMBER := "0.2.101"
-const RELEASED := "2026-12-23 02:48 EST"
+const RELEASED := "2026-12-23 02:51 EST"

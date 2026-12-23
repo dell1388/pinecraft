@@ -66,6 +66,42 @@
     "hold_after": 0.3
   },
 
+  "survival": {
+    "_about": "Heat, cold and hunger. Climate runs from -1 (freezing) to +1 (scorching). hungry_work: work speed when not well fed, as a share of normal. well_fed: how full (0 to 1) still counts as well fed. hunger_minutes: play time from full to empty. heat_comfort / cold_comfort: how far from mild bare skin can take before heat or cold builds. heat_rate / chill_rate: how fast it then builds, per second. cool_rate / warm_rate: how fast it goes again. rest_rate: cooling while sat down overheated; rest_until: how cool before you can get up. shade: how much cooler shade is. shelter: how much warmer a roof is. cold_pace: walking speed frozen through, as a share of normal. sip: how much heat one drink takes off.",
+    "hungry_work": 0.2,
+    "well_fed": 0.25,
+    "hunger_minutes": 30.0,
+    "heat_comfort": 0.25,
+    "cold_comfort": 0.3,
+    "heat_rate": 0.02,
+    "chill_rate": 0.025,
+    "cool_rate": 0.04,
+    "warm_rate": 0.06,
+    "rest_rate": 0.065,
+    "rest_until": 0.35,
+    "shade": 0.6,
+    "shelter": 0.45,
+    "cold_pace": 0.45,
+    "sip": 0.5
+  },
+
+  "trail": {
+    "_about": "Trucks in rough country; none of it touches ordinary ground. sand_speed / sand_grip: top speed and grip off the road on sand without dune tires. bog_every_min / bog_every_max: seconds of driving on sand between getting stuck, bog_min / bog_max: how long it lasts. snow_grip / ice_grip: grip without snow chains. engine_comfort: climate the engine stands without advanced cooling. engine_heat_rate / engine_cool_rate: per second. engine_restart: how cool before it starts again. flood_dry: seconds out of the water before a flooded engine starts.",
+    "sand_speed": 0.45,
+    "sand_grip": 0.8,
+    "bog_every_min": 14.0,
+    "bog_every_max": 32.0,
+    "bog_min": 1.0,
+    "bog_max": 2.0,
+    "snow_grip": 0.6,
+    "ice_grip": 0.4,
+    "engine_comfort": 0.35,
+    "engine_heat_rate": 0.03,
+    "engine_cool_rate": 0.04,
+    "engine_restart": 0.4,
+    "flood_dry": 4.0
+  },
+
   "crane": {
     "_about": "move_speed: how fast the log target moves (m/s) and move_accel how fast it gets there (m/s2). joint_speed: how much faster than a hydraulic's pace the crane's joints run when you are not holding fine control. fine_factor: the speed with fine control held, as a share of full. claw_speed: how fast the claw drops and climbs (m/s). power_multiplier scales every crane's lifting rating.",
     "move_speed": 5.5,

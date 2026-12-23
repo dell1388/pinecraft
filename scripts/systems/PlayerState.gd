@@ -18,7 +18,7 @@ var spare: Dictionary = {}
 ## Vehicle parts in the inventory, not yet fitted: "track:level" -> how many.
 ## Bought boxed at the store; fitted to one vehicle at its pad [R].
 var parts: Dictionary = {}
-const VEHICLE_TRACKS := [&"transmission", &"tyres"]
+const VEHICLE_TRACKS := [&"transmission", &"tyres", &"dune_tires", &"cooling", &"snow_chains"]
 ## Getting-started steps already done, so a loaded game does not teach you to
 ## chop a tree again.
 var tutorial_done: Array[StringName] = []
@@ -34,6 +34,9 @@ const HOTBAR_SLOTS := 9
 ## Co-op guests' own tools and gear, kept in the host's save by name so they
 ## come back to them: name -> PlayerKit dictionary.
 var guest_kits: Dictionary = {}
+## Heat, cold, hunger and food in the pack. Saved under its own key, not in
+## to_dict: that is sent to co-op guests whenever it changes, and this always is.
+var vitals := Vitals.new()
 
 func _ready() -> void:
 	reset()
@@ -50,6 +53,7 @@ func reset() -> void:
 	caches.clear()
 	tools.clear()
 	guest_kits.clear()
+	vitals.reset()
 	hotbar.clear()
 	hotbar.resize(HOTBAR_SLOTS)
 	hotbar.fill(&"")

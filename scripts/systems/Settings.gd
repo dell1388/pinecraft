@@ -34,6 +34,7 @@ const DEFAULTS := {
 	&"manual_gearbox": false,
 	&"toggle_sprint": false,
 	&"third_person": false,
+	&"drive_first_person": false,
 	# Video
 	&"fullscreen": false,
 	&"vsync": true,
@@ -83,6 +84,7 @@ const NOTES := {
 	&"toggle_sprint": "true: tap sprint to run until you tap it again or stop. false: hold it",
 	&"manual_gearbox": "true: trucks change gear only when you do (gear up / gear down keys). false: automatic",
 	&"third_person": "true: on foot, look over his shoulder instead of out of his eyes (camera-view key)",
+	&"drive_first_person": "true: drive looking out of the cab instead of from behind (camera-view key, driving)",
 	&"fullscreen": "true for fullscreen",
 	&"vsync": "true to sync to the monitor",
 	&"render_scale": "3D resolution as a share of the window, 0.5 to 1.0",

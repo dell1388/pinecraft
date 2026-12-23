@@ -18,6 +18,7 @@ const STORE_POSITION := Vector3(185, 0, 52)
 ## the dealer, machines at the works.
 const DEALER_POSITION := Vector3(125, 0, 105)
 const WORKS_POSITION := Vector3(232, 0, 100)
+const GROCERY_POSITION := Vector3(290, 0, 60)
 ## Out on its own in a taiga valley west of the north road, clear of
 ## everything else, and drawn out north to south into a long oval.
 const QUARRY_CENTRE := Vector3(-360, 0, -680)
@@ -76,6 +77,7 @@ var hauler: Hauler
 var summit_store: Store
 var dealer_store: Store
 var works_store: Store
+var grocery_store: Store
 const SUMMIT_STORE := "Summit Outfitters"
 ## One field per species, each keeping its own ring or patch stocked.
 var tree_fields: Array[ResourceField] = []
@@ -277,6 +279,8 @@ func _ready() -> void:
 	await _detail("Setting up the sky, the sun and the sea")
 	_build_environment()
 	await _build_terrain()
+	Climate.terrain = terrain
+	Climate.sun = sun
 	_lap("terrain")
 	await _stage(LOAD_STAGES[1][0], LOAD_STAGES[1][1])
 	await _detail("Scattering rocks, grass and flowers over the land")
@@ -652,6 +656,7 @@ func _build_terrain() -> void:
 	terrain.reserve_site(Vector3(STORE_POSITION.x, NAN, STORE_POSITION.z), 20.0)
 	terrain.reserve_site(Vector3(DEALER_POSITION.x, NAN, DEALER_POSITION.z), 17.0)
 	terrain.reserve_site(Vector3(WORKS_POSITION.x, NAN, WORKS_POSITION.z), 17.0)
+	terrain.reserve_site(Vector3(GROCERY_POSITION.x, NAN, GROCERY_POSITION.z), 17.0)
 	terrain.driveways = [
 		{"name": "Sell Yard", "centre": DEPOT_POSITION, "radius": 14.0,
 			"door": DEPOT_POSITION + Vector3(-8.0, 0, 0)},
@@ -661,6 +666,8 @@ func _build_terrain() -> void:
 			"door": DEALER_POSITION + Vector3(0, 0, -11.0)},
 		{"name": "Machine Works", "centre": WORKS_POSITION, "radius": 17.0,
 			"door": WORKS_POSITION + Vector3(0, 0, -11.0)},
+		{"name": "Grocery", "centre": GROCERY_POSITION, "radius": 17.0,
+			"door": GROCERY_POSITION + Vector3(0, 0, -11.0)},
 	]
 	# Kept clear for the demo lines, whether or not they are switched on.
 	terrain.reserve_site(Vector3(SHOWCASE_POSITION.x, SHOWCASE_GROUND, SHOWCASE_POSITION.z - 4.0), 30.0)
@@ -1718,6 +1725,7 @@ func _build_ostars_places() -> void:
 	store = _ostars_shop("Store", &"general", "store")
 	dealer_store = _ostars_shop("Dealer", &"dealer", "dealer")
 	works_store = _ostars_shop("Works", &"works", "works")
+	grocery_store = _ostars_shop("Grocery", &"grocery", "grocery")
 	summit_store = _ostars_shop("SummitStore", &"summit", "summit")
 	var pine: Dictionary = {}
 	for kind in SPECIES:
@@ -2079,6 +2087,7 @@ func _build_store() -> void:
 	add_child(store)
 	dealer_store = _town_shop("Dealer", &"dealer", DEALER_POSITION)
 	works_store = _town_shop("Works", &"works", WORKS_POSITION)
+	grocery_store = _town_shop("Grocery", &"grocery", GROCERY_POSITION)
 	# The buildings have their own signs now; floating names are optional.
 	if Settings.flag(&"show_labels"):
 		Nameplate.landmark(store, "STORE", 6.0)
@@ -2097,7 +2106,7 @@ func _town_shop(node_name: String, id: StringName, at: Vector3) -> Store:
 ## Every shop in the world.
 func all_stores() -> Array[Store]:
 	var out: Array[Store] = []
-	for s in [store, dealer_store, works_store, summit_store]:
+	for s in [store, dealer_store, works_store, grocery_store, summit_store]:
 		if s != null:
 			out.append(s)
 	return out
@@ -2273,6 +2282,8 @@ func compass_markers() -> Array[Dictionary]:
 			return dealer_store.global_position if dealer_store != null else null},
 		{"name": "Machine Works", "color": Color(0.95, 0.6, 0.35), "where": func():
 			return works_store.global_position if works_store != null else null},
+		{"name": "Grocery", "color": Color(0.95, 0.45, 0.4), "where": func():
+			return grocery_store.global_position if grocery_store != null else null},
 		{"name": "Summit Outfitters", "color": Color(0.7, 0.62, 1.0), "where": func():
 			return summit_store.global_position if summit_store != null else null},
 		{"name": "Quarry", "color": Color(0.80, 0.70, 0.62), "where": func():
