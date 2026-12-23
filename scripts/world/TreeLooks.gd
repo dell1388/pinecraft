@@ -1092,6 +1092,15 @@ void fragment() {
 		float k = inversesqrt(max(max(dot(tx, tx), dot(ty, ty)), 1e-12));
 		NORMAL = normalize(tx * k * bump.x - ty * k * bump.y + NORMAL * bump.z);
 	}
+	if (v_what < 0.75 && textured > 0.5) {
+		// Under a crown (its leaves, and the leafy skin they hang on) the light comes down through the leaves: they take it
+		// from the sky's side, not from the dark ground they look at.
+		vec3 up = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
+		float under = max(0.0, -dot(NORMAL, up));
+		NORMAL = normalize(NORMAL + up * under * 1.35);
+		// (Their colour is darkened there already, for the crown seen from afar.)
+		c = min(c * (vec3(1.0) + vec3(7.5, 5.5, 2.0) * under), vec3(0.9));
+	}
 	ALBEDO = c;
 	ALPHA = leaf > 0.5 ? shape : 1.0;
 	ALPHA_SCISSOR_THRESHOLD = 0.45;

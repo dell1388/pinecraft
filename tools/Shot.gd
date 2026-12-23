@@ -2051,3 +2051,106 @@ func _draw_now(name: String, from := Vector3.INF, to := Vector3.ZERO) -> void:
 	print("saved ", name)
 	if cam != null:
 		cam.queue_free()
+
+## Round the Three Steps map (--map=steps): --only=03,07 for some of them.
+## Each: name, from x, z, metres over the ground or water, at x, z, metres over.
+const STEPS_VIEWS := [
+	["01-above-south", 100, 3000, 1900, 0, 250, 0],
+	["02-above-lakes", -700, 1900, 620, 420, -500, 0],
+	["03-top-falls", 326, -1058, 7, 333, -1172, 14],
+	["04-top-falls-bridge", 270, -915, 22, 335, -1150, 6],
+	["05-low-falls", 262, 722, 7, 330, 676, 5],
+	["06-over-the-lip", 365, -1260, 12, 318, -1090, -20],
+	["07-high-lake", 420, -1290, 75, 250, -1800, 0],
+	["08-middle-lake", 560, 480, 75, 800, -450, 0],
+	["09-mill-isle", 500, -335, 14, 720, -215, 6],
+	["10-low-lake", -120, 760, 60, -620, 1080, 0],
+	["11-armsmeet", 45, 235, 22, -100, 345, 0],
+	["12-frostpan", -480, -2010, 45, -670, -2140, 0],
+	["13-watchman", 1190, -860, 45, 1500, -1350, 40],
+	["14-redrock", 1950, 1250, 60, 2140, 960, 0],
+	["15-bogs", -1600, 1260, 28, -1870, 1520, 0],
+	["16-ashmouth", 860, 1560, 40, 1200, 1950, 90],
+	["17-westfarm", -1250, -200, 25, -1420, -60, 0],
+	["18-home", 150, 210, 45, -20, -20, 0],
+	["19-redcut", 1800, 445, 9, 1990, 350, 3],
+]
+
+func shot_steps() -> void:
+	Settings.set_value(&"moving_sun", true, false)
+	Economy.day_time = fposmod(float(args.get("hours", "10")) - 6.0, 24.0) / 24.0 * Economy.day_length()
+	var land := world.terrain
+	world.player.set_physics_process(false)
+	for v in STEPS_VIEWS:
+		if args.has("only") and not String(args["only"]).split(",").has(String(v[0]).left(2)):
+			continue
+		var from := Vector3(v[1], 0, v[2])
+		from.y = maxf(land.height_at(from.x, from.z), land.lake_level(from.x, from.z)) + float(v[3])
+		var at := Vector3(v[4], 0, v[5])
+		at.y = maxf(land.height_at(at.x, at.z), land.lake_level(at.x, at.z)) + float(v[6])
+		world.player.global_position = from + Vector3.UP * 2.0
+		world.player.camera.far = 7000.0
+		world.environment.fog_enabled = float(v[3]) < 300.0
+		await look(from, at)
+		for i in 60:
+			await get_tree().process_frame
+		await snap(v[0])
+
+## What the Three Steps map came out as, in words (headless is enough).
+func shot_stepsreport() -> void:
+	var land := world.terrain
+	print("works ", land.works_done.keys(), " caves ", land.caves.size(), " found ", land.found_sites)
+	print("tracks ", world.races.tracks.map(func(q): return q.place_name))
+	for b in land.bridges:
+		var ends := land.bridge_ends(b)
+		print("bridge %s to %s, %d m" % [ends[0].snapped(Vector3.ONE * 0.1), ends[1].snapped(Vector3.ONE * 0.1), int(b.span)])
+	for road in land.road_paths:
+		var line := ""
+		for k in range(0, road.path.size(), maxi(1, road.path.size() / 24)):
+			line += "%d,%d " % [road.path[k].x, road.path[k].z]
+		var turned := 0.0
+		var worst := 0.0
+		var where := Vector3.ZERO
+		var way: Array = road.path
+		for k in range(1, way.size() - 1):
+			turned = turned * 0.965 + (way[k] - way[k - 1]).signed_angle_to(way[k + 1] - way[k], Vector3.UP)
+			if absf(turned) > worst:
+				worst = absf(turned)
+				where = way[k]
+		print("road %s%d m, worst turn %d deg at %d, %d" % [line, int(land._path_length(way)), int(rad_to_deg(worst)), where.x, where.z])
+	land.map_image().save_png("user://steps_map.png")
+
+## Three Steps, played a little: a swim in the Middle Lake, a truck parked on
+## the bridge over it and one in it.
+func shot_stepsplay() -> void:
+	var land := world.terrain
+	var p := world.player
+	p.global_position = Vector3(720, ThreeSteps.MIDDLE_LAKE + 1.0, 60)
+	for i in 240:
+		await get_tree().physics_frame
+	print("swimmer at %.2f (lake %.2f, bed %.2f), swimming %s" % [p.global_position.y, land.water_surface(p.global_position.x, p.global_position.z),
+		land.height_at(p.global_position.x, p.global_position.z), p.swimming()])
+	for spot in [["bridge", Vector3(876, 9, -200.8)], ["lake", Vector3(720, 0, 60)]]:
+		var v := Hauler.new()
+		v.setup(world.manager, 0, &"pickup")
+		v.terrain = land
+		world.add_child(v)
+		v.global_position = spot[1] + Vector3.UP * (land.lake_level(spot[1].x, spot[1].z) + 1.0)
+		world.drive(v)
+		for i in 400:
+			await get_tree().physics_frame
+		print("truck on the %s: at %.2f, engine under water %s" % [spot[0], v.global_position.y, v.flooded()])
+
+## Milliseconds a frame, standing at home and looking round (in a window).
+func shot_fps() -> void:
+	world.player.global_position = world.terrain.place(Vector3(20, 0, 70), 1.0)
+	for i in 200:
+		await get_tree().process_frame
+	for turn in 4:
+		world.player.rotation.y = turn * PI / 2.0
+		for i in 40:
+			await get_tree().process_frame
+		var from := Time.get_ticks_usec()
+		for i in 200:
+			await get_tree().process_frame
+		print("fps: facing %d: %.2f ms a frame" % [turn * 90, float(Time.get_ticks_usec() - from) / 200000.0])

@@ -82,6 +82,9 @@ func _run_all() -> void:
 	await _test(&"a mixed wood far off: each species its own stand-in", test_mixed_stand_ins)
 	await _test(&"ostars: each save remembers its map", test_ostars_save_map)
 	await _test(&"ostars: roads from home to the town and every trader", test_ostars_roads)
+	await _test(&"steps: the land, its lakes and its falls are where they were drawn", test_steps_land)
+	await _test(&"steps: raised water is water, over its own bed and nowhere else", test_steps_water)
+	await _test(&"steps: roads reach every shop and trader, tracks lie on open ground", test_steps_roads)
 	await _test(&"ostars: ore by hardness, the best in the hardest country", test_ostars_ore)
 	await _test(&"traders: each has a model, a tool or a chair, and pivots", test_trader_models)
 	await _test(&"traders: each yard buys only its own goods", test_trader_yards)
@@ -8353,6 +8356,108 @@ func test_tnt_chain() -> void:
 	done()
 
 # --- Ostars -------------------------------------------------------------------
+
+## Three Steps: each lake at its own level, lower than the last, and what the
+## script says about the land true of the file it came with.
+func test_steps_land() -> void:
+	var o := ThreeSteps.new()
+	check_eq(o.heights.size(), ThreeSteps.SIDE * ThreeSteps.SIDE, "the land file's size")
+	var home: Array = o.sample(0.0, 0.0)
+	check(float(home[1]) > 0.5 and float(home[1]) < 10.0, "home is not low dry ground (%.1f)" % float(home[1]))
+	check_eq(int(home[0]), Terrain.Biome.WOODLAND, "home is not in the meadows")
+	for corner in [Vector2(2950, 2950), Vector2(-2950, -2950), Vector2(2950, -2950), Vector2(-2950, 2950)]:
+		check(float(o.sample(corner.x, corner.y)[1]) < -3.0, "the map's corner %s is not sea" % corner)
+	for lake in [[Vector2(250, -1750), ThreeSteps.HIGH_LAKE], [Vector2(720, 0), ThreeSteps.MIDDLE_LAKE]]:
+		var i := ThreeSteps._index(lake[0].x, lake[0].y)
+		check_near(o.water[i], lake[1], 0.05, "the lake's level at %s" % lake[0])
+		check(o.heights[i] < o.water[i] - 0.4, "the lake at %s is dry" % lake[0])
+	check(float(o.sample(-600, 950)[1]) < -0.4, "the Low Lake is dry")
+	for isle in [Vector2(330, -1660), Vector2(700, -250)]:
+		var i := ThreeSteps._index(isle.x, isle.y)
+		check(o.heights[i] > o.water[i] + 0.3, "the island at %s is under water" % isle)
+	# Over each fall the water stands at the level the script has for it, and
+	# below it at the other.
+	for f in ThreeSteps.FALLS:
+		var above: Vector2 = f.at - f.flow * 14.0
+		var below: Vector2 = f.at + f.flow * 14.0
+		check_near(o.water[ThreeSteps._index(above.x, above.y)], f.top, 0.3, "the water over %s" % f.name)
+		check_near(o.water[ThreeSteps._index(below.x, below.y)], f.foot, 0.3, "the water under %s" % f.name)
+	check_eq(int(o.sample(-650, -2130)[0]), Terrain.Biome.ICE, "Frostpan is not ice")
+	check_eq(int(o.sample(2150, 150)[0]), Terrain.Biome.DESERT, "Redrock is not desert")
+	check_eq(int(o.sample(-1850, 1650)[0]), Terrain.Biome.SWAMP, "the Bogs are not swamp")
+	var c: Vector2 = ThreeSteps.VOLCANO.centre
+	var rim: float = o.sample(c.x + 66.0, c.y)[1]
+	var pit: float = o.sample(c.x, c.y)[1]
+	check(rim > 150.0 and pit < ThreeSteps.lava_level() and ThreeSteps.lava_level() < rim,
+		"Ashmouth's lava is not in its crater (floor %.0f, lava %.0f, rim %.0f)" % [pit, ThreeSteps.lava_level(), rim])
+	for i in range(0, o._region.size(), 997):
+		if o._region[i] >= ThreeSteps.REGIONS.size():
+			check(false, "region %d has no name" % o._region[i])
+			break
+	done()
+
+## The raised lakes and rivers never end in the air, are drawn at their own
+## level, and are only wet where the ground is under them.
+func test_steps_water() -> void:
+	var o := ThreeSteps.new()
+	var side := ThreeSteps.SIDE
+	var spills := 0
+	for iz in range(1, side - 1):
+		for ix in range(1, side - 1):
+			var i := iz * side + ix
+			if o.water[i] < ThreeSteps.NONE or o.heights[i] >= o.water[i]:
+				continue
+			for n in [i - 1, i + 1, i - side, i + side]:
+				if o.water[n] < ThreeSteps.NONE:
+					spills += 1
+	check_eq(spills, 0, "places where a lake stops short of its shore")
+	var land := Terrain.new()
+	o.configure(land)
+	land._cells = side - 1
+	land._heights = o.heights
+	check_near(land.water_surface(720, 0), ThreeSteps.MIDDLE_LAKE, 0.05, "the Middle Lake's surface")
+	check(land.water_depth(720, 0) > 0.4, "the Middle Lake has no depth")
+	check_near(land.water_surface(0, 0), 0.0, 0.001, "water over the plot")
+	check_eq(land.water_depth(0, 0), 0.0, "the plot is wet")
+	var sheet := PackedVector3Array()
+	land._standing_into(sheet)
+	check(sheet.size() > 30000 and sheet.size() % 3 == 0, "the lakes are drawn with %d corners" % sheet.size())
+	var odd := 0
+	for i in range(0, sheet.size(), 3):
+		var low := minf(sheet[i].y, minf(sheet[i + 1].y, sheet[i + 2].y))
+		var high := maxf(sheet[i].y, maxf(sheet[i + 1].y, sheet[i + 2].y))
+		odd += int(high - low > Terrain.FALL_STEP or high > ThreeSteps.HIGH_LAKE + 0.1 or low <= 0.0)
+	check_eq(odd, 0, "pieces of water standing on end or off their level")
+	land.free()
+	done()
+
+func test_steps_roads() -> void:
+	check_eq(WorldMap.valid("steps"), WorldMap.STEPS, "steps is not a map")
+	var o := ThreeSteps.new()
+	var lines: Array = []
+	for road in ThreeSteps.roads():
+		lines.append(road.route if road is Dictionary else road)
+	check_eq(lines[0][0], Vector3(0, 0, 52), "no road from the plot")
+	for key in ThreeSteps.SITES:
+		var at: Array = ThreeSteps.SITES[key]
+		check(float(o.sample(at[0], at[1])[1]) > maxf(0.0, o.water[ThreeSteps._index(at[0], at[1])]) + 0.5, "%s is in the water" % key)
+		var nearest := INF
+		for line: Array in lines:
+			for i in line.size() - 1:
+				var p := Geometry2D.get_closest_point_to_segment(Vector2(at[0], at[1]),
+					Vector2(line[i].x, line[i].z), Vector2(line[i + 1].x, line[i + 1].z))
+				nearest = minf(nearest, p.distance_to(Vector2(at[0], at[1])))
+		check(nearest > float(at[2]) + 5.0 and nearest < 150.0, "%s is %.0f m from a road" % [key, nearest])
+	var tracks := 0
+	for w in ThreeSteps.WORKS:
+		if not w.has("race"):
+			continue
+		tracks += 1
+		for p: Vector2 in w.points:
+			var h: float = o.sample(p.x, p.y)[1]
+			check(h > maxf(0.0, o.water[ThreeSteps._index(p.x, p.y)]) + 0.1, "%s runs through water at %s" % [w.name, p])
+	check_eq(tracks, 5, "race tracks")
+	done()
 
 ## The second map is drawn, not rolled: the places on it are where it says.
 func test_ostars_land() -> void:

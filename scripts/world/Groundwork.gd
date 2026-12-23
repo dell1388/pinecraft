@@ -147,7 +147,7 @@ func _find(w: Dictionary) -> Variant:
 	if best == null:
 		return null
 	var at: Vector3 = best
-	at.y = maxf(Terrain.WATER_LEVEL + 0.6, snappedf(_mean(at, reach), 0.25))
+	at.y = maxf(t.lake_level(at.x, at.z) + 0.6, snappedf(_mean(at, reach), 0.25))
 	return at
 
 func _mean(p: Vector3, radius: float) -> float:
@@ -177,7 +177,7 @@ func _score(p: Vector3, reach: float, w: Dictionary) -> float:
 				return -INF
 			if ring < 0.0:
 				continue
-			if h < Terrain.WATER_LEVEL + 0.4 or not t._feature_at(x, z).is_empty():
+			if h < t.lake_level(x, z) + 0.4 or not t._feature_at(x, z).is_empty():
 				return -INF
 			lo = minf(lo, h)
 			hi = maxf(hi, h)

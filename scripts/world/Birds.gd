@@ -134,7 +134,7 @@ func _ground(x: float, z: float) -> float:
 	if terrain == null:
 		return 0.0
 	var h := terrain.height_at(x, z)
-	return maxf(h if not is_nan(h) else 0.0, Terrain.WATER_LEVEL)
+	return maxf(h if not is_nan(h) else 0.0, terrain.lake_level(x, z))
 
 ## Microseconds spent this frame (read by the perf harness).
 static var spent_usec: int = 0

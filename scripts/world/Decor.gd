@@ -259,7 +259,7 @@ func _tile_row(state: Dictionary, cz: int) -> void:
 		var z0 := -half + float(iz) * Terrain.CELL
 		var centre := Vector3(x0 + Terrain.CELL * 0.5, 0, z0 + Terrain.CELL * 0.5)
 		# Open water between the islands: nothing grows there.
-		if terrain.height_at(centre.x, centre.z) < Terrain.WATER_LEVEL - 1.8:
+		if terrain.height_at(centre.x, centre.z) < terrain.lake_level(centre.x, centre.z) - 1.8:
 			continue
 		var biome := terrain.biome_at(centre.x, centre.z)
 		if not _clear(centre.x, centre.z, 4.0):
@@ -273,7 +273,7 @@ func _tile_row(state: Dictionary, cz: int) -> void:
 				if kind == "lily":
 					if depth < 0.15 or depth > 1.6:
 						continue
-					p.y = Terrain.WATER_LEVEL + 0.01
+					p.y = terrain.lake_level(p.x, p.z) + 0.01
 				else:
 					if depth > 0.0 and kind != "reeds":
 						continue

@@ -100,7 +100,7 @@ func _build_road(path: Array, style: String, profile: PackedFloat32Array = Packe
 		var ground := terrain.height_at(p.x, p.z)
 		# Over water the bridge deck carries the road; the surface stops at
 		# either end of it.
-		var wet := ground < Terrain.WATER_LEVEL - 0.05 and not dirt
+		var wet := ground < terrain.lake_level(p.x, p.z) - 0.05 and not dirt
 		# No road across the player's land: it stops at the edge of the plot.
 		var kept_clear := terrain.in_clear_zone(p.x, p.z, half + verge + 0.5)
 		var section: Array = []
