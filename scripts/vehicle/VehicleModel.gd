@@ -251,6 +251,7 @@ static func _smoke(at: Vector3) -> CPUParticles3D:
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.albedo_texture = _puff()
 	m.vertex_color_use_as_albedo = true
 	q.material = m
 	p.mesh = q
@@ -270,6 +271,20 @@ static func _smoke(at: Vector3) -> CPUParticles3D:
 	ramp.set_color(1, Color(0.25, 0.25, 0.25, 0.0))
 	p.color_ramp = ramp
 	return p
+
+## A soft round puff, so smoke has no corners.
+static func _puff() -> Texture2D:
+	var fade := Gradient.new()
+	fade.set_color(0, Color.WHITE)
+	fade.set_color(1, Color(1, 1, 1, 0))
+	var t := GradientTexture2D.new()
+	t.gradient = fade
+	t.width = 32
+	t.height = 32
+	t.fill = GradientTexture2D.FILL_RADIAL
+	t.fill_from = Vector2(0.5, 0.5)
+	t.fill_to = Vector2(1.0, 0.5)
+	return t
 
 static func _trailer(v: Hauler, g: Greeble) -> void:
 	var size := v.body_size
