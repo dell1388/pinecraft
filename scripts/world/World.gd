@@ -57,6 +57,9 @@ const AUTOSAVE_SECONDS := 60.0
 ## Sky light outdoors. Kept low enough that a grey rock still reads as grey in
 ## full sun rather than bleaching to white.
 const OUTDOOR_AMBIENT := 0.6
+## The same with shaders on, under the film-like curve, and the sun there.
+const GOLDEN_AMBIENT := 0.8
+const SUN_ENERGY := 2.3
 const STARTING_MONEY := 250
 
 @export var tree_count: int = int(Balance.num("world.tree_count", 14000.0))
@@ -2562,7 +2565,7 @@ func _apply_all_settings() -> void:
 	cam.far = reach
 	# Clear air most of the way out, then haze thick enough that the far
 	# plane is lost in it, never a hard edge.
-	environment.fog_depth_begin = reach * 0.6
+	environment.fog_depth_begin = reach * (0.18 if Settings.flag(&"shaders") else 0.6)
 	environment.fog_depth_end = reach * 0.98
 	# The far woods are drawn out to the view distance and no further.
 	ResourceField.impostor_range = reach
@@ -2593,6 +2596,16 @@ func _apply_all_settings() -> void:
 ## Off: the plain sky and hard shadows, as before.
 func _set_fancy_lighting(on: bool) -> void:
 	_fancy_sky = on
+	# Golden light: a strong warm sun against a cool sky, on a film-like curve
+	# that keeps the colour in the bright parts. Off: the plain flat response.
+	var env := environment
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES if on else Environment.TONE_MAPPER_LINEAR
+	env.tonemap_exposure = 1.0 if on else 0.92
+	env.tonemap_white = 6.0 if on else 1.0
+	env.adjustment_saturation = 1.06 if on else 1.18
+	env.ssao_intensity = 2.4 if on else 1.6
+	env.fog_depth_curve = 1.9 if on else 1.6
+	env.fog_aerial_perspective = 0.05 if on else 0.15
 	if on and _shader_sky == null:
 		_shader_sky = Atmosphere.sky_material()
 	environment.sky.sky_material = _shader_sky if on else _sky
@@ -2652,7 +2665,9 @@ func _update_sun() -> void:
 		# either side, so dawn and dusk come and go smoothly.
 		var t := (h - 5.0) / 16.0
 		var arc := maxf(sin(t * PI), -0.35) if t > -0.25 and t < 1.25 else -0.35
-		elevation = arc * 64.0
+		# With shaders on the sun keeps low, as it does in the north country:
+		# long shadows and gold light most of the day.
+		elevation = arc * (42.0 if _fancy_sky else 64.0)
 		azimuth = lerpf(-110.0, 110.0, clampf(t, 0.0, 1.0))
 	var height := sin(deg_to_rad(elevation))
 	daylight = smoothstep(-0.10, 0.30, height)
@@ -2666,7 +2681,7 @@ func _update_sun() -> void:
 	if _fancy_sky:
 		sun.light_color = Atmosphere.sun_colour(height)
 		# Low sun: less of it gets through the air.
-		sun.light_energy = lerpf(0.0, 1.3, daylight) * lerpf(0.7, 1.0, smoothstep(0.0, 0.35, height))
+		sun.light_energy = lerpf(0.0, SUN_ENERGY if _fancy_sky else 1.3, daylight) * lerpf(0.6 if _fancy_sky else 0.7, 1.0, smoothstep(0.0, 0.35, height))
 	else:
 		sun.light_color = Color(1.0, 0.62, 0.42).lerp(Color(1.0, 0.96, 0.88), smoothstep(0.05, 0.4, height))
 		sun.light_energy = lerpf(0.0, 1.3, daylight)
@@ -2721,7 +2736,9 @@ func _paint_sky(day: float, dark: float) -> void:
 	var haze := NIGHT_HAZE.lerp(DAY_HAZE, day).lerp(DUSK_HORIZON.darkened(0.2), dusk * 0.4)
 	_sky.ground_bottom_color = haze
 	_sky.ground_horizon_color = haze
-	_haze = haze
+	# With shaders on the haze is the shader sky's own horizon.
+	if not _fancy_sky:
+		_haze = haze
 
 var _haze: Color = DAY_HAZE
 
@@ -2733,7 +2750,7 @@ func _no_lamp_haze(n: Node) -> void:
 ## The light from all round, outdoors, with the shader sky: the colour the
 ## plain sky gave by day, warmer at dawn and dusk, moonlit blue at night.
 static func outdoor_ambient(day: float, dusk: float) -> Color:
-	var noon := Color(0.50, 0.64, 0.82)
+	var noon := Color(0.54, 0.62, 0.74)
 	var golden := Color(0.78, 0.56, 0.48)
 	var moonlit := Color(0.16, 0.20, 0.34)
 	return moonlit.lerp(noon.lerp(golden, dusk), day)
@@ -2783,7 +2800,7 @@ func _update_underground(delta: float) -> void:
 	if underground > 0.02:
 		environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		environment.ambient_light_color = Color(0.62, 0.70, 0.80).lerp(Color(0.34, 0.32, 0.42), underground)
-		environment.ambient_light_energy = lerpf(OUTDOOR_AMBIENT, 1.1, underground)
+		environment.ambient_light_energy = lerpf(GOLDEN_AMBIENT if _fancy_sky else OUTDOOR_AMBIENT, 1.4 if _fancy_sky else 1.1, underground)
 		# Without this the "colour" ambient is still mostly the (dimmed) sky.
 		environment.ambient_light_sky_contribution = 1.0 - underground
 	else:
@@ -2796,7 +2813,7 @@ func _update_underground(delta: float) -> void:
 			environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 			environment.ambient_light_sky_contribution = 0.0
 			environment.ambient_light_color = outdoor_ambient(daylight, _twilight)
-			environment.ambient_light_energy = OUTDOOR_AMBIENT
+			environment.ambient_light_energy = GOLDEN_AMBIENT * lerpf(1.0, 5.0, night)
 		else:
 			environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 			# The night sky lights little, so the ambient is lifted a touch to

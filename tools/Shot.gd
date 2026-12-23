@@ -1768,6 +1768,82 @@ func shot_races() -> void:
 		await get_tree().physics_frame
 	await snap("racing")
 
+
+## The land itself, from the same spots at the same hours every time, for
+## before-and-after pictures: --shot=land [--only=<name>].
+func shot_land() -> void:
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 0
+	world.hud.visible = false
+	world.player.visible = false
+	world.player.process_mode = Node.PROCESS_MODE_DISABLED
+	var land := world.terrain
+	if args.has("plain"):
+		Settings.set_value(&"shaders", false, false)
+		world._apply_all_settings()
+	for s in _land_spots():
+		if args.has("only") and not (String(args["only"]).split(",") as Array).has(s[0]):
+			continue
+		var from: Vector3 = s[1]
+		var at: Vector3 = s[2]
+		from.y += maxf(land.height_at(from.x, from.z), Terrain.WATER_LEVEL)
+		at.y += maxf(land.height_at(at.x, at.z), Terrain.WATER_LEVEL)
+		_set_hour(float(s[3]))
+		world.player.global_position = from
+		var cam := world.player.camera
+		cam.top_level = true
+		cam.global_transform = Transform3D(Basis(), from).looking_at(at, Vector3.UP)
+		world.grass.refresh()
+		world.grass.build_around(from)
+		for i in 150:
+			await get_tree().process_frame
+		_set_hour(float(s[3]))
+		world._sky_repaint = 0.0
+		for i in 12:
+			await get_tree().process_frame
+		# What the spot costs the graphics card, over a second or so.
+		var view := get_viewport().get_viewport_rid()
+		RenderingServer.viewport_set_measure_render_time(view, true)
+		var gpu := 0.0
+		var cpu := 0.0
+		for i in 70:
+			await get_tree().process_frame
+			if i >= 10:
+				gpu += RenderingServer.viewport_get_measured_render_time_gpu(view) / 60.0
+				cpu += RenderingServer.viewport_get_measured_render_time_cpu(view) / 60.0
+		print("LAND %-8s gpu %.2f ms  cpu %.2f ms  %d draws  %dk tris" % [s[0], gpu, cpu,
+			int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
+			int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)) / 1000])
+		await snap("land_" + String(s[0]))
+
+func _set_hour(h: float) -> void:
+	Economy.day_time = fposmod(h - 6.0, 24.0) / 24.0 * Economy.day_length()
+
+## [name, from, towards, hour]: heights are above the ground there.
+func _land_spots() -> Array:
+	var out: Array = [
+		["meadow", Vector3(-20, 1.7, 150), Vector3(-160, 6, 300), 18.6],
+		["road", Vector3(150, 1.8, -70), Vector3(260, 1, -170), 9.0],
+		["noon", Vector3(-20, 1.8, 300), Vector3(60, 3, 470), 13.0],
+		["river", Vector3(-150, 3.0, 40), Vector3(-95, 0, 170), 17.5],
+		["dunes", Vector3(-560, 1.8, 640), Vector3(-640, 4, 540), 17.0],
+		["cliffs", Vector3(520, 6.0, -160), Vector3(690, 40, -400), 10.0],
+		["above", Vector3(0, 110, 520), Vector3(-60, 0, 100), 16.5],
+		["home", Vector3(60, 3.0, 120), Vector3(0, 2, 0), 18.0],
+	]
+	var works := world.terrain.works_done
+	for w in [["oasis", "Redsand Oasis", 40.0, 16.5], ["snow", "Ranger Station", 34.0, 9.5]]:
+		if works.has(w[1]):
+			var p: Vector3 = works[w[1]].at
+			var front := FrontierBuilder.way_in(world.terrain, works[w[1]]).rotated(Vector3.UP, 0.5)
+			p.y = 0.0
+			out.append([w[0], p + front * float(w[2]) + Vector3(0, 1.9, 0), p + Vector3(0, 1.5, 0), w[3]])
+	# The nearest sea, looking along the shore into the evening.
+	out.append(["shore", Vector3(-1010, 2.5, -90), Vector3(-1120, 0, -40), 19.6])
+	out.append(["sunset", Vector3(-150, 3.0, 40), Vector3(150, 6, 150), 20.4])
+	out.append(["night", Vector3(60, 3.0, 120), Vector3(0, 2, 0), 23.5])
+	return out
+
 ## The whole fleet parked on open ground, then somebody at the wheel of each
 ## closed cab: from the door side, and from the driver's own eyes.
 func shot_fleet() -> void:

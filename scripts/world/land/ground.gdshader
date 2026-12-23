@@ -1,0 +1,124 @@
+shader_type spatial;
+// The ground: painted earth over the land's own plates. The plates stay as
+// they are (you stand on what you see); only the light is worked out from the
+// smooth lie of the land, so the seams between them do not show.
+#include "res://scripts/world/land/ground.gdshaderinc"
+
+uniform sampler2D grass : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D dirt : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D sand : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D snow : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D rock : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D rock_red : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D grass_n : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D dirt_n : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D sand_n : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D snow_n : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D rock_n : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
+// 1 for a road's own strip: UV.x is then metres off its middle.
+uniform float road = 0.0;
+uniform float road_half = 4.8;
+
+varying vec3 w;
+varying vec3 flat_n;
+
+void vertex() {
+	w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	flat_n = normalize(mat3(MODEL_MATRIX) * NORMAL);
+}
+
+float lum(vec3 c) {
+	return dot(c, vec3(0.3, 0.6, 0.1));
+}
+
+// Over and over at several sizes, the small one fading with distance, and one
+// of them turned, so that the tiling does not show from near or far.
+vec3 two(sampler2D t, vec2 p, float far) {
+	const mat2 turn = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8));
+	vec3 near = mix(texture(t, p).rgb, texture(t, turn * p * 0.37 + 0.21).rgb, 0.45);
+	return far <= 0.0 ? near : mix(near, texture(t, turn * p * 0.083 + 0.4).rgb * 0.55 + textureLod(t, p * 0.02, 5.0).rgb * 0.45, far * 0.92);
+}
+
+vec3 smooth_normal(vec2 p) {
+	vec2 e = vec2(cell, 0.0);
+	float l = textureLod(heights, map_uv(p - e.xy), 0.0).r;
+	float r = textureLod(heights, map_uv(p + e.xy), 0.0).r;
+	float d = textureLod(heights, map_uv(p - e.yx), 0.0).r;
+	float u = textureLod(heights, map_uv(p + e.yx), 0.0).r;
+	return normalize(vec3(l - r, 2.0 * cell, d - u));
+}
+
+void fragment() {
+	vec2 p = w.xz;
+	float dist = length(VERTEX);
+	float far = smoothstep(30.0, 140.0, dist);
+	vec3 fn = normalize(flat_n);
+	vec3 sn = smooth_normal(p);
+	// Crags keep some of their facets; soft ground keeps none.
+	vec3 N = normalize(mix(sn, fn, road > 0.5 ? 0.3 : 0.10 + 0.22 * smoothstep(0.9, 0.6, fn.y)));
+	vec4 land = country(p);
+	vec3 paint = texture(painted, map_uv(p)).rgb;
+	float rough = texture(dirt, p / 19.0 + 0.3).g;
+
+	vec3 tint = meadow_tint(p, land);
+	vec3 g = two(grass, p / 3.1, far) * tint * 0.95;
+	float gold = dryness(p);
+	g = mix(g, vec3(lum(g)) * vec3(1.95, 1.42, 0.55), gold * 0.55 * (1.0 - land.a));
+	vec3 d = two(dirt, p / 2.7, far);
+	vec3 s = two(sand, p / 4.2, far) * 0.88;
+	vec3 white = two(snow, p / 5.0, far) * vec3(0.64, 0.68, 0.74);
+
+	vec3 tw = pow(abs(N), vec3(4.0));
+	tw /= tw.x + tw.y + tw.z;
+	vec3 r = texture(rock, w.zy / 6.0).rgb * tw.x + texture(rock, w.xz / 6.0).rgb * tw.y + texture(rock, w.xy / 6.0).rgb * tw.z;
+	vec3 rr = texture(rock_red, w.zy / 7.0).rgb * tw.x + texture(rock_red, w.xz / 7.0).rgb * tw.y + texture(rock_red, w.xy / 7.0).rgb * tw.z;
+	r = mix(r, rr, land.r);
+	// Beds in the rock, wavering.
+	r *= 0.82 + 0.36 * smoothstep(-0.4, 0.4, sin(w.y * 1.7 + rough * 9.0) * 0.5 + sin(w.y * 0.63 + textureLod(drift, p / 60.0, 0.0).r * 7.0));
+
+	float hs = max(land.r, paint.r * (1.0 - land.g)) + (lum(s) - 0.55) * 0.32;
+	float hn = land.g + (lum(white) - 0.7) * 0.16;
+	float is_sand = smoothstep(0.42, 0.58, hs);
+	float is_snow = smoothstep(0.42, 0.58, hn);
+	vec3 c = mix(g, s, is_sand);
+	vec3 nm = mix(texture(grass_n, p / 3.1).rgb, texture(sand_n, p / 4.2).rgb, is_sand);
+	c = mix(c, white, is_snow);
+	nm = mix(nm, texture(snow_n, p / 5.0).rgb, is_snow);
+
+	// Worn earth: yards, and the roads with a pair of ruts.
+	float wear = smoothstep(0.38, 0.62, paint.g + (lum(d) - 0.22) * 0.9 + (rough - 0.22) * 1.2 - 0.05) * (1.0 - is_sand * 0.6);
+	float rut = 0.0;
+	if (road > 0.5) {
+		float off = abs(UV.x);
+		wear = 1.0 - smoothstep(road_half - 0.6, road_half + 0.9, off + (rough - 0.22) * 4.0 + (lum(d) - 0.25) * 2.0);
+		rut = exp(-pow((off - road_half * 0.42) / 0.38, 2.0));
+	}
+	vec3 dd = d * mix(vec3(1.0), vec3(1.25, 1.02, 0.78), is_sand) * mix(1.0, 0.68, rut);
+	dd = mix(dd, white * 0.86 + dd * 0.10, is_snow * 0.75 * (1.0 - rut * 0.55));
+	if (road > 0.5) {
+		// Green down the middle of it, here and there.
+		float middle = 1.0 - smoothstep(0.1, 0.8, abs(UV.x) + (rough - 0.22) * 2.0);
+		dd = mix(dd, mix(g, s, is_sand), middle * 0.5 * (1.0 - is_snow) * smoothstep(0.45, 0.6, textureLod(drift, p / 43.0, 0.0).r));
+	}
+	c = mix(c, dd, wear);
+	nm = mix(nm, texture(dirt_n, p / 2.7).rgb, wear);
+
+	// Bare rock where it is steep.
+	float steep = smoothstep(0.80, 0.66, N.y + (lum(r) - 0.25) * 0.35 + (rough - 0.22) * 0.3) * (1.0 - road);
+	c = mix(c, r, steep);
+	nm = mix(nm, texture(rock_n, (tw.x > 0.5 ? w.zy : tw.z > 0.5 ? w.xy : w.xz) / 6.0).rgb, steep);
+	// Scorched ground, black glass and cinders.
+	c = mix(c, r * vec3(0.34, 0.29, 0.30), paint.b * (1.0 - is_snow));
+
+	float wet = smoothstep(0.65, 0.0, w.y) * (1.0 - is_snow) * step(0.02, paint.r + step(w.y, 0.0));
+	c *= mix(1.0, 0.58, wet);
+
+	vec3 t = normalize(cross(N, vec3(0.0, 0.0, 1.0)));
+	vec3 b = cross(N, t);
+	vec2 bump = (nm.xy * 2.0 - 1.0) * mix(0.85, 0.25, far);
+	vec3 q = normalize(-t * bump.x + b * bump.y + N);
+	NORMAL = normalize((VIEW_MATRIX * vec4(q, 0.0)).xyz);
+	ALBEDO = c;
+	ROUGHNESS = mix(mix(0.94, 0.62, is_snow * (1.0 - steep)), 0.5, wet * 0.8);
+	SPECULAR = 0.3;
+}

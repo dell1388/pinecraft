@@ -9,6 +9,11 @@ const STEPS := 48
 var spec: Dictionary = {}
 var _drawn_at: float = -1.0
 
+var _sheet: MeshInstance3D
+
+func set_fancy(on: bool) -> void:
+	_sheet.material_override = LandLook.material("water") if on else _look_water()
+
 func setup(p_spec: Dictionary) -> void:
 	spec = p_spec
 
@@ -44,7 +49,9 @@ func _ready() -> void:
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	mi.mesh = mesh
-	mi.material_override = _look_water()
+	_sheet = mi
+	add_to_group(LandLook.GROUP)
+	set_fancy(LandLook.on)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
 

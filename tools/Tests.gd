@@ -8684,11 +8684,47 @@ func test_shaders_switch() -> void:
 	land.set_fancy(false)
 	ChoppableTree.set_fancy(false)
 	check(land_mesh.material_override is StandardMaterial3D, "the ground kept its shader with shaders off")
+	check(land._water_mesh == null or land._water_mesh.material_override is StandardMaterial3D, "the sea kept its shader with shaders off")
+	land.set_fancy(true)
+	check(land._water_mesh == null or land._water_mesh.material_override is ShaderMaterial, "the sea has no shader with shaders on")
+	land.set_fancy(false)
 	# The leaves are cut out of cards, so a tree always has its shader: with
 	# shaders off it is the still, plain version of it.
 	check_eq(tree._merged.material_override, ChoppableTree.plain_material(), "the tree's material with shaders off")
 	check_near(float(ChoppableTree.plain_material().get_shader_parameter(&"fancy")), 0.0, 0.001, "wind and relief with shaders off")
 	ChoppableTree.set_fancy(true)
+	done()
+
+# --- The look of the land -------------------------------------------------------------
+
+## The map the ground shader reads is the land itself: the same heights and
+## biomes, point for point, so what is drawn fits what is stood on; and every
+## texture and model it needs is there, the models within their budget.
+func test_land_look() -> void:
+	_setup(false)
+	var land := _region_land()
+	world.add_child(land)
+	await step(2)
+	var map: Dictionary = land.look_map
+	check(not map.is_empty(), "no map for the ground shader")
+	if not map.is_empty():
+		var tall: Image = (map.heights as Texture2D).get_image()
+		var kinds: Image = (map.biomes as Texture2D).get_image()
+		var n := int(map.points)
+		check_eq(n, land._cells + 1, "points along the shader's map")
+		var wrong := 0
+		for k in range(0, n * n, 977):
+			var x := k % n
+			var z := k / n
+			if absf(tall.get_pixel(x, z).r - land._heights[k]) > 0.001 or roundi(kinds.get_pixel(x, z).r * 255.0) != land._biomes[k]:
+				wrong += 1
+		check_eq(wrong, 0, "points where the shader's map is not the land")
+	for name in ["grass", "dirt", "sand", "snow", "rock", "rock_red", "cloud", "tuft", "dry", "flowers", "bush"]:
+		check(LandLook.tex(name) != null, "no texture %s" % name)
+	for kind: String in Decor.DRESS:
+		for name: String in Decor.DRESS[kind][0]:
+			var mesh := LandLook.model(name)
+			check(mesh != null and mesh.surface_get_array_index_len(0) / 3 <= 1500, "model %s missing or over budget" % name)
 	done()
 
 ## Every sound with a recording in assets/sounds plays the recording, not the

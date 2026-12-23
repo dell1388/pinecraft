@@ -41,6 +41,25 @@ var _ice: bool = false
 
 func setup(p_terrain: Terrain) -> void:
 	terrain = p_terrain
+	add_to_group(LandLook.GROUP)
+
+## Shaders on: packed earth with a pair of ruts, worn into the ground beside
+## it. Off: the plain band.
+func set_fancy(on: bool) -> void:
+	for n in get_children():
+		if n.has_meta(&"half"):
+			_dress(n as MeshInstance3D, on)
+
+var _earth: Dictionary = {}         ## half width -> ground material
+
+func _dress(mi: MeshInstance3D, on: bool) -> void:
+	var half := float(mi.get_meta(&"half"))
+	if not on:
+		mi.material_override = Textures.material("road", 6.0)
+		return
+	if not _earth.has(half):
+		_earth[half] = LandLook.ground(terrain, half)
+	mi.material_override = _earth[half]
 
 func _ready() -> void:
 	if terrain == null:
@@ -146,11 +165,15 @@ func _quad_strip(verts: PackedVector3Array, uvs: PackedVector2Array, colors: Pac
 	if plain:
 		# One band, one colour, and a darker shoulder down each side.
 		var band := PLAIN_ICE if _ice else (PLAIN_DIRT if dirt else (PLAIN_TRACK if _track else PLAIN_ROAD))
-		_quad(verts, uvs, colors, a[1], a[2], b[2], b[1], Vector2(0, v0), Vector2(1, v0), Vector2(1, v1),
-			Vector2(0, v1), band)
+		# Across: metres off the middle, for the ground shader.
+		var h := HALF * (0.75 if dirt else 1.0)
+		_quad(verts, uvs, colors, a[1], a[2], b[2], b[1], Vector2(-h, v0), Vector2(h, v0), Vector2(h, v1),
+			Vector2(-h, v1), band)
 		for k in [0, 2]:
-			_quad(verts, uvs, colors, a[k], a[k + 1], b[k + 1], b[k], Vector2(0, v0), Vector2(0.02, v0),
-				Vector2(0.02, v1), Vector2(0, v1), band.darkened(0.18))
+			var u0 := -h - SHOULDER if k == 0 else h
+			var u1 := u0 + SHOULDER
+			_quad(verts, uvs, colors, a[k], a[k + 1], b[k + 1], b[k], Vector2(u0, v0), Vector2(u1, v0),
+				Vector2(u1, v1), Vector2(u0, v1), band.darkened(0.18))
 		return
 	for k in 3:
 		var u0 := 0.0
@@ -199,6 +222,9 @@ func _flush(verts: PackedVector3Array, uvs: PackedVector2Array, colors: PackedCo
 	mi.name = "Road"
 	mi.mesh = mesh
 	mi.material_override = ice_material() if _ice else (Textures.material("road", 6.0) if plain else material(dirt))
+	if plain and not _ice:
+		mi.set_meta(&"half", HALF * (0.75 if dirt else 1.0))
+		_dress(mi, LandLook.on)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
 	# Solid: what you drive and walk on is the road you see, not the ground a

@@ -23,42 +23,19 @@ uniform float night : hint_range(0.0, 1.0) = 0.0;
 uniform vec3 haze_color : source_color = vec3(0.62, 0.78, 0.92);
 uniform float cloud_cover : hint_range(0.0, 1.0) = 0.42;
 uniform vec2 cloud_offset = vec2(0.0);
-
-// Whole-number arithmetic, not the usual fract(sin()): that one blows a
-// rounding difference up into a different answer, and some graphics cards
-// round hash2(i + 1) here and hash2(i) in the next cell differently, which
-// cut the clouds along the cells' edges in hard straight lines.
-float hash2(vec2 p) {
-	uvec2 q = uvec2(ivec2(floor(p + 0.5))) * uvec2(1597334673u, 3812015801u);
-	uint n = (q.x ^ q.y) * 1597334673u;
-	n = (n ^ (n >> 15u)) * 2246822519u;
-	return float((n ^ (n >> 13u)) >> 8u) / 16777215.0;
-}
+uniform sampler2D clouds : repeat_enable, filter_linear_mipmap;
 
 float hash3(vec3 p) {
 	return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453);
 }
 
-float noise2(vec2 p) {
-	vec2 i = floor(p);
-	vec2 f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(hash2(i), hash2(i + vec2(1.0, 0.0)), f.x),
-		mix(hash2(i + vec2(0.0, 1.0)), hash2(i + vec2(1.0, 1.0)), f.x), f.y);
+float puffs(vec2 p) {
+	return texture(clouds, p * 0.11).r * 0.7 + texture(clouds, p * 0.31 + 0.4).r * 0.3;
 }
 
-float fbm(vec2 p) {
-	float a = 0.5;
-	float s = 0.0;
-	for (int i = 0; i < 5; i++) {
-		s += a * noise2(p);
-		p = p * 2.03 + vec2(17.0, 9.0);
-		a *= 0.5;
-	}
-	return s;
-}
-
-// The sky's own colour in direction d, before sun, clouds and stars.
+// The sky's own colour in direction d, before sun, clouds and stars: deep
+// blue overhead, down through a clear blue to a band of warm haze, which is
+// widest with the sun low.
 vec3 base_sky(vec3 d, vec3 s) {
 	float up = clamp(d.y, 0.0, 1.0);
 	vec2 dh = normalize(d.xz + vec2(1e-5, 0.0));
@@ -67,23 +44,16 @@ vec3 base_sky(vec3 d, vec3 s) {
 	// graphics cards - a column of NaN pixels the bloom turned into balls.
 	float toward = clamp(dot(dh, sh) * 0.5 + 0.5, 0.0, 1.0);
 
-	vec3 zen_day = vec3(0.13, 0.36, 0.84);
-	vec3 hor_day = vec3(0.60, 0.78, 0.95);
-	vec3 zen_dusk = vec3(0.12, 0.20, 0.46);
-	vec3 hor_sun = vec3(1.0, 0.48, 0.18);
-	vec3 hor_away = vec3(0.46, 0.40, 0.62);
-	vec3 zen_night = vec3(0.006, 0.010, 0.030);
-	vec3 hor_night = vec3(0.025, 0.040, 0.085);
-
-	vec3 hor_dusk = mix(hor_away, hor_sun, pow(toward, 3.0));
-	vec3 zen = mix(zen_night, mix(zen_day, zen_dusk, dusk), day);
-	vec3 hor = mix(hor_night, mix(hor_day, hor_dusk, dusk), day);
-	// At either end of the day the colour stays low down, under a blue sky.
-	vec3 col = mix(zen, hor, pow(clamp(1.0 - up, 0.0, 1.0), mix(4.0, 6.5, dusk)));
+	vec3 top = mix(vec3(0.07, 0.19, 0.47), vec3(0.09, 0.16, 0.38), dusk);
+	vec3 mid = mix(vec3(0.27, 0.45, 0.72), vec3(0.42, 0.44, 0.62), dusk);
+	vec3 hor = mix(vec3(0.90, 0.78, 0.59), mix(vec3(0.72, 0.50, 0.50), vec3(1.0, 0.56, 0.24), pow(toward, 2.0)), dusk);
+	top = mix(vec3(0.006, 0.010, 0.030), top, day);
+	mid = mix(vec3(0.012, 0.020, 0.050), mid, day);
+	hor = mix(vec3(0.025, 0.040, 0.085), hor, day);
+	vec3 col = mix(hor, mid, smoothstep(0.0, mix(0.13, 0.24, dusk), up));
+	col = mix(col, top, smoothstep(0.06, 0.50, up));
 	// The glowing band low on the sun's side at either end of the day.
-	col += vec3(1.0, 0.32, 0.06) * exp(-up * 12.0) * pow(toward, 6.0) * dusk * mix(0.3, 0.6, day);
-	// Pink just above it, fading up into the blue.
-	col += vec3(0.9, 0.35, 0.45) * exp(-up * 4.0) * (1.0 - exp(-up * 14.0)) * pow(toward, 2.0) * dusk * 0.25;
+	col += vec3(1.0, 0.32, 0.06) * exp(-up * 12.0) * pow(toward, 6.0) * dusk * mix(0.3, 0.5, day);
 	return col;
 }
 
@@ -128,7 +98,7 @@ void sky() {
 			vec3 side = normalize(cross(m, vec3(0.0, 1.0, 0.0)));
 			vec3 upv = cross(side, m);
 			vec2 mp = vec2(dot(d - m, side), dot(d - m, upv)) * 400.0;
-			float seas = smoothstep(0.45, 0.75, noise2(mp * 0.9 + 3.0)) * 0.35;
+			float seas = smoothstep(0.45, 0.75, texture(clouds, mp * 0.02).r) * 0.35;
 			col = mix(col, vec3(0.92, 0.94, 1.0) * (1.6 - seas), moon * night * above);
 		}
 		col += vec3(0.5, 0.6, 0.9) * pow(max(cm, 0.0), 80.0) * 0.12 * night;
@@ -138,25 +108,21 @@ void sky() {
 		col += sun_color * disc * 6.0 * sun_up * above;
 	}
 
-	// Clouds on a dome overhead, drifting, lit from the sun's side.
-	if (d.y > 0.0) {
-		vec2 sh = normalize(s.xz + vec2(1e-5, 0.0));
-		vec2 uv = d.xz / (d.y * 0.85 + 0.12) * 0.55 + cloud_offset;
-		float n = fbm(uv * 1.3);
-		float density = smoothstep(1.0 - cloud_cover - 0.12, 1.0 - cloud_cover + 0.28, n);
+	// Heaped clouds on a dome overhead, drifting, lit from the sun's side.
+	if (d.y > 0.01) {
+		vec2 p = d.xz / (d.y + 0.16) * 1.25 + 4.3 + cloud_offset * 6.0;
+		float n = puffs(p);
+		float density = smoothstep(0.65 - cloud_cover * 0.20, 0.82 - cloud_cover * 0.16, n) * smoothstep(0.02, 0.14, d.y);
 		if (density > 0.001) {
-			float toward_sun = fbm(uv * 1.3 + sh * 0.09);
-			float lit = clamp(0.55 + (n - toward_sun) * 4.0, 0.0, 1.0);
-			vec3 shade = mix(vec3(0.03, 0.035, 0.06), mix(vec3(0.60, 0.66, 0.76), vec3(0.34, 0.25, 0.36), dusk), day);
-			// At sunset the undersides catch the low sun: gold and pink, dimming
-			// to ember as it goes down.
-			vec3 sunset_lit = mix(sun_color * vec3(1.2, 0.95, 0.85), vec3(0.95, 0.58, 0.62), 0.35) * mix(0.45, 1.0, smoothstep(-0.10, 0.08, s.y));
-			vec3 light = mix(vec3(0.10, 0.12, 0.17), mix(vec3(1.0, 0.99, 0.97), sunset_lit, dusk), day);
-			vec3 cloud = mix(shade, light, lit);
-			// Bright edges round the sun.
-			cloud += sun_color * pow(max(cs, 0.0), 8.0) * (1.0 - density) * 1.2 * sun_up;
-			float fade = smoothstep(0.0, 0.18, d.y);
-			col = mix(col, cloud, density * fade * 0.96);
+			vec2 off = normalize(s.xz + vec2(1e-5, 0.0)) * 0.30;
+			float lit = smoothstep(-0.07, 0.10, n - puffs(p + off));
+			float high = smoothstep(0.0, 0.6, d.y);
+			vec3 light = mix(mix(vec3(1.0, 0.86, 0.68), vec3(1.0, 0.62, 0.42), dusk), mix(vec3(1.05, 1.0, 0.92), vec3(1.0, 0.76, 0.62), dusk), high);
+			vec3 shade = mix(mix(vec3(0.74, 0.66, 0.62), vec3(0.58, 0.38, 0.42), dusk), mix(vec3(0.62, 0.66, 0.76), vec3(0.36, 0.33, 0.46), dusk), high);
+			light = mix(vec3(0.045, 0.055, 0.085), light, day);
+			shade = mix(vec3(0.018, 0.022, 0.040), shade, day);
+			vec3 cloud = mix(shade, light, lit) + sun_color * pow(max(cs, 0.0), 8.0) * 0.25 * sun_up;
+			col = mix(col, cloud, density * 0.88);
 		}
 	}
 	// The reflections never see anything brighter than white: a hot spot
@@ -174,6 +140,7 @@ static func sky_material() -> ShaderMaterial:
 	shader.code = SKY
 	var mat := ShaderMaterial.new()
 	mat.shader = shader
+	mat.set_shader_parameter(&"clouds", LandLook.tex("cloud"))
 	return mat
 
 ## Where the sun is, as a direction towards it, for an elevation and an
@@ -182,14 +149,14 @@ static func direction(elevation: float, azimuth: float) -> Vector3:
 	return Basis.from_euler(Vector3(deg_to_rad(-elevation), deg_to_rad(azimuth), 0.0)).z
 
 ## The sunlight's colour for the sun's height (sin of its elevation): deep
-## orange at the horizon, through gold, to near white from mid-morning.
+## orange at the horizon, gold for most of the day, palest at noon.
 static func sun_colour(h: float) -> Color:
 	var low := Color(1.0, 0.42, 0.16)
-	var gold := Color(1.0, 0.72, 0.46)
-	var noon := Color(1.0, 0.96, 0.90)
+	var gold := Color(1.0, 0.72, 0.42)
+	var noon := Color(1.0, 0.92, 0.86)
 	if h < 0.12:
 		return low.lerp(gold, clampf(h / 0.12, 0.0, 1.0))
-	return gold.lerp(noon, smoothstep(0.12, 0.45, h))
+	return gold.lerp(noon, smoothstep(0.3, 0.75, h))
 
 ## How golden the hour is: strongest with the sun on the horizon, gone by
 ## mid-morning and once it is properly dark.
@@ -198,7 +165,7 @@ static func dusk_amount(h: float) -> float:
 
 ## The horizon's colour all round (what the haze takes), matching the sky.
 static func horizon_colour(day: float, dusk: float) -> Color:
-	var hor_day := Color(0.60, 0.78, 0.95)
-	var hor_dusk := Color(0.78, 0.50, 0.46)
+	var hor_day := Color(0.72, 0.64, 0.51)
+	var hor_dusk := Color(0.86, 0.56, 0.40)
 	var hor_night := Color(0.025, 0.040, 0.085)
 	return hor_night.lerp(hor_day.lerp(hor_dusk, dusk), day)
