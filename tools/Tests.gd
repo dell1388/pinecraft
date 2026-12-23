@@ -230,6 +230,7 @@ func _run_all() -> void:
 	await _test(&"a light log pushed into a stack does not shove it apart", test_held_into_stack)
 	await _test(&"logs are stacked by hand, square up, and stay stacked", test_hand_stacking)
 	await _test(&"a big log takes two", test_big_log_takes_two)
+	await _test(&"a new player alone can earn a first truck with a winch", test_first_truck_alone)
 	await _test(&"a loose load in a crash meets the headboard, not the cab", test_loose_load_crash)
 	await _test(&"ore blocks are built to fit any box", test_ore_look_fits_any_box)
 	await _test(&"a knock throws the player limp, and he gets back up", test_knocked_flying)
@@ -6900,6 +6901,79 @@ func test_hand_stacking() -> void:
 	check(it.linear_velocity.length() < 0.05, "the stack is still moving")
 	for l in base:
 		check(l.global_position.y < r * 1.3, "the bottom row came apart")
+	done()
+
+## A big log needs a winch, so the first winch must come from wood one player
+## can move: the largest trees near home, cut down with the axe everyone
+## starts with, dragged off alone and sold at base prices with no orders.
+func test_first_truck_alone() -> void:
+	var cost := 0
+	for def: BuildingDef in GameData.buildings.values():
+		if def.vehicle == &"" or def.cost <= 0:
+			continue
+		var gear: Variant = GameData.vehicle(def.vehicle).get("rig")
+		if gear is Dictionary and float(gear.get("winch", 0)) > 0.0 and (cost == 0 or def.cost < cost):
+			cost = def.cost
+	check(cost > 0, "no truck with a winch is for sale")
+	for kind: Dictionary in World.SPECIES:
+		if not [&"wood_pine", &"wood_spruce", &"wood_oak", &"wood_willow"].has(kind.item):
+			continue
+		_setup(false)
+		Economy.from_dict({"money": 0, "day": 1})
+		var p := _holder()
+		await step(4)
+		p.select_slot(0)
+		var r: float = kind.radius[1]
+		var h: float = kind.height[1]
+		var trunk := manager.spawn(kind.item, Transform3D(LooseItem.lying_basis(PI * 0.5), Vector3(0, r + 0.05, -4.0)),
+			0, Vector3.ZERO, Solid.cylinder(r, r * float(kind.taper), h), true)
+		var weight := trunk.mass
+		var cuts := 0
+		var swings := 0
+		var pieces: Array[LooseItem] = [trunk]
+		var ready: Array[LooseItem] = []
+		while not pieces.is_empty() and swings < 2000:
+			var it: LooseItem = pieces.pop_back()
+			if not it.takes_two():
+				ready.append(it)
+				continue
+			var before := manager.free_items()
+			while manager.active_count() == before.size() and swings < 2000:
+				p._swing_cd = 0.0
+				p._buck(it, it.global_position)
+				swings += 1
+			cuts += 1
+			for now in manager.free_items():
+				if now == it or not before.has(now):
+					pieces.append(now)
+		check(swings < 2000, "a %s could not be cut down to size" % kind.name)
+		var worth := 0
+		for it in ready:
+			worth += Economy.price_of(it.item_id, it.dims)
+			check(p._grab_drag_item(it), "one player could not take hold of %.0f kg of %s" % [it.mass, kind.name])
+			p._release_dragged()
+		# Really moved, not just taken hold of: the heaviest piece.
+		ready.sort_custom(func(x: LooseItem, y: LooseItem) -> bool: return x.mass > y.mass)
+		var big := ready[0]
+		for it in ready:
+			if it != big:
+				manager.despawn(it)
+		p.global_position = big.global_position + Vector3(0, 1.0, 2.4)
+		await step(10)
+		p._grab_drag_item(big, big.global_position)
+		await step(60)
+		var from := big.global_position
+		for f in 120:
+			p.global_position.z += 0.03
+			await step(1)
+		check(big.global_position.z > from.z + 2.5, "one player dragged %.0f kg only %.1f m" % [big.mass, big.global_position.z - from.z])
+		var trees := ceili(float(cost) / maxf(1.0, worth))
+		_say("      %s: %.0f kg, %d cut(s), %d swings, heaviest piece %.0f kg, sells for $%d: %d trees for a $%d truck" % [
+			kind.name, weight, cuts, swings, big.mass, worth, trees, cost])
+		check(cuts <= 8, "a %s takes %d cuts before one player can move it" % [kind.name, cuts])
+		if kind.item == &"wood_pine":
+			check(trees <= 40, "a first truck takes %d pines" % trees)
+	Economy.from_dict({"money": 0, "day": 1})
 	done()
 
 func test_big_log_takes_two() -> void:
