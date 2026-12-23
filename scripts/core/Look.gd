@@ -1,0 +1,109 @@
+class_name Look
+extends RefCounted
+
+## The look 3 models: made by the scripts in assets/models/source/look3, saved
+## as .glb with no materials of their own. Every surface carries the name of a
+## material, and this is the one place that says what each name looks like, so
+## the wood on a truck and the wood on a wall are the same wood.
+
+const MODELS := "res://assets/models/look3/%s.glb"
+const TEXTURES := "res://assets/textures/look3/%s.webp"
+
+static var _materials: Dictionary = {}
+static var _models: Dictionary = {}
+static var _marks: Dictionary = {}
+
+static func has(id: String) -> bool:
+	return ResourceLoader.exists(MODELS % id)
+
+## The parts of a model by name ("Body", "Wheel"): plain meshes, shared.
+static func parts(id: String) -> Dictionary:
+	if _models.has(id):
+		return _models[id]
+	var out := {}
+	var scene := load(MODELS % id) as PackedScene
+	if scene != null:
+		var root := scene.instantiate()
+		for node in root.find_children("*", "MeshInstance3D", true, false):
+			out[String(node.name)] = (node as MeshInstance3D).mesh
+		root.free()
+	_models[id] = out
+	return out
+
+## One part as a node, with its materials on. `paint` colours the paintwork.
+static func part(id: String, name: String, paint := Color.WHITE) -> MeshInstance3D:
+	var mesh: Mesh = parts(id).get(name)
+	if mesh == null:
+		return null
+	var mi := MeshInstance3D.new()
+	mi.name = name
+	mi.mesh = mesh
+	for i in mesh.get_surface_count():
+		mi.set_surface_override_material(i, material((mesh as ArrayMesh).surface_get_name(i), paint))
+	return mi
+
+## A named point on a model, such as where its smoke comes out.
+static func mark(id: String, name: String, fallback := Vector3.ZERO) -> Vector3:
+	if _marks.is_empty():
+		var all: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/models/look3/marks.json"))
+		_marks = all if all is Dictionary else {"": {}}
+	var at: Variant = (_marks.get(id, {}) as Dictionary).get(name)
+	return Vector3(at[0], at[1], at[2]) if at is Array else fallback
+
+static func _texture(name: String) -> Texture2D:
+	return load(TEXTURES % name) as Texture2D
+
+static func material(name: String, paint := Color.WHITE) -> StandardMaterial3D:
+	var key := name if name != "paint" else "paint" + paint.to_html()
+	if _materials.has(key):
+		return _materials[key]
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	match name:
+		"glass":
+			m.albedo_color = Color(0.5, 0.6, 0.6, 0.12)
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			m.roughness = 0.05
+			m.metallic_specular = 0.8
+			m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		"glow":
+			m.albedo_color = Color("#ffd9a0")
+			m.emission_enabled = true
+			m.emission = Color("#ffb45a")
+			m.emission_energy_multiplier = 1.5
+		"steel":
+			m.albedo_color = Color("#a9adb0")
+			m.metallic = 0.7
+			m.roughness = 0.36
+			_bump(m, "iron_n", 0.5)
+		"rubber":
+			m.albedo_color = Color("#23211f")
+			m.roughness = 0.88
+			_bump(m, "leather_n", 1.0)
+		_:
+			# paint, paint_w, paint_roof: one texture, coloured differently.
+			var painted := name.begins_with("paint")
+			var tex := "paint" if painted else name
+			m.albedo_texture = _texture(tex)
+			m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			m.roughness = 0.86
+			_bump(m, tex + "_n", 1.0)
+			if painted:
+				m.roughness = 0.42
+				m.metallic_specular = 0.55
+				m.vertex_color_is_srgb = true
+				if name == "paint":
+					m.albedo_color = paint
+			elif name == "iron":
+				m.metallic = 0.75
+				m.roughness = 0.5
+			elif name == "brass":
+				m.metallic = 0.9
+				m.roughness = 0.34
+	_materials[key] = m
+	return m
+
+static func _bump(m: StandardMaterial3D, texture: String, strength: float) -> void:
+	m.normal_enabled = true
+	m.normal_texture = _texture(texture)
+	m.normal_scale = strength

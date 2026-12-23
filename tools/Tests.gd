@@ -211,6 +211,8 @@ func _run_all() -> void:
 	await _test(&"shop stock stays on the shelf however busy the world gets", test_shop_stock_kept)
 	# --- Item physics (rebuild/items) ---
 	await _test(&"what the player owns is never deleted, however many pieces there are", test_owned_never_recycled)
+	# --- The look ---
+	await _test(&"look 3 vehicles fit their wheels, bed and tailgate", test_look_vehicles)
 	await _test(&"a full bed stays aboard when the driver jumps out at speed", test_full_bed_driver_jumps)
 	await _test(&"a full bed of loose pieces does not stop the truck or burst", test_full_bed_loose_at_speed)
 	await _test(&"a loose load in a crash meets the headboard, not the cab", test_loose_load_crash)
@@ -8646,4 +8648,44 @@ func test_bjorns_tree() -> void:
 		if tp.keeper.state == &"work":
 			break
 	check(tp.keeper.state == &"work", "Old Bjorn did not go back to work (%s)" % tp.keeper.state)
+	done()
+
+# --- The look ---------------------------------------------------------------
+
+## The new models are built from the same numbers as the colliders; this says
+## so if either one moves without the other being rebuilt.
+func test_look_vehicles() -> void:
+	_setup(false)
+	var seen := 0
+	for key: StringName in GameData.vehicles:
+		var id := String(key)
+		if not Look.has(id):
+			continue
+		seen += 1
+		var v := Hauler.new()
+		v.setup(manager, 0, StringName(id))
+		world.add_child(v)
+		v.global_position = Vector3(float(seen) * 12.0, v.spawn_height(), 0)
+		await step(5)
+		var parts := Look.parts(id)
+		check(parts.has("Body") and parts.has("Wheel"), "%s is missing its body or wheel" % id)
+		check(v._wheels.size() == v.wheel_offsets.size(), "%s has %d wheel models" % [id, v._wheels.size()])
+		var wheel: AABB = (parts["Wheel"] as Mesh).get_aabb()
+		check_near(wheel.size.x * 0.5, v.wheel_radius, 0.04, "%s wheel radius" % id)
+		check_near(wheel.size.y, v.wheel_width, 0.06, "%s wheel width" % id)
+		if v.bed_kind == &"sides":
+			check(v._tailgate_mesh != null, "%s has no tailgate" % id)
+			var gate: AABB = (parts["Tailgate"] as Mesh).get_aabb()
+			check_near(gate.size.y, v.wall_height, 0.08, "%s tailgate height" % id)
+		var tris := 0
+		for part: String in parts:
+			var mesh := parts[part] as ArrayMesh
+			var n := v.wheel_offsets.size() if part == "Wheel" else 1
+			for i in mesh.get_surface_count():
+				tris += mesh.surface_get_array_index_len(i) / 3 * n
+				var name := mesh.surface_get_name(i)
+				check(Look.material(name) != null and not name.is_empty(), "%s has a surface with no material name" % id)
+		check(tris <= 25000, "%s is %d triangles, over the 25k budget" % [id, tris])
+		v.queue_free()
+	check(seen > 0, "no look 3 vehicles found")
 	done()

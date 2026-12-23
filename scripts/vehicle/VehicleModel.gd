@@ -21,6 +21,9 @@ const HEADLIGHT := Color(1.0, 0.95, 0.75)
 const TAIL := Color(1.0, 0.15, 0.1)
 
 static func dress(v: Hauler) -> void:
+	if Look.has(String(v.vehicle_id)):
+		_look(v)
+		return
 	var g := Greeble.new()
 	g.layer_step = LAYER
 	match v.style:
@@ -63,6 +66,27 @@ static func dress(v: Hauler) -> void:
 		g.block(Vector3(0.16, 0.08, 0.06), h + Vector3(0, 0.02, -0.02), STEEL)
 	v.add_child(g.instance("Body"))
 	_wheels(v)
+
+## A vehicle with a model of its own (see Look): the hull, a tailgate hung on
+## its hinge, and the wheels. Built from the same row of vehicles.json as the
+## colliders.
+static func _look(v: Hauler) -> void:
+	var id := String(v.vehicle_id)
+	v.add_child(Look.part(id, "Body", v.paint))
+	var gate := Look.part(id, "Tailgate", v.paint)
+	if gate != null:
+		gate.position = Vector3(0, v.bed_floor, v.bed_back + 0.12)
+		v._tailgate_mesh = gate
+		v.add_child(gate)
+	v._smoke = _smoke(Look.mark(id, "smoke"))
+	v.add_child(v._smoke)
+	for offset in v.wheel_offsets:
+		var o: Vector3 = offset
+		var wheel := Look.part(id, "Wheel", v.paint)
+		wheel.position = Vector3(o.x + signf(o.x) * 0.12, o.y, o.z)
+		wheel.rotation = Vector3(0, 0, PI * 0.5)
+		v.add_child(wheel)
+		v._wheels.append(wheel)
 
 # --- Bodies ----------------------------------------------------------------
 
