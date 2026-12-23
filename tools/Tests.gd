@@ -8927,6 +8927,14 @@ func test_look_vehicles() -> void:
 			check(v._tailgate_mesh != null, "%s has no tailgate" % id)
 			var gate: AABB = (parts["Tailgate"] as Mesh).get_aabb()
 			check_near(gate.size.y, v.wall_height, 0.08, "%s tailgate height" % id)
+		if v.closed_cab():
+			# Behind the windscreen and in front of the bed, driver and camera both.
+			var eye := v.eye_point()
+			var hips := PlayerAvatar.seat_hips(v)
+			var cab := Hauler._vec(v.spec.cab.size)
+			var back := float(v.spec.cab.z) + cab.z * 0.5
+			check(eye.z < back and eye.z > back - 0.8, "%s: the eyes are not in the cab (z %.2f)" % [id, eye.z])
+			check(absf(hips.z - eye.z) < 0.2 and absf(hips.x - eye.x) < 0.1, "%s: the driver is not where the eyes are" % id)
 		var tris := 0
 		for part: String in parts:
 			var mesh := parts[part] as ArrayMesh
