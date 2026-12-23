@@ -5,8 +5,9 @@ extends Node3D
 ##
 ## Responsibilities (all of them centralised on purpose):
 ##  * pooling            - nodes are recycled, never freed during play
-##  * per-plot cap       - oldest item off the property recycled once a plot
-##                         is over budget; nothing on the property ever is
+##  * per-plot cap       - a safety net for litter: past it, the oldest piece
+##                         nobody owns, off the property, is recycled. What
+##                         the player owns is never counted and never goes
 ##  * velocity clamping  - one tight loop instead of 500 _integrate_forces
 ##  * CCD toggling       - only fast movers pay for continuous collision
 ##  * kill plane         - anything below KILL_PLANE_Y returns to its plot
@@ -128,9 +129,10 @@ func spawn(item_id: StringName, xform: Transform3D, plot_id: int = 0,
 		plot_items = [] as Array[LooseItem]
 		_by_plot[plot_id] = plot_items
 
-	# Enforce the per-plot ceiling before adding, recycling oldest-first.
-	# Shop stock is left out of both the count and the recycling.
-	while plot_items.size() - _shop_count(plot_items) >= per_plot_cap:
+	# Enforce the ceiling on litter before adding, recycling oldest-first.
+	# Shop stock and whatever the player owns are left out of both the count
+	# and the recycling.
+	while plot_items.size() >= per_plot_cap and _litter_count(plot_items) >= per_plot_cap:
 		var victim: LooseItem = _oldest(plot_items)
 		if victim == null:
 			break
@@ -240,14 +242,15 @@ func _acquire() -> LooseItem:
 	return _pool.pop_back()
 
 ## The piece to recycle when a plot is over its cap: the oldest one lying
-## loose off the player's property. Nothing on the property goes - nor
-## anything held, in a machine or a vehicle, or a shop's stock. With nothing
+## loose off the player's property that is nobody's. Nothing on the property
+## goes - nor anything the player owns (picked up, bought, made, hauled), held,
+## in a machine or a vehicle, or a shop's stock. With nothing
 ## to take, none is: the cap gives way rather than a piece the player kept.
 func _oldest(items: Array) -> LooseItem:
 	var best: LooseItem = null
 	for i in items:
 		var it: LooseItem = i
-		if it.state != LooseItem.State.FREE or it.carrier != null or it.shop_stock:
+		if it.state != LooseItem.State.FREE or it.carrier != null or it.shop_stock or it.owned:
 			continue
 		if best != null and it.spawn_index >= best.spawn_index:
 			continue
@@ -256,10 +259,12 @@ func _oldest(items: Array) -> LooseItem:
 		best = it
 	return best
 
-static func _shop_count(items: Array) -> int:
+## Pieces that count against the cap: not the player's, not a shop's.
+static func _litter_count(items: Array) -> int:
 	var n := 0
 	for i in items:
-		if (i as LooseItem).shop_stock:
+		var it: LooseItem = i
+		if not it.shop_stock and not it.owned:
 			n += 1
 	return n
 
