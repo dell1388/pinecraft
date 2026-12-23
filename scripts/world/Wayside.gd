@@ -48,6 +48,7 @@ func _ready() -> void:
 	_body.collision_mask = 0
 	add_child(_body)
 	_g = Greeble.new()
+	_g.greys = Greeble.Stuff.STONE
 	var plate := 6.0
 	match sort:
 		Sort.CABIN:

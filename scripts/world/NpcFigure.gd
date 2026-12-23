@@ -2,7 +2,7 @@ class_name NpcFigure
 extends Node3D
 
 ## The people you trade with: one of the models in assets/models/npc_*.glb
-## (built in Blender by source/npc_build.py, with the same pivots as the
+## (built by source/look3/people_rig.py, with the same pivots as the
 ## lumberjack), posed in code every frame the way the player's avatar is.
 ##
 ##   GRANNY      rocks in her chair all day, knitting, nodding off now and
@@ -28,8 +28,10 @@ const MODELS := {
 	Role.SHOPKEEP: "res://assets/models/npc_helper.glb",
 }
 ## How tall each is to the top of the head (for the bubble and the body).
-const HEIGHT := {Role.GRANNY: 1.5, Role.MINER: 2.0, Role.LUMBERMAN: 2.15, Role.HELPER: 1.45, Role.SHOPKEEP: 1.45}
+const HEIGHT := {Role.GRANNY: 1.4, Role.MINER: 1.88, Role.LUMBERMAN: 2.0, Role.HELPER: 1.74, Role.SHOPKEEP: 1.74}
 const PARTS := PlayerAvatar.PARTS
+## Her hips, sat in the rocking chair.
+const CHAIR_HIPS := 0.54
 ## Where a tool's grip sits in the right hand, and how it is held: the same
 ## as the lumberjack's.
 const GRIP := Vector3(0.0, -0.09, 0.0)
@@ -168,6 +170,7 @@ func _load_model() -> void:
 	_rocker.name = "Rocker"
 	add_child(_rocker)
 	_rocker.add_child(model)
+	AssetLook.dress(model)
 	# The person is the node with the pivots under it; the props are beside.
 	for c in model.get_children():
 		if c.find_child("Torso", true, false) != null or c.name == "Torso":
@@ -194,7 +197,7 @@ func _load_model() -> void:
 	_chair = model.find_child("RockingChair", true, false) as Node3D
 	if _chair != null and _figure != null:
 		# Sat in the chair: hips on the cushion, her knitting in her hands.
-		_figure.position = Vector3(0, 0.024, -0.05)
+		_figure.position = Vector3(0, CHAIR_HIPS - PlayerAvatar.HIP_HEIGHT * _figure.scale.y, 0)
 		_knitting()
 
 ## A scarf coming off her needles, in her left hand; the needles cross it.
@@ -227,7 +230,7 @@ func _to_ground() -> void:
 		return
 	if _tool.get_parent() != _figure:
 		_tool.reparent(_figure, false)
-	_tool.transform = Transform3D(Basis(Vector3.RIGHT, PI), Vector3(0.05, 0.86, -0.46))
+	_tool.transform = Transform3D(Basis(Vector3.RIGHT, PI), Vector3(0.09, 0.885, -0.53))
 
 # --- Talking ---------------------------------------------------------------------
 
@@ -592,14 +595,14 @@ func _step_toward(p: Dictionary, goal: Vector3, delta: float, speed: float) -> v
 
 # Leaning on his tool for a breather, and wiping his brow.
 func _resting(p: Dictionary) -> void:
-	_put(p, &"Arm_R", Vector3(0.78, 0, -0.12))
-	_put(p, &"Arm_L", Vector3(0.78, 0, 0.36))
+	_put(p, &"Arm_R", Vector3(0.66, 0, -0.14))
+	_put(p, &"Arm_L", Vector3(0.66, 0, 0.46))
 	_add(p, &"Torso", Vector3(-0.14, 0, 0))
 	# Weight on one leg, the other knee easy.
 	_add(p, &"Leg_L", Vector3(-0.06, 0, -0.05))
 	var wipe := smoothstep(0.35, 0.45, _state_t / _state_len) * (1.0 - smoothstep(0.6, 0.7, _state_t / _state_len))
 	if wipe > 0.0:
-		_put(p, &"Arm_L", Vector3(lerpf(0.78, 2.3, wipe), 0, lerpf(0.36, 0.75, wipe)))
+		_put(p, &"Arm_L", Vector3(lerpf(0.66, 2.3, wipe), 0, lerpf(0.46, 0.75, wipe)))
 		_add(p, &"Head", Vector3(-0.15 * wipe, 0, 0))
 	_bend(p, 0.28, 0.06, lerpf(0.55, 1.9, wipe), 0.55, lerpf(1.35, 0.3, wipe), 1.35)
 	_breathe(p, 2.4)

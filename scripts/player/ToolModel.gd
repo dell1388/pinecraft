@@ -13,8 +13,15 @@ static func mesh(def: Dictionary) -> ArrayMesh:
 	var hammer := String(def.get("kind", "axe")) == "hammer"
 	var length := 0.72 if hammer else 0.78
 	# The handle runs up +Y from the grip.
-	g.box(Vector3(0.045, length, 0.045), Transform3D(Basis(), Vector3(0, length * 0.5, 0)), handle)
-	g.box(Vector3(0.055, 0.12, 0.055), Transform3D(Basis(), Vector3(0, 0.08, 0)), handle.darkened(0.3))
+	# Turned hickory: a swell at the knob, a waist, and thicker into the eye.
+	var stave := [[0.0, 0.030, 0.014], [0.04, 0.033, 0.012], [0.10, 0.024, 0.004], [length * 0.45, 0.021, -0.012], [length * 0.8, 0.023, -0.002], [length, 0.024, 0.0]]
+	for k in stave.size() - 1:
+		var lo: Array = stave[k]
+		var hi: Array = stave[k + 1]
+		var along := Vector3(hi[2] - lo[2], hi[0] - lo[0], 0)
+		var x := along.cross(Vector3.BACK).normalized()
+		g.prism(10, lo[1], hi[1], along.length() * 1.01, Transform3D(Basis(x, along.normalized(), Vector3.BACK * 0.78), Vector3(lo[2], lo[0], 0)),
+			handle.darkened(0.3) if k == 1 else handle, false, k == 0 or k == stave.size() - 2)
 	var top := Vector3(0, length - 0.05, 0)
 	if hammer:
 		var kg := float(def.get("head_kg", 3.0))

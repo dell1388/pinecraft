@@ -125,19 +125,33 @@ func _build_mesh(color: Color) -> void:
 			bm = BoxMesh.new()
 			_mesh.mesh = bm
 		bm.size = dims.size
+	_mesh.material_override = _surface(color)
+	# A log as it came off the tree still has its bark on.
+	if dims.get("shape", Solid.BOX) == Solid.CYLINDER and not Solid.has_finish(dims, &"sanded"):
+		var barked := TreeLooks.log_material(item_id, color, float(dims.r0), float(dims.length))
+		if barked != null:
+			_mesh.material_override = barked
+
+## What the piece is made of, and what it has been through: sanded wood is pale
+## and smooth, refined metal bright, polished stone glossy; a jewel glitters.
+func _surface(color: Color) -> Material:
+	var half: Vector3 = (dims.size as Vector3) * 0.5 if dims.get("shape", Solid.BOX) == Solid.BOX else Vector3.ZERO
+	if category == &"wood" or category == &"lumber":
+		var sanded := Solid.has_finish(dims, &"sanded")
+		var w := AssetLook.piece(AssetLook.Piece.WOOD, color.lerp(Color(0.93, 0.82, 0.62), 0.45) if sanded else color)
+		w.set_shader_parameter(&"half_size", half)
+		if sanded:
+			w.set_shader_parameter(&"shine", 0.35)
+		return w
+	if category == &"metal":
+		var refined := Solid.has_finish(dims, &"refined")
+		var m := AssetLook.piece(AssetLook.Piece.METAL, color.lightened(0.25) if refined else color)
+		m.set_shader_parameter(&"half_size", half)
+		m.set_shader_parameter(&"shine", 0.6 if refined else 0.0)
+		return m
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = color
 	mat.roughness = 0.9
-	# What a piece has been through shows: sanded wood is pale and smooth,
-	# refined metal is bright and polished.
-	if Solid.has_finish(dims, &"sanded"):
-		mat.albedo_color = color.lerp(Color(0.93, 0.82, 0.62), 0.45)
-		mat.roughness = 0.55
-	if Solid.has_finish(dims, &"refined"):
-		mat.albedo_color = color.lightened(0.25)
-		mat.metallic = 0.85
-		mat.roughness = 0.22
-	# Polished stone is glossy; a cut jewel glitters.
 	if Solid.has_finish(dims, &"polished"):
 		mat.albedo_color = color.lightened(0.12)
 		mat.roughness = 0.12
@@ -150,12 +164,7 @@ func _build_mesh(color: Color) -> void:
 		mat.emission_energy_multiplier = 0.35
 	elif category == &"gem":
 		mat.roughness = minf(mat.roughness, 0.5)
-	_mesh.material_override = mat
-	# A log as it came off the tree still has its bark on.
-	if dims.get("shape", Solid.BOX) == Solid.CYLINDER and not Solid.has_finish(dims, &"sanded"):
-		var barked := TreeLooks.log_material(item_id, color, float(dims.r0), float(dims.length))
-		if barked != null:
-			_mesh.material_override = barked
+	return mat
 
 ## Ore, and gems not yet polished, as they come out of the ground: rock, not
 ## a block of colour.
@@ -187,6 +196,7 @@ func _build_rock_mesh(color: Color) -> void:
 	var form := RandomNumberGenerator.new()
 	form.seed = hash([item_id, size.snapped(Vector3.ONE * 0.001)])
 	var g := Greeble.new()
+	g.stuff = Greeble.Stuff.STONE
 	g.box(size, Transform3D(), stone)
 	# A couple of knobbly shoulders so it does not read as a brick.
 	for i in 3:

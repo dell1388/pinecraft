@@ -241,6 +241,9 @@ func _run_all() -> void:
 	await _test(&"a new player alone can earn a first truck with a winch", test_first_truck_alone)
 	await _test(&"a loose load in a crash meets the headboard, not the cab", test_loose_load_crash)
 	await _test(&"ore blocks are built to fit any box", test_ore_look_fits_any_box)
+	await _test(&"new look: every person is dressed, jointed and in budget", test_look_people)
+	await _test(&"new look: natural stone stays in its box, facing out", test_look_stone)
+	await _test(&"new look: loose pieces are made of what they are", test_look_pieces)
 	await _test(&"a knock throws the player limp, and he gets back up", test_knocked_flying)
 	await _test(&"a truck driving into a player sends him flying", test_truck_knocks_player)
 	await _test(&"running into a parked truck does not knock him over", test_run_into_parked_truck)
@@ -7967,6 +7970,62 @@ func test_climb() -> void:
 	check(best > 15.0, "a loaded log truck only got %.1f m up a 38-degree slope" % best)
 	done()
 
+# --- The new look: people, stone, loose pieces --------------------------------------
+
+func test_look_people() -> void:
+	# What is left plain on purpose.
+	var plain := ["Eye", "Eye_W", "Lip", "Sole", "Lace", "Button", "N_Glasses", "N_Reflect", "N_Black", "N_Lamp", "N_Helmet", "N_AxeRed"]
+	for path: String in ["player", "npc_granny", "npc_miner", "npc_lumberman", "npc_helper"]:
+		var model := (load("res://assets/models/%s.glb" % path) as PackedScene).instantiate() as Node3D
+		AssetLook.dress(model)
+		var torso := model.find_child("Torso", true, false) as Node3D
+		check(torso != null, "%s has no body" % path)
+		if torso == null:
+			model.free()
+			continue
+		check_near(torso.position.y, PlayerAvatar.HIP_HEIGHT, 0.001, "%s's hips" % path)
+		var tris := 0
+		for n in model.find_children("*", "MeshInstance3D", true, false):
+			var mi := n as MeshInstance3D
+			var his := torso.get_parent().is_ancestor_of(mi)
+			for i in mi.mesh.get_surface_count():
+				if his:
+					tris += (mi.mesh as ArrayMesh).surface_get_array_index_len(i) / 3
+				var name := (mi.mesh.surface_get_material(i) as Material).resource_name
+				check(plain.has(name) or mi.get_surface_override_material(i) is ShaderMaterial, "%s: %s is made of nothing" % [path, name])
+		check(tris > 1000 and tris <= 15000, "%s is %d triangles, over the 15k budget" % [path, tris])
+		model.free()
+	done()
+
+func test_look_stone() -> void:
+	for size: Vector3 in [Vector3(2, 1, 3), Vector3(0.6, 5, 0.6), Vector3(1.2, 1.2, 1.2)]:
+		var g := Greeble.new()
+		g.greys = Greeble.Stuff.STONE
+		g.box(size, Transform3D(), Color(0.5, 0.5, 0.5))
+		var mesh := g.commit()
+		var box := mesh.get_aabb()
+		check(box.size.x <= size.x + 0.001 and box.size.y <= size.y + 0.001 and box.size.z <= size.z + 0.001,
+			"a rock of %s grew to %s, past what is solid" % [size, box.size])
+		check(box.size.x > size.x * 0.6 and box.size.y > size.y * 0.6 and box.size.z > size.z * 0.6, "a rock of %s shrank to %s" % [size, box.size])
+		var faces := mesh.get_faces()
+		var inward := 0
+		for i in range(0, faces.size(), 3):
+			var n := (faces[i + 2] - faces[i]).cross(faces[i + 1] - faces[i])
+			if n.dot((faces[i] + faces[i + 1] + faces[i + 2]) / size) < -0.0001:
+				inward += 1
+		check_eq(inward, 0, "faces of a %s rock looking inward" % size)
+	done()
+
+func test_look_pieces() -> void:
+	_setup(false)
+	var plank := spawn(&"lumber_oak", Vector3(0, 1, 0), Solid.box(Vector3(0.3, 0.1, 2.0)))
+	var log := spawn(&"wood_oak", Vector3(3, 1, 0), Solid.cylinder(0.3, 0.28, 2.0))
+	await step(2)
+	var m := plank._mesh.material_override as ShaderMaterial
+	check(m != null and int(m.get_shader_parameter(&"kind")) == AssetLook.Piece.WOOD, "a plank is not made of wood")
+	check(log._mesh.material_override is ShaderMaterial, "a log has lost its bark")
+	done()
+
 ## Ore blocks are built for the box they fill: any aspect ratio, cubes kept
 ## (nearly) cubic, the rock filling the box and only glowing ore sticking out.
 func test_ore_look_fits_any_box() -> void:
@@ -8020,7 +8079,7 @@ func test_knocked_flying() -> void:
 			went = true
 		if p.ragdoll != null and is_instance_valid(p.ragdoll):
 			# Every limb stays on at its joint, however he lands.
-			for pair in [[&"arm_r", &"fore_r", 0.24], [&"thigh_l", &"shin_l", 0.28], [&"torso", &"head", 0.0]]:
+			for pair in [[&"arm_r", &"fore_r", 0.285], [&"thigh_l", &"shin_l", 0.42], [&"torso", &"head", 0.0]]:
 				var a: RigidBody3D = p.ragdoll.bodies[pair[0]]
 				var b: RigidBody3D = p.ragdoll.bodies[pair[1]]
 				var joint: Vector3 = a.global_transform * (Vector3.DOWN * float(pair[2])) if float(pair[2]) > 0.0 else b.global_position
@@ -8032,7 +8091,7 @@ func test_knocked_flying() -> void:
 	check(not p.knocked(), "he never got back up")
 	check_eq(p.collision_layer, Layers.PLAYER, "standing up did not give him his body back")
 	check(not p.camera.top_level, "the camera stayed off watching after he got up")
-	check(p.avatar.part(&"Torso").position.distance_to(Vector3(0, 0.62, 0)) < 0.01, "his body did not go back on his hips after getting up")
+	check(p.avatar.part(&"Torso").position.distance_to(Vector3(0, PlayerAvatar.HIP_HEIGHT, 0)) < 0.01, "his body did not go back on his hips after getting up")
 	check(not p.avatar.hat_off(), "his hat is still off after getting up")
 	# A long drop lands him in a heap too.
 	p.global_position = Vector3(0, 40, 0)
