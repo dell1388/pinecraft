@@ -32,7 +32,12 @@ func _check(ok: bool, what: String) -> void:
 func _load_world() -> void:
 	world = load("res://scenes/world.tscn").instantiate()
 	world.autosave = false
+	# As the boot screen loads it: in stages, with frames (and the network)
+	# going by, not one long freeze.
+	world.staged_load = true
+	world.show_menu = false
 	add_child(world)
+	await world.finished_loading
 	await get_tree().physics_frame
 
 func _host() -> void:
@@ -64,6 +69,12 @@ func _host() -> void:
 			placeholders += 1
 	_check(placeholders == 0, "no stand-in figure on the guest's player (%d)" % placeholders)
 	var from := guest.global_position
+	# The bridge out on the south road is mended while they are here.
+	WorldBuilt.add("Collapsed Bridge", &"lumber_oak", 99.0)
+	# A time is set on a track, and its board turned to five laps.
+	var ring := world.races.track("Redsand Raceway")
+	ring.change_laps()
+	RaceBook.enter(RaceBook.bracket(ring.place_name, 5, "pickup", 1), "Host", 71.5)
 	# The guest walks forward for a while (it presses W at its end).
 	t = 0.0
 	while guest.global_position.distance_to(from) < 2.0 and t < 30.0:
@@ -145,6 +156,12 @@ func _host() -> void:
 		await get_tree().create_timer(0.25).timeout
 		t += 0.25
 	_check(guest.driving() and truck.driver == guest, "the guest got into the truck")
+	# As if they had set off on a race, with a best lap of their own to beat.
+	RaceBook.keep_lap(ring.key_for(truck), world.races.driver_name(guest), 40.0, [40.0], GhostCar.pose_of(truck.global_transform))
+	for i in 12:
+		if ring.racer_of(truck).is_empty():
+			ring._start(truck)
+		await get_tree().create_timer(0.25).timeout
 	var parked := truck.global_position
 	t = 0.0
 	while truck.global_position.distance_to(parked) < 4.0 and t < 30.0:
@@ -159,9 +176,14 @@ func _host() -> void:
 	# Now the host drives, and the guest rides along in the passenger seat.
 	world.drive(truck)
 	t = 0.0
-	while not guest.driving() and t < 30.0:
+	var apart := 0.0
+	while is_instance_valid(guest) and not guest.driving() and t < 30.0:
+		apart = guest.global_position.distance_to(truck.global_position)
 		await get_tree().create_timer(0.25).timeout
 		t += 0.25
+	if not is_instance_valid(guest):
+		_check(false, "the guest left without getting in (%.1f m from the truck, rolling at %.1f m/s)" % [apart, truck.linear_velocity.length()])
+		return
 	_check(guest.driving() and guest.passenger and truck.passengers.has(guest) and truck.driver == world.player,
 		"the guest got in beside the host's driver")
 	var ride_from := truck.global_position
@@ -277,6 +299,14 @@ func _join() -> void:
 		await get_tree().create_timer(0.25).timeout
 		t += 0.25
 	_check(PlayerState.owns_tool(&"steel_axe"), "the axe the host gave this player is in its own inventory")
+	var mended: Crossing = null
+	for c in world.find_children("*", "Crossing", true, false):
+		if (c as Crossing).place == "Collapsed Bridge":
+			mended = c
+	_check(mended != null and mended.done() and mended._was_done, "the bridge the host mended is whole here")
+	var ring := world.races.track("Redsand Raceway")
+	_check(ring.laps == 5 and absf(RaceBook.best(RaceBook.bracket(ring.place_name, 5, "pickup", 1), "Host") - 71.5) < 0.01,
+		"the race board says here what it says on the host")
 	# Build a bin: the host puts it up, and here it is solid.
 	var def := GameData.building(&"storage")
 	client.send_build({"op": "place", "def": "storage", "tier": 1, "size": [def.size.x, def.size.y, def.size.z],
@@ -352,6 +382,14 @@ func _join() -> void:
 		await get_tree().create_timer(1.0).timeout
 		t += 1.0
 	_check(world.player.driving() and world.player.vehicle == truck, "this player is in the truck here too")
+	var racing := false
+	t = 0.0
+	while not (racing and not ring.my_ghost.is_empty()) and t < 5.0:
+		await get_tree().process_frame
+		t += get_process_delta_time()
+		racing = racing or not ring.racer_of(truck).is_empty()
+	_check(racing, "this player's race shows here")
+	_check(absf(float(ring.my_ghost.get("t", 0.0)) - 40.0) < 0.01, "their own best lap came over to race against")
 	var mine := PlayerState.vitals
 	_check(mine.fed < 0.55 and int(mine.pack.get(&"stew", 0)) == 2, "this player's hunger and food came over (%s)" % str(mine.to_dict()))
 	_check(int(truck.part_levels.get(&"dune_tires", 1)) == 2, "the truck's parts came over (%s)" % str(truck.part_levels))
@@ -384,6 +422,14 @@ func _join() -> void:
 		t += 1.0 / 60.0
 		rose = maxf(rose, truck.global_position.y - low)
 	_check(rose > 0.8, "recovering the truck lifted it here too (%.2f m)" % rose)
+	# Down on its wheels and stopped first: stepping out as it drops, it rolls
+	# under you and carries you off.
+	Input.action_press("jump")
+	t = 0.0
+	while t < 1.0 or (truck.linear_velocity.length() > 0.2 and t < 10.0):
+		await get_tree().create_timer(0.25).timeout
+		t += 0.25
+	Input.action_release("jump")
 	client.send_press(_key(KEY_F))
 	t = 0.0
 	while world.player.driving() and t < 10.0:

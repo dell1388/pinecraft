@@ -61,7 +61,7 @@ func _ready() -> void:
 		cam.look_at_from_position(at + views[name] * d, at)
 		await _snap(name)
 	cam.fov = 80
-	var eye := Look.mark(String(v.vehicle_id), "eye", Vector3(0, 1, 0))
+	var eye := AssetLook.mark(String(v.vehicle_id), "eye", Vector3(0, 1, 0))
 	cam.global_transform = v.global_transform * Transform3D(Basis(Vector3.RIGHT, -0.18), eye)
 	await _snap("seat")
 	get_tree().quit()

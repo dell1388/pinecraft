@@ -1,4 +1,4 @@
-class_name Look
+class_name AssetLook
 extends RefCounted
 
 ## The look 3 models: made by the scripts in assets/models/source/look3, saved

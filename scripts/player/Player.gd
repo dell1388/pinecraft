@@ -329,7 +329,7 @@ func _update_cab_camera() -> void:
 	rotation.y = truck.global_rotation.y + _cab_look.x
 	camera.global_transform = Transform3D(basis * Basis.from_euler(Vector3(_cab_look.y, _cab_look.x, 0.0)),
 		truck.global_transform * truck.eye_point(passenger))
-	if _dash == null and truck.closed_cab() and not passenger and not Look.has(String(truck.vehicle_id)):
+	if _dash == null and truck.closed_cab() and not passenger and not AssetLook.has(String(truck.vehicle_id)):
 		_dash = SurvivalLooks.dash()
 		truck.add_child(_dash)
 		_dash.position = truck.eye_point()
@@ -363,7 +363,7 @@ func water_depth() -> float:
 		return 0.0
 	# Standing clear of the water line - on a bridge over the sea - you are
 	# not in it, however deep it is underneath.
-	if global_position.y > Terrain.WATER_LEVEL + 0.2:
+	if global_position.y > _water_surface() + 0.2:
 		return 0.0
 	# Nor in a cave below sea level: the rock keeps the sea out.
 	if CaveNetwork.active != null and CaveNetwork.active.contains(global_position, 1.0):
@@ -371,7 +371,9 @@ func water_depth() -> float:
 	return terrain.water_depth(global_position.x, global_position.z)
 
 func _water_surface() -> float:
-	return Terrain.WATER_LEVEL
+	if terrain == null:
+		return Terrain.WATER_LEVEL
+	return terrain.water_surface(global_position.x, global_position.z)
 
 func swimming() -> bool:
 	return water_depth() > WADE_DEPTH

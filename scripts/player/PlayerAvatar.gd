@@ -310,8 +310,8 @@ static func seat_hips(v: Node3D) -> Vector3:
 			hips = Vector3(seat.x, roof - SEATED_HEIGHT - 0.04, seat.z + 0.1)
 			# A look 3 cab is a real one, with a bench and a roof lining.
 			var id := String(spec.get("id", ""))
-			if Look.has(id):
-				var eye := Look.mark(id, "eye")
+			if AssetLook.has(id):
+				var eye := AssetLook.mark(id, "eye")
 				hips = Vector3(eye.x, roof - SEATED_HEIGHT - 0.12, eye.z)
 	return hips - Vector3(0, HIP_HEIGHT, 0)
 

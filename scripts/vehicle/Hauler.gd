@@ -344,8 +344,8 @@ func eye_point(passenger: bool = false) -> Vector3:
 			+ Vector3(0, 1.65 - (PlayerAvatar.HIP_HEIGHT - PlayerAvatar.THIGH), -0.12)
 		return at + Vector3(0, 0.08, 0.5) if passenger else at
 	# A look 3 model has a real cab to sit in, and says where.
-	if Look.has(String(vehicle_id)):
-		var eye := Look.mark(String(vehicle_id), "eye")
+	if AssetLook.has(String(vehicle_id)):
+		var eye := AssetLook.mark(String(vehicle_id), "eye")
 		return Vector3(-eye.x if passenger else eye.x, eye.y, eye.z)
 	var cab: Dictionary = spec.cab
 	var size := _vec(cab.size)
@@ -1545,7 +1545,7 @@ func set_planted(on: bool) -> void:
 func flooded() -> bool:
 	if terrain == null or _seat == null:
 		return false
-	if _seat.global_position.y >= Terrain.WATER_LEVEL:
+	if _seat.global_position.y >= terrain.water_surface(_seat.global_position.x, _seat.global_position.z):
 		return false
 	# Below the sea in a cave is dry.
 	return CaveNetwork.active == null or not CaveNetwork.active.contains(_seat.global_position, 1.0)

@@ -364,6 +364,7 @@ func _check_roads() -> void:
 	var t: Terrain = world.terrain
 	var worst := 0.0
 	var worst_road := -1
+	var worst_at := Vector3.ZERO
 	var off := 0
 	for ri in t.road_paths.size():
 		var rp: Dictionary = t.road_paths[ri]
@@ -400,7 +401,8 @@ func _check_roads() -> void:
 			if absf(diff) > absf(worst):
 				worst = diff
 				worst_road = ri
-	print("roads on their ground: %d samples off by over 0.3 m, worst %.2f m (road %d)" % [off, worst, worst_road])
+				worst_at = p
+	print("roads on their ground: %d samples off by over 0.3 m, worst %.2f m (road %d at %.0f, %.0f)" % [off, worst, worst_road, worst_at.x, worst_at.z])
 	_require(absf(worst) < 3.0, "a road is %.1f m off its ground" % worst)
 
 func _require(condition: bool, message: String) -> void:

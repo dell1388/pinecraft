@@ -1624,3 +1624,85 @@ func shot_survival() -> void:
 		Input.action_release("move_forward")
 		p.exit_vehicle()
 		v.queue_free()
+
+## The newer places, each from its road and from eye height by its middle.
+## --only=name,name for some of them; --built shows the crossings finished.
+func shot_frontier() -> void:
+	var t: Terrain = world.terrain
+	world.player.set_physics_process(false)
+	Economy.day_time = Economy.DAY_SECONDS * 0.42 if "DAY_SECONDS" in Economy else Economy.day_time
+	if args.has("built"):
+		for c: Crossing in get_tree().get_nodes_in_group(&"crossings"):
+			WorldBuilt.add(c.place, {Crossing.Kind.PLANKS: &"lumber_oak", Crossing.Kind.LOGS: &"wood_redwood",
+				Crossing.Kind.DAM: &"wood_pine", Crossing.Kind.SHAFT: &"lumber_pine"}[c.kind], c.need)
+	var only: PackedStringArray = String(args.get("only", "")).split(",", false)
+	for name: String in FrontierBuilder.PLACES.keys() + ["Collapsed Bridge", "Beaver Eyot Dam"]:
+		if not only.is_empty() and not only.has(name.replace(" ", "")):
+			continue
+		var g: Dictionary = t.works_done["Beaver Eyot" if name.ends_with("Dam") else name]
+		var at: Vector3 = g.at
+		var front := FrontierBuilder.way_in(t, g)
+		if name == "Collapsed Bridge":
+			at = g.a
+			front = -(g.b - g.a).normalized().rotated(Vector3.UP, 0.5)
+		elif name.ends_with("Dam"):
+			at = g.dam
+			front = Vector3.UP.cross(g.feed)
+		var reach := minf(float(g.get("outer", g.reach)), 60.0)
+		if name.contains("Bridge") or name.ends_with("Dam"):
+			reach = 8.0
+		var side := Vector3.UP.cross(front)
+		for v in [["road", front * (reach + 26.0) + side * 7.0, 5.5, front * reach * 0.2], ["near", front * reach * 0.75 - side * 4.0, 1.75, -front * reach * 0.3 + side * 2.0]]:
+			var from: Vector3 = at + v[1]
+			from.y = maxf(t.height_at(from.x, from.z), maxf(t.water_surface(from.x, from.z), at.y - 3.0)) + v[2]
+			world.player.global_position = from
+			await look(from, at + v[3] + Vector3(0, 2.0, 0))
+			for i in 50:
+				await get_tree().process_frame
+			await snap("%s_%s" % [name.replace(" ", "").replace("'", ""), v[0]])
+
+## The race tracks: each start from the grid, from the paddock and from above,
+## then a pickup racing its own ghost with the clock up.
+func shot_races() -> void:
+	var t: Terrain = world.terrain
+	world.player.set_physics_process(false)
+	Economy.day_time = Economy.DAY_SECONDS * 0.42 if "DAY_SECONDS" in Economy else Economy.day_time
+	for track in world.races.tracks:
+		for row in [["Bob", 47.9], ["Ann", 48.31], ["Cass", 51.02]]:
+			RaceBook.enter(RaceBook.bracket(track.place_name, 1, "pickup", 1), row[0], row[1])
+		var tag := track.place_name.replace(" ", "")
+		for v in [["grid", Vector3(-1.5, 2.2, 21.0), Vector3(1.5, 2.5, -20.0)], ["boards", Vector3(-1.0, 1.75, 5.0), Vector3(12.0, 2.0, 4.0)],
+				["high", Vector3(-16.0, 17.0, 34.0), Vector3(3.0, 0.0, -24.0)]]:
+			var from := track.to_global(v[1])
+			from.y = maxf(from.y, t.height_at(from.x, from.z) + float(v[1].y))
+			world.player.global_position = from
+			await look(from, track.to_global(v[2]))
+			for i in 50:
+				await get_tree().process_frame
+			await snap("%s_%s" % [tag, v[0]])
+	# Racing: the truck set along the track, its ghost a little ahead.
+	var ring := world.races.tracks[0]
+	var truck := Hauler.new()
+	truck.setup(world.manager, 0, &"pickup")
+	truck.terrain = t
+	world.add_child(truck)
+	world.hauler = truck
+	world.player.set_physics_process(true)
+	world.drive(truck)
+	truck.freeze = true
+	var put := func(d: float) -> Transform3D:
+		var dir := ring.dir_at(d)
+		return Transform3D(Basis(Vector3.UP, atan2(-dir.x, -dir.z)), ring.point_at(d) + Vector3(0, truck.spawn_height() - 0.2, 0))
+	var poses := PackedFloat32Array()
+	for k in 200:
+		poses.append_array(GhostCar.pose_of(put.call(RaceTrack.LINE_AT - 6.0 + 4.0 * k)))
+	var key := ring.key_for(truck)
+	RaceBook.keep_lap(key, world.races.driver_name(world.player), 39.8, [4.8, 9.3, 13.9], poses)
+	truck.global_transform = put.call(RaceTrack.LINE_AT - 6.0)
+	ring._start(truck)
+	var d := RaceTrack.LINE_AT - 6.0
+	while d < RaceTrack.LINE_AT + 108.0:
+		d += 0.31
+		truck.global_transform = put.call(d)
+		await get_tree().physics_frame
+	await snap("racing")

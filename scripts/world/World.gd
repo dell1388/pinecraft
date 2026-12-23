@@ -84,6 +84,8 @@ var tree_fields: Array[ResourceField] = []
 var rock_fields: Array[ResourceField] = []
 var caves: Array[Cave] = []
 var outposts: Array[Outpost] = []
+## The race tracks; none on the Ostars map.
+var races: Races = null
 var bridges: Array[Bridge] = []
 var network: CaveNetwork
 var landmarks: Landmarks
@@ -303,6 +305,8 @@ func _ready() -> void:
 	manager.register_plot(0, Vector3(0, 6, 0))
 	manager.ground_height = _ground_for_items
 	Net.guest_world = Net.is_client()
+	WorldBuilt.reset()
+	RaceBook.reset()
 	if Net.is_client():
 		# Every piece here is a copy of one on the host, moved by the host.
 		manager.mirror = true
@@ -351,6 +355,10 @@ func _ready() -> void:
 		_build_depot()
 		await _detail("Stocking the hardware store, the vehicle dealer and the machine works")
 		_build_store()
+	if not WorldMap.is_ostars():
+		await _detail("Out on the frontier: the old mine camp, the oasis, the ranger station and the broken bridge")
+		FrontierBuilder.build(self)
+		races = Races.build(self)
 	_lap("places")
 	await _stage(LOAD_STAGES[5][0], LOAD_STAGES[5][1])
 	await _detail("Making you, your tools and your build kit")
@@ -358,7 +366,7 @@ func _ready() -> void:
 	player = _make_player()
 	add_child(player)
 	# The traders look at you and talk to you.
-	NpcFigure.default_watch = func(): return player
+	NpcFigure.default_watch = player
 	# Fields keep their churn and spawning away from wherever the player is.
 	for field in tree_fields + rock_fields:
 		field.focus = player
@@ -694,6 +702,7 @@ func _build_terrain() -> void:
 		"radius": 18.0, "near": 1500.0, "far": 2300.0})
 	terrain.spur_sites.append(SUMMIT_STORE)
 	_ask_for_waysides()
+	terrain.works.assign(Frontier.ISLES.duplicate(true))
 	terrain.cache_path = "user://terrain_cache.bin"
 	if staged_load:
 		terrain.loading_hook = _detail
@@ -705,6 +714,8 @@ func _build_terrain() -> void:
 	_build_map_edge()
 	_build_bridges()
 	_keep_waysides_clear()
+	FrontierBuilder.keep_clear(terrain)
+	Races.keep_clear(terrain)
 	await _detail("Standing up the landmarks: spires, arches and lookouts")
 	landmarks = Landmarks.new()
 	landmarks.name = "Landmarks"
@@ -1837,7 +1848,15 @@ func _plan_caves(zones: Array, links: Array) -> void:
 	if network.load_plan(terrain, path, key, CAVE_SEED):
 		await _detail("Read the cave plan back from last time - no need to work it out again")
 		return
-	await Workers.one(network.plan.bind(terrain, zones, links, CAVE_SEED), "cave plan", _loading_tree())
+	# Dug under the land as it was before the newer places were cut into it, so
+	# adding a place never moves a cave.
+	var land := terrain
+	if not terrain.works.is_empty():
+		land = await terrain.before_works()
+	await Workers.one(network.plan.bind(land, zones, links, CAVE_SEED), "cave plan", _loading_tree())
+	network.terrain = terrain
+	if land != terrain:
+		land.free()
 	network.save_plan(path, key)
 
 ## The cavern the diamonds are in, by room index; -1 until the caves are built.

@@ -63,6 +63,17 @@ func _run_all() -> void:
 	await _test(&"a leaning tree falls from where it stands, all its wood with it", test_leaning_tree)
 	await _test(&"home has hills, but not under the plot, the shops or the rivers", test_home_hills)
 	await _test(&"waysides: each kind builds, ponds hold water, the falls drop, the footbridge crosses", test_waysides)
+	await _test(&"frontier: a bridge is mended with planks, a board at a time, and saved", test_crossing)
+	await _test(&"frontier: damming the brook lets the channel down to a ford", test_dam)
+	await _test(&"frontier: new ground leaves the old land where it was", test_works_leave_land)
+	await _test(&"frontier: every place builds and stands on its ground", test_frontier_places)
+	await _test(&"frontier: the root path carries a wheel all the way, the rock arch is as low as it says", test_root_path_and_arch)
+	await _test(&"frontier: boulders come down the slope, bowl you over and go away", test_rock_slide)
+	await _test(&"no function is kept in a static", test_no_static_functions)
+	await _test(&"co-op: a guest ready before the host's world is let in when it is", test_early_guest)
+	await _test(&"races: the count, the checkpoints and the clock", test_race)
+	await _test(&"races: times rank by track, laps, car and gearbox, and are saved", test_race_book)
+	await _test(&"races: a guest's copy is told how things stand", test_race_mirror)
 	await _test(&"shaders switch trees and ground between plain and fancy", test_shaders_switch)
 	await _test(&"the sky round the day: a red-gold sun low down, white at noon, the dawn in the east", test_atmosphere)
 	await _test(&"birds fly round you, above the ground, and roost at night", test_birds)
@@ -280,6 +291,8 @@ func _test(name: StringName, fn: Callable) -> void:
 	var before := _failures.size()
 	var checks_before := _checks
 	_finished = false
+	# Its own luck, whatever ran before it.
+	seed(hash(String(name)))
 	await fn.call()
 	# A test that dies part way through - a parse error in what it exercises,
 	# say - used to contribute fewer checks and still read as a pass, so each
@@ -288,6 +301,9 @@ func _test(name: StringName, fn: Callable) -> void:
 		_failures.append("%s: did not run to completion (%d checks in)" % [
 			_current, _checks - checks_before])
 	_teardown()
+	# Until the old world is really gone: the next is built in the same place,
+	# and would share its first moments with the last one's bodies.
+	await step(2)
 	var status := "ok  " if _failures.size() == before else "FAIL"
 	_say("  [%s] %s" % [status, _current])
 
@@ -6420,7 +6436,7 @@ func test_balance_file() -> void:
 	check(values.size() >= 20, "balance.json has only %d values" % values.size())
 	var source := ""
 	for dir in ["res://scripts/core", "res://scripts/player", "res://scripts/physics", "res://scripts/vehicle",
-			"res://scripts/world", "res://scripts/systems", "res://scripts/build", "res://scripts/survival"]:
+			"res://scripts/world", "res://scripts/systems", "res://scripts/build", "res://scripts/survival", "res://scripts/race"]:
 		for f in DirAccess.get_files_at(dir):
 			if f.ends_with(".gd"):
 				source += FileAccess.get_file_as_string(dir + "/" + f)
@@ -8909,7 +8925,7 @@ func test_look_vehicles() -> void:
 	var seen := 0
 	for key: StringName in GameData.vehicles:
 		var id := String(key)
-		if not Look.has(id):
+		if not AssetLook.has(id):
 			continue
 		seen += 1
 		var v := Hauler.new()
@@ -8917,7 +8933,7 @@ func test_look_vehicles() -> void:
 		world.add_child(v)
 		v.global_position = Vector3(float(seen) * 12.0, v.spawn_height(), 0)
 		await step(5)
-		var parts := Look.parts(id)
+		var parts := AssetLook.parts(id)
 		check(parts.has("Body") and parts.has("Wheel"), "%s is missing its body or wheel" % id)
 		check(v._wheels.size() == v.wheel_offsets.size(), "%s has %d wheel models" % [id, v._wheels.size()])
 		var wheel: AABB = (parts["Wheel"] as Mesh).get_aabb()
@@ -8942,7 +8958,7 @@ func test_look_vehicles() -> void:
 			for i in mesh.get_surface_count():
 				tris += mesh.surface_get_array_index_len(i) / 3 * n
 				var name := mesh.surface_get_name(i)
-				check(Look.material(name) != null and not name.is_empty(), "%s has a surface with no material name" % id)
+				check(AssetLook.material(name) != null and not name.is_empty(), "%s has a surface with no material name" % id)
 		check(tris <= 25000, "%s is %d triangles, over the 25k budget" % [id, tris])
 		v.queue_free()
 	check(seen > 0, "no look 3 vehicles found")
@@ -9354,4 +9370,462 @@ func test_cab_view() -> void:
 	check(p._dash == null and truck.get_node_or_null("Dash") == null, "the dashboard was left behind")
 	check_near(p.camera.position.y, 1.65, 0.02, "the eyes did not come back")
 	Settings.set_value(&"drive_first_person", was)
+	done()
+
+# --- The frontier (scripts/world/Frontier*.gd, Crossing, RockSlide) ---------------
+
+func _down(at: Vector3, from: float = 20.0, to: float = 20.0) -> Dictionary:
+	var q := PhysicsRayQueryParameters3D.create(at + Vector3(0, from, 0), at - Vector3(0, to, 0), Layers.WORLD)
+	return world.get_world_3d().direct_space_state.intersect_ray(q)
+
+func test_crossing() -> void:
+	_setup(false)
+	WorldBuilt.reset()
+	var c := Crossing.new()
+	c.setup(Crossing.Kind.PLANKS, "Test Bridge", manager, null, Vector3(0, 6, -12), Vector3(0, 6, 12))
+	c.stub = 4.0
+	c.need = 2.0
+	c.worth = {"lumber": 1.0}
+	c.piles = [Vector3(20, 0, 20)]
+	world.add_child(c)
+	await step(3)
+	check(absf(float(_down(Vector3(0, 6, -10), 3.0, 3.0).get("position", Vector3.ZERO).y) - 6.0) < 0.1, "the standing end of the bridge does not hold")
+	check(_down(Vector3(0, 6, 0), 3.0, 3.0).is_empty(), "there is already a deck over the gap")
+	check(not c.can_accept(&"wood_pine"), "a plank bridge took a raw log")
+	check(c.can_accept(&"lumber_oak"), "a plank bridge refused a plank")
+	# One by hand, then the rest dropped at the stakes; what is not the
+	# player's is left alone.
+	var first := manager.spawn(&"lumber_pine", Transform3D(Basis(), Vector3(30, 2, 0)), 0, Vector3.ZERO, Solid.cube(1.0), true)
+	check(c.accept_item(first), "the plank was not taken")
+	check_near(c.share(), 0.5, 0.001, "half the planks, half the bridge")
+	await step(3)
+	check(not _down(Vector3(0, 6, -4), 3.0, 3.0).is_empty(), "half built, the first half does not hold")
+	check(_down(Vector3(0, 6, 5), 3.0, 3.0).is_empty(), "half built, the far half holds already")
+	var saved: Variant = JSON.parse_string(JSON.stringify(WorldBuilt.to_dict()))
+	var litter := manager.spawn(&"lumber_pine", Transform3D(Basis(), Vector3(19, 0.6, 20)), 0, Vector3.ZERO, Solid.cube(0.3), false)
+	await step(120)
+	check(litter.state != LooseItem.State.POOLED, "somebody else's plank was used up")
+	manager.spawn(&"lumber_oak", Transform3D(Basis(), Vector3(21, 0.8, 20)), 0, Vector3.ZERO, Solid.cube(1.5), true)
+	await step(180)
+	check(c.done(), "the bridge is only %d%% done" % int(c.share() * 100.0))
+	var left := 0.0
+	for item in manager.owned_items():
+		left += item.volume()
+	check_near(left, 0.5, 0.02, "what was over did not come back")
+	for z in range(-11, 12):
+		var hit := _down(Vector3(0, 6, z), 3.0, 3.0)
+		check(not hit.is_empty() and absf(hit.position.y - 6.0) < 0.1, "a hole in the finished deck at %d" % z)
+	# Loading an older save puts it back as it was then, and a save from
+	# before there was any of this, or none at all, loads as nothing built.
+	WorldBuilt.from_dict(saved)
+	await step(3)
+	check_near(c.share(), 0.5, 0.001, "loaded half built")
+	check(_down(Vector3(0, 6, 5), 3.0, 3.0).is_empty(), "loaded half built, the whole deck is there")
+	WorldBuilt.from_dict({})
+	check_near(c.share(), 0.0, 0.001, "an old save has a bridge in it")
+	WorldBuilt.reset()
+	done()
+
+func _moated_patch() -> Terrain:
+	var land := _home_patch()
+	land.works = [
+		{"name": "Eyot", "kind": "moat", "around": Vector2(200, 260), "within": 110.0, "inner": 30.0, "channel": 24.0,
+			"depth": 2.3, "bank": 0.4, "water": true, "feed": 40.0, "spur": true},
+		{"name": "Camp", "kind": "site", "around": Vector2(-250, 250), "within": 100.0, "radius": 16.0},
+	]
+	return land
+
+func test_dam() -> void:
+	_setup(false)
+	WorldBuilt.reset()
+	var land := _moated_patch()
+	world.add_child(land)
+	await step(2)
+	check(land.works_done.has("Eyot"), "no ground was found for the island")
+	if not land.works_done.has("Eyot"):
+		done()
+		return
+	var w: Dictionary = land.works_done["Eyot"]
+	var at: Vector3 = w.at
+	var mid := (float(w.inner) + float(w.outer)) * 0.5
+	var deepest := func() -> float:
+		var d := 0.0
+		for k in 24:
+			var a := TAU * k / 24.0
+			d = maxf(d, land.water_depth(at.x + cos(a) * mid, at.z + sin(a) * mid))
+		return d
+	check(deepest.call() > 1.2, "the channel is only %.1f m deep" % deepest.call())
+	# All the way round, the road in too: no dry way over without the dam.
+	for k in 72:
+		var a := TAU * k / 72.0
+		var most := 0.0
+		for r in range(int(w.inner), int(w.outer), 2):
+			most = maxf(most, land.water_depth(at.x + cos(a) * r, at.z + sin(a) * r))
+		check(most > 1.0, "at %d degrees the channel is only %.2f m deep" % [k * 5, most])
+	check(land.water_depth(at.x, at.z) == 0.0, "the island is under water")
+	var dam: Vector3 = w.dam
+	var c := Crossing.new()
+	c.setup(Crossing.Kind.DAM, "Test Dam", manager, land, dam - Vector3(8, 0, 0), dam + Vector3(8, 0, 0))
+	c.need = 1.0
+	c.worth = {"wood": 1.0, "stone": 1.0}
+	c.lowers = [["Eyot", 1.45]]
+	c.piles = [at]
+	world.add_child(c)
+	await step(2)
+	check(not c.can_accept(&"ore_iron"), "the dam took ore")
+	c.accept_item(manager.spawn(&"stone_granite", Transform3D(Basis(), at + Vector3(0, 3, 0)), 0, Vector3.ZERO, Solid.cube(1.0), true))
+	check(deepest.call() > 1.2, "the water went the moment the dam was done")
+	await step(60 * 7)
+	check(deepest.call() < 0.5, "dammed, the channel is still %.2f m deep" % deepest.call())
+	WorldBuilt.reset()
+	done()
+
+func test_works_leave_land() -> void:
+	_setup(false)
+	var before := _home_patch()
+	world.add_child(before)
+	var after := _moated_patch()
+	world.add_child(after)
+	await step(2)
+	var moved := 0
+	var spots: Array = []
+	for n in after.works_done:
+		spots.append([after.works_done[n].at, float(after.works_done[n].reach) + 90.0])
+	for z in range(-400, 401, 20):
+		for x in range(-400, 401, 20):
+			var near := false
+			for s in spots:
+				near = near or Vector2(x - s[0].x, z - s[0].z).length() < s[1]
+			if not near and absf(before.grid_height(x, z) - after.grid_height(x, z)) > 0.001:
+				moved += 1
+	check_eq(moved, 0, "land away from the new places moved")
+	check(before.inland.is_empty() and before.works_done.is_empty(), "a land that asked for nothing got something")
+	done()
+
+func test_frontier_places() -> void:
+	_setup(false)
+	var land := _moated_patch()
+	world.add_child(land)
+	await step(2)
+	var camp: Dictionary = land.works_done.get("Camp", {})
+	var eyot: Dictionary = land.works_done.get("Eyot", {})
+	check(not camp.is_empty() and not eyot.is_empty(), "the ground was not made")
+	if camp.is_empty() or eyot.is_empty():
+		done()
+		return
+	for look: FrontierPlace.Look in FrontierPlace.Look.values():
+		if look == FrontierPlace.Look.BRIDGE or look == FrontierPlace.Look.TRACK:
+			continue
+		var grove := look >= FrontierPlace.Look.RAVEN and look != FrontierPlace.Look.CINDER
+		var g: Dictionary = (eyot if grove else camp).duplicate()
+		g["out"] = Vector3(1, 0, 0)
+		g["pool"] = 10.0
+		var p := FrontierPlace.new()
+		p.setup_place(look, "Place %d" % look, land, g, 90)
+		p.position = g.at
+		world.add_child(p)
+		check(p.get_node_or_null("PlaceMesh") != null, "place %d drew nothing" % look)
+		check(p.cache != null, "place %d has no supply cache" % look)
+		var tris := 0
+		for mi in p.find_children("*", "MeshInstance3D", true, false):
+			tris += (mi as MeshInstance3D).mesh.get_faces().size() / 3
+		check(tris < 40000, "place %d is %d triangles" % [look, tris])
+		p.queue_free()
+		await step(1)
+	# Warm by the fire, and only by the fire.
+	var hut := FrontierPlace.new()
+	hut.setup_place(FrontierPlace.Look.RANGER, "Hut", land, camp, 90)
+	hut.position = camp.at
+	world.add_child(hut)
+	await step(1)
+	var fire := hut.to_global(Vector3(3.0, 0, 2.6))
+	check(Climate.at(fire) > Climate.at(fire + Vector3(60, 0, 0)) + 0.5, "the fire warms nobody")
+	done()
+
+func test_root_path_and_arch() -> void:
+	_setup(false)
+	var ground := {"inner": 28.0, "outer": 82.0, "bed": -3.0, "at": Vector3.ZERO, "reach": 82.0}
+	var land := _home_patch()
+	world.add_child(land)
+	await step(2)
+	var high := Vector3(0, 90, 0)
+	var roots := FrontierPlace.new()
+	roots.setup_place(FrontierPlace.Look.ROOTS, "Roots", land, ground, 10)
+	roots.position = high
+	world.add_child(roots)
+	await step(2)
+	var line := roots.root_line()
+	var wide := 0.0
+	var tightest := INF
+	for i in range(1, line.size() - 1):
+		var hit := _down(high + line[i], 4.0, 4.0)
+		check(not hit.is_empty() and absf(hit.position.y - (high.y + line[i].y)) < 0.15, "the root path has a hole %d of the way" % i)
+		wide = maxf(wide, absf(line[i].x))
+		var a := Vector2(line[i].x - line[i - 1].x, line[i].z - line[i - 1].z)
+		var b := Vector2(line[i + 1].x - line[i].x, line[i + 1].z - line[i].z)
+		tightest = minf(tightest, a.length() / maxf(0.0001, absf(a.angle_to(b))))
+	check(wide > 3.0, "the root path does not wind")
+	check(tightest > 7.0, "the root path bends tighter (%.1f m) than a truck can turn" % tightest)
+	roots.queue_free()
+	ground = {"inner": 32.0, "outer": 56.0, "at": Vector3.ZERO, "reach": 56.0}
+	var needle := FrontierPlace.new()
+	needle.setup_place(FrontierPlace.Look.NEEDLE, "Needle", land, ground, 10)
+	needle.position = high
+	world.add_child(needle)
+	await step(2)
+	var under: float = needle._ground(0, 44.0)
+	var space := world.get_world_3d().direct_space_state
+	for x in [-2.0, 0.0, 2.0]:
+		var at := high + Vector3(x, under, 44.0)
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3(0, 0.5, 0), at + Vector3(0, 12, 0), Layers.WORLD))
+		check(not hit.is_empty() and absf(hit.position.y - at.y - FrontierPlace.EYE_HEIGHT) < 0.4, "the arch is not %.1f m high at %.0f" % [FrontierPlace.EYE_HEIGHT, x])
+	done()
+
+# --- Races ------------------------------------------------------------------------------
+
+## A round track on the home hills, 90 m across, with a pickup
+## held still at its grid and somebody in it.
+func _race_ground() -> Dictionary:
+	_setup(false)
+	RaceBook.reset()
+	var land := _home_patch()
+	world.add_child(land)
+	await step(2)
+	var path: Array = []
+	for k in 41:
+		var a := TAU * float(k) / 40.0
+		path.append(Vector3(-250 + cos(a) * 45.0, 60.0, 250 + sin(a) * 45.0))
+	var said: Array = []
+	var truck := Hauler.new()
+	truck.setup(manager, 0, &"pickup")
+	truck.freeze = true
+	world.add_child(truck)
+	var player := _standing_player(Vector3(0, 80, 0))
+	player.set_physics_process(false)
+	var track := RaceTrack.new()
+	track.setup_track("Test Ring", land, {"path": path, "loop": true, "at": path[0], "reach": 6.5})
+	track.trucks = func() -> Array: return [truck]
+	track.name_of = func(_p: Player) -> String: return "Ann"
+	track.tell = func(_p: Player, m: String) -> void: said.append(m)
+	track.give_ghost = func(_p: Player, lap: Dictionary) -> void: track.my_ghost = lap
+	world.add_child(track)
+	truck.driver = player
+	return {"track": track, "truck": truck, "player": player, "said": said}
+
+func _race_put(track: RaceTrack, truck: Hauler, d: float) -> void:
+	var dir := track.dir_at(d)
+	truck.global_transform = Transform3D(Basis(Vector3.UP, atan2(-dir.x, -dir.z)), track.point_at(d) + Vector3(0, 0.8, 0))
+
+## Drives it from `from` to `to` metres along at `speed`.
+func _race_drive(track: RaceTrack, truck: Hauler, from: float, to: float, speed: float) -> void:
+	var d := from
+	while d < to:
+		d = minf(to, d + speed / 60.0)
+		_race_put(track, truck, d)
+		await step(1)
+
+func _race_go(track: RaceTrack, truck: Hauler) -> void:
+	_race_put(track, truck, RaceTrack.LINE_AT - 60.0)
+	await step(20)
+	_race_put(track, truck, RaceTrack.LINE_AT - 6.0)
+	for i in 60 * 8:
+		await step(1)
+		if not track.racers.is_empty():
+			return
+
+func test_race() -> void:
+	var s: Dictionary = await _race_ground()
+	var track: RaceTrack = s.track
+	var truck: Hauler = s.truck
+	check(track.gates.size() >= 4, "only %d checkpoints" % track.gates.size())
+	# Off the line before the count is out: no race.
+	_race_put(track, truck, RaceTrack.LINE_AT - 6.0)
+	for i in 60 * 5:
+		await step(1)
+		if track.count_left >= 0.0:
+			break
+	check(track.count_left > 0.0, "standing on the grid does not start the count")
+	_race_put(track, truck, RaceTrack.LINE_AT + 5.0)
+	await step(5)
+	check(track.count_left < 0.0 and track.racers.is_empty(), "a false start raced")
+	check(not (s.said as Array).is_empty(), "nothing said about the false start")
+	# A lap at a steady 20 m/s: the clock agrees with the distance.
+	await _race_go(track, truck)
+	check_eq(track.racers.size(), 1, "the race did not start")
+	if track.racers.is_empty():
+		done()
+		return
+	var line := RaceTrack.LINE_AT
+	await _race_drive(track, truck, line - 6.0, line + track._length + 1.0, 20.0)
+	check(track.racers.is_empty(), "round the track and not finished")
+	var key := track.key_for(truck)
+	var want := (track._length + 6.0) / 20.0
+	check(absf(RaceBook.best(key, "Ann") - want) < 0.05, "a %.2f s lap was timed at %.2f" % [want, RaceBook.best(key, "Ann")])
+	# The ghost goes where the truck went.
+	var lap := RaceBook.ghost(key, "Ann")
+	check(not lap.is_empty() and (lap.s as Array).size() == track.gates.size(), "no ghost was kept, or it lacks its splits")
+	var ghost := GhostCar.new()
+	world.add_child(ghost)
+	ghost.load_lap(lap)
+	for age in [3.0, 7.13, 11.0]:
+		var there := track.point_at(line - 6.0 + age * 20.0) + Vector3(0, 0.8, 0)
+		check(ghost.pose_at(age).origin.distance_to(there) < 0.7, "the ghost is %.1f m out at %.1f s" % [ghost.pose_at(age).origin.distance_to(there), age])
+	ghost.copy(truck)
+	check(ghost.get_child_count() > 0, "the ghost has no shape")
+	check(ghost.find_children("*", "CollisionObject3D", true, false).is_empty(), "the ghost can be hit")
+	# Sitting on the grid afterwards does not start another by itself, but
+	# leaving it and coming back does. Then: across the middle misses checkpoints.
+	await _race_go(track, truck)
+	check_eq(track.racers.size(), 1, "no second race")
+	for k in 60:
+		truck.global_position = track.point_at(line - 6.0).lerp(track.point_at(line + track._length * 0.5), k / 59.0) + Vector3(0, 0.8, 0)
+		await step(1)
+	await _race_drive(track, truck, line + track._length * 0.5, line + track._length + 1.0, 20.0)
+	check(not track.racers.is_empty() and (track.racers[0].done as Array).is_empty(), "cutting across the middle counted as a lap")
+	# Out of the truck: out of the race.
+	truck.driver = null
+	await step(60 * 6)
+	check(track.racers.is_empty(), "still racing with nobody at the wheel")
+	truck.driver = s.player
+	# Five laps, the last ones quicker than the first.
+	track.change_laps()
+	check_eq(track.laps, 5, "the board did not change the laps")
+	await _race_go(track, truck)
+	await _race_drive(track, truck, line - 6.0, line + track._length * 5.0 + 1.0, 28.0)
+	check(track.racers.is_empty(), "five laps and not finished")
+	var five := track.key_for(truck)
+	check(five != key and is_finite(RaceBook.best(five, "Ann")), "no five lap time")
+	check(float(RaceBook.ghost(five, "Ann").t) < track._length / 28.0 + 0.05, "the ghost is not the best lap of the five")
+	done()
+
+func test_race_book() -> void:
+	RaceBook.reset()
+	var a := RaceBook.bracket("Ring", 1, "pickup", 1)
+	var b := RaceBook.bracket("Ring", 1, "pickup", 2)
+	check(RaceBook.enter(a, "Ann", 60.0).rank == 1, "the first time is not first")
+	check(RaceBook.enter(a, "Bob", 55.0).rank == 1, "a quicker time is not first")
+	check(not RaceBook.enter(a, "Ann", 61.0).improved, "a slower time replaced a better one")
+	check(RaceBook.enter(b, "Ann", 90.0).rank == 1, "another gearbox ranked in the same bracket")
+	check_eq(RaceBook.brackets("Ring", 1).size(), 2, "brackets on the one lap board")
+	check_eq(RaceBook.brackets("Ring", 5).size(), 0, "brackets on the five lap board")
+	for i in 14:
+		RaceBook.enter(a, "Driver %d" % i, 70.0 + i)
+	check_eq(RaceBook.board(a).size(), RaceBook.KEPT, "rows kept")
+	check(RaceBook.keep_lap(a, "Ann", 60.0, [20.0, 60.0], PackedFloat32Array([1, 2, 3, 0, 0, 0, 1])), "the first lap was not kept")
+	check(not RaceBook.keep_lap(a, "Ann", 64.0, [], PackedFloat32Array()), "a slower lap was kept")
+	var saved: Variant = JSON.parse_string(JSON.stringify(RaceBook.to_dict()))
+	RaceBook.reset()
+	check(RaceBook.board(a).is_empty(), "a new game has old times")
+	RaceBook.from_dict(saved)
+	check(absf(RaceBook.best(a, "Bob") - 55.0) < 0.001 and RaceBook.rank(a, "Bob") == 1, "times did not survive the save")
+	var g := GhostCar.new()
+	g.load_lap(RaceBook.ghost(a, "Ann"))
+	check(g.pose_at(0.0).origin.distance_to(Vector3(1, 2, 3)) < 0.001, "the ghost did not survive the save")
+	g.free()
+	for junk in [null, {}, [], {"times": 4}, {"times": {"x": 1}}]:
+		RaceBook.from_dict(junk)
+		check(RaceBook.times.is_empty(), "a save without races left times behind")
+	check_eq(RaceBook.clock(83.456), "1:23.46", "the clock")
+	check(absf(RaceHud.split_gap({"s": [10.0, 20.0]}, [10.0, 19.5]) + 0.5) < 0.001, "the gap to the best lap")
+	done()
+
+func test_race_mirror() -> void:
+	var s: Dictionary = await _race_ground()
+	var track: RaceTrack = s.track
+	var truck: Hauler = s.truck
+	await _race_go(track, truck)
+	await _race_drive(track, truck, RaceTrack.LINE_AT - 6.0, RaceTrack.LINE_AT + track._length * 0.6, 20.0)
+	var copy := RaceTrack.new()
+	copy.setup_track("Test Ring", track.terrain, track.ground)
+	copy.mirror = true
+	world.add_child(copy)
+	var told: Dictionary = bytes_to_var(var_to_bytes(track.state(func(_v: Node) -> int: return 7)))
+	copy.apply(told, func(id: int) -> Variant: return truck if id == 7 else null)
+	var there := copy.racer_of(truck)
+	var here := track.racer_of(truck)
+	check(not there.is_empty() and there.gate == here.gate and int(here.gate) >= 2, "the copy does not know who is racing, or where")
+	if not there.is_empty():
+		check(absf((copy.now - float(there.t0)) - (track.now - float(here.t0))) < 0.01, "the clocks disagree")
+	var sig := RaceTrack.signature(told)
+	await step(10)
+	check_eq(RaceTrack.signature(track.state(func(_v: Node) -> int: return 7)), sig, "time passing alone is news")
+	done()
+
+func test_rock_slide() -> void:
+	_setup(false)
+	var land := _home_patch()
+	world.add_child(land)
+	await step(2)
+	# A stretch along a slope: the falls' hillside.
+	var path: Array = []
+	for k in 12:
+		path.append(land.place(Vector3(-200 + k * 8, 0, 300)))
+	var player := _standing_player(path[6] + Vector3(0, 1.0, 0))
+	player.terrain = land
+	var slide := RockSlide.new()
+	var folk: Array = []
+	slide.setup(manager, land, path, func() -> Array: return folk)
+	world.add_child(slide)
+	await step(60 * 5)
+	check_eq(slide.rocks(), 0, "rocks fall with nobody there")
+	folk.append(player)
+	var most := 0
+	for i in 60 * 20:
+		await step(1)
+		most = maxi(most, slide.rocks())
+	check(most > 0, "no rock came down in twenty seconds")
+	check(most <= RockSlide.MOST, "%d rocks at once" % most)
+	# One straight at them.
+	while player.knocked():
+		player.stand_up()
+		await step(5)
+	var rock := manager.spawn(&"stone_granite", Transform3D(Basis(), player.global_position + Vector3(2.2, 0.8, 0)), 0, Vector3.ZERO, Solid.cube(0.3))
+	rock.linear_velocity = Vector3(-8, 0, 0)
+	slide._rocks.append([rock, 0.0, {}])
+	await step(20)
+	check(player.knocked(), "a boulder at 8 m/s went by without knocking anybody over")
+	folk.clear()
+	await step(int(60 * (RockSlide.LIFE + 3.0)))
+	check_eq(slide.rocks(), 0, "the rocks never went away")
+	done()
+
+## A function kept in a static outlives the script it was written in, and
+## freeing it at quit corrupts memory: the game crashed on every exit so.
+func test_no_static_functions() -> void:
+	var wrong := RegEx.create_from_string("(?m)^static var \\w+\\s*:\\s*(Callable|Array\\[Callable\\])")
+	var looked := 0
+	var folders: Array[String] = ["res://scripts"]
+	while not folders.is_empty():
+		var at: String = folders.pop_back()
+		for sub in DirAccess.get_directories_at(at):
+			folders.append(at.path_join(sub))
+		for file in DirAccess.get_files_at(at):
+			if file.get_extension() != "gd":
+				continue
+			looked += 1
+			var hit := wrong.search(FileAccess.get_file_as_string(at.path_join(file)))
+			check(hit == null, "%s keeps a function in a static" % file)
+	check(looked > 50, "only %d scripts looked at" % looked)
+	done()
+
+## Stands in for NetHost: only writes down who was let in.
+class Doorman extends RefCounted:
+	var let_in: Array = []
+	func on_guest_ready(peer: int, display: String) -> void:
+		let_in.append([peer, display])
+
+func test_early_guest() -> void:
+	var door := Doorman.new()
+	var was: Object = Net.host_side
+	Net.host_side = null
+	Net._waiting = {7: "Ann"}
+	Net.admit_waiting()
+	check_eq(Net._waiting.size(), 1, "the early guest was forgotten")
+	Net.host_side = door
+	Net.admit_waiting()
+	Net.admit_waiting()
+	check_eq(door.let_in, [[7, "Ann"]], "let in once, by name")
+	Net.host_side = was
+	Net._waiting = {}
+	check_eq(Net.MAX_GUESTS + 1, 10, "players in one game")
 	done()
