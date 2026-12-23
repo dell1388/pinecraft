@@ -391,6 +391,9 @@ func _climb(w: Dictionary) -> void:
 
 func _lay(w: Dictionary, path: Array) -> void:
 	var road := {"path": path, "bridge": false, "style": String(w.get("style", "track"))}
+	if w.get("race", false):
+		road["flat"] = [16.0, 14.0, 110.0]
+		road["loop"] = bool(w.get("loop", false))
 	if w.has("end_level"):
 		road["end_level"] = w.end_level
 		road["hold_end"] = 6.0
@@ -405,7 +408,7 @@ func _lay(w: Dictionary, path: Array) -> void:
 		p.y = t._profile_height(entry.profile, span * float(k) / float(n), span)
 		laid.append(p)
 	t.works_done[String(w.name)] = {"kind": String(w.kind), "path": laid, "span": span, "at": laid[0],
-		"loop": bool(w.get("loop", false)), "reach": Terrain.ROAD_HALF_WIDTH}
+		"loop": bool(w.get("loop", false)), "race": bool(w.get("race", false)), "reach": Terrain.ROAD_HALF_WIDTH}
 
 ## A dirt road from the end of a track, or a place, to the nearest road there
 ## is: `to` names it, `last` takes a track's far end rather than its start.

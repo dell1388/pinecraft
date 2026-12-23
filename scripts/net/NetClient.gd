@@ -167,6 +167,16 @@ func on_batch(batch: Array) -> void:
 					_nodes[_me] = world.get("player")
 			"view":
 				_view(e)
+			"race":
+				var races: Races = world.get("races")
+				if e.has("times"):
+					RaceBook.from_dict({"times": e.times})
+				if races != null:
+					races.apply(e.s, func(id: int) -> Variant: return _nodes.get(id, null))
+			"ghost":
+				var on: Races = world.get("races")
+				if on != null and on.track(String(e.on)) != null:
+					on.track(String(e.on)).my_ghost = e.lap
 			"recover":
 				var rv := _nodes.get(int(e.id), null) as Hauler
 				if rv != null and is_instance_valid(rv):

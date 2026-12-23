@@ -91,7 +91,7 @@ var cache_path: String = ""
 ## Bumped whenever generation changes, so an old cache is not trusted.
 const GENERATOR_VERSION := 31
 ## The same for the newer places.
-const WORKS_VERSION := 8
+const WORKS_VERSION := 11
 
 var _cells: int = 0
 var _heights: PackedFloat32Array = PackedFloat32Array()
@@ -1331,6 +1331,8 @@ func _grade_roads(list: Array) -> void:
 		var profile := _road_profile(path, span, floor_h, hold, end_level)
 		if profile.is_empty():
 			continue
+		if road is Dictionary and road.has("flat"):
+			_flatten_stretch(profile, span, road.flat, bool(road.get("loop", false)))
 		var reach := ROAD_HALF_WIDTH + ROAD_SHOULDER
 		var near := _cells_near(path, reach)
 		# Another road's carriageway, already laid, keeps its own level: a
@@ -1941,6 +1943,18 @@ func _road_level_near(point: Vector3, own: Array) -> float:
 		if hit.x <= ROAD_HALF_WIDTH:
 			return _profile_height(entry.profile, hit.y, float(entry.span))
 	return NAN
+
+## Levels one stretch of a road, `flat` = [middle, half length, ease] in metres
+## along it, sloping back to what it was over the ease; round a circuit's join
+## too. A race starts there, and a truck stood on a slope rolls off it.
+func _flatten_stretch(profile: PackedFloat32Array, span: float, flat: Array, loop: bool) -> void:
+	var level := _profile_height(profile, float(flat[0]), span)
+	var n := profile.size()
+	for i in n:
+		var off := absf(span * float(i) / float(n - 1) - float(flat[0]))
+		if loop:
+			off = minf(off, span - off)
+		profile[i] = lerpf(level, profile[i], smoothstep(0.0, 1.0, clampf((off - float(flat[1])) / float(flat[2]), 0.0, 1.0)))
 
 func _profile_height(profile: PackedFloat32Array, along: float, span: float) -> float:
 	if profile.is_empty():

@@ -84,6 +84,8 @@ var tree_fields: Array[ResourceField] = []
 var rock_fields: Array[ResourceField] = []
 var caves: Array[Cave] = []
 var outposts: Array[Outpost] = []
+## The race tracks; none on the Ostars map.
+var races: Races = null
 var bridges: Array[Bridge] = []
 var network: CaveNetwork
 var landmarks: Landmarks
@@ -304,6 +306,7 @@ func _ready() -> void:
 	manager.ground_height = _ground_for_items
 	Net.guest_world = Net.is_client()
 	WorldBuilt.reset()
+	RaceBook.reset()
 	if Net.is_client():
 		# Every piece here is a copy of one on the host, moved by the host.
 		manager.mirror = true
@@ -355,6 +358,7 @@ func _ready() -> void:
 	if not WorldMap.is_ostars():
 		await _detail("Out on the frontier: the old mine camp, the oasis, the ranger station and the broken bridge")
 		FrontierBuilder.build(self)
+		races = Races.build(self)
 	_lap("places")
 	await _stage(LOAD_STAGES[5][0], LOAD_STAGES[5][1])
 	await _detail("Making you, your tools and your build kit")
@@ -711,6 +715,7 @@ func _build_terrain() -> void:
 	_build_bridges()
 	_keep_waysides_clear()
 	FrontierBuilder.keep_clear(terrain)
+	Races.keep_clear(terrain)
 	await _detail("Standing up the landmarks: spires, arches and lookouts")
 	landmarks = Landmarks.new()
 	landmarks.name = "Landmarks"

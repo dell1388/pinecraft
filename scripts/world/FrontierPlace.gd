@@ -8,7 +8,7 @@ extends Wayside
 ## and draws only: what is solid is added beside it by the place's own layout.
 ## Local +Z is the way in.
 
-enum Look { MINE_CAMP, OASIS, RANGER, CARAVAN, SHRINE, DOCK, DIG, RAVEN, BEAVER, ROOTS, CINDER, NEEDLE, BRIDGE }
+enum Look { MINE_CAMP, OASIS, RANGER, CARAVAN, SHRINE, DOCK, DIG, RAVEN, BEAVER, ROOTS, CINDER, NEEDLE, BRIDGE, TRACK }
 
 const LOG_WALL := Color(0.45, 0.30, 0.18)
 const SNOW := Color(0.93, 0.95, 0.98)

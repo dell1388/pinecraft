@@ -69,6 +69,9 @@ func _run_all() -> void:
 	await _test(&"frontier: every place builds and stands on its ground", test_frontier_places)
 	await _test(&"frontier: the root path carries a wheel all the way, the rock arch is as low as it says", test_root_path_and_arch)
 	await _test(&"frontier: boulders come down the slope, bowl you over and go away", test_rock_slide)
+	await _test(&"races: the count, the checkpoints and the clock", test_race)
+	await _test(&"races: times rank by track, laps, car and gearbox, and are saved", test_race_book)
+	await _test(&"races: a guest's copy is told how things stand", test_race_mirror)
 	await _test(&"shaders switch trees and ground between plain and fancy", test_shaders_switch)
 	await _test(&"the sky round the day: a red-gold sun low down, white at noon, the dawn in the east", test_atmosphere)
 	await _test(&"birds fly round you, above the ground, and roost at night", test_birds)
@@ -6424,7 +6427,7 @@ func test_balance_file() -> void:
 	check(values.size() >= 20, "balance.json has only %d values" % values.size())
 	var source := ""
 	for dir in ["res://scripts/core", "res://scripts/player", "res://scripts/physics", "res://scripts/vehicle",
-			"res://scripts/world", "res://scripts/systems", "res://scripts/build", "res://scripts/survival"]:
+			"res://scripts/world", "res://scripts/systems", "res://scripts/build", "res://scripts/survival", "res://scripts/race"]:
 		for f in DirAccess.get_files_at(dir):
 			if f.ends_with(".gd"):
 				source += FileAccess.get_file_as_string(dir + "/" + f)
@@ -9454,7 +9457,7 @@ func test_frontier_places() -> void:
 		done()
 		return
 	for look: FrontierPlace.Look in FrontierPlace.Look.values():
-		if look == FrontierPlace.Look.BRIDGE:
+		if look == FrontierPlace.Look.BRIDGE or look == FrontierPlace.Look.TRACK:
 			continue
 		var grove := look >= FrontierPlace.Look.RAVEN and look != FrontierPlace.Look.CINDER
 		var g: Dictionary = (eyot if grove else camp).duplicate()
@@ -9519,6 +9522,176 @@ func test_root_path_and_arch() -> void:
 		var at := high + Vector3(x, under, 44.0)
 		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3(0, 0.5, 0), at + Vector3(0, 12, 0), Layers.WORLD))
 		check(not hit.is_empty() and absf(hit.position.y - at.y - FrontierPlace.EYE_HEIGHT) < 0.4, "the arch is not %.1f m high at %.0f" % [FrontierPlace.EYE_HEIGHT, x])
+	done()
+
+# --- Races ------------------------------------------------------------------------------
+
+## A round track on the home hills, 90 m across, with a pickup
+## held still at its grid and somebody in it.
+func _race_ground() -> Dictionary:
+	_setup(false)
+	RaceBook.reset()
+	var land := _home_patch()
+	world.add_child(land)
+	await step(2)
+	var path: Array = []
+	for k in 41:
+		var a := TAU * float(k) / 40.0
+		path.append(Vector3(-250 + cos(a) * 45.0, 60.0, 250 + sin(a) * 45.0))
+	var said: Array = []
+	var truck := Hauler.new()
+	truck.setup(manager, 0, &"pickup")
+	truck.freeze = true
+	world.add_child(truck)
+	var player := _standing_player(Vector3(0, 80, 0))
+	player.set_physics_process(false)
+	var track := RaceTrack.new()
+	track.setup_track("Test Ring", land, {"path": path, "loop": true, "at": path[0], "reach": 6.5})
+	track.trucks = func() -> Array: return [truck]
+	track.name_of = func(_p: Player) -> String: return "Ann"
+	track.tell = func(_p: Player, m: String) -> void: said.append(m)
+	track.give_ghost = func(_p: Player, lap: Dictionary) -> void: track.my_ghost = lap
+	world.add_child(track)
+	truck.driver = player
+	return {"track": track, "truck": truck, "player": player, "said": said}
+
+func _race_put(track: RaceTrack, truck: Hauler, d: float) -> void:
+	var dir := track.dir_at(d)
+	truck.global_transform = Transform3D(Basis(Vector3.UP, atan2(-dir.x, -dir.z)), track.point_at(d) + Vector3(0, 0.8, 0))
+
+## Drives it from `from` to `to` metres along at `speed`.
+func _race_drive(track: RaceTrack, truck: Hauler, from: float, to: float, speed: float) -> void:
+	var d := from
+	while d < to:
+		d = minf(to, d + speed / 60.0)
+		_race_put(track, truck, d)
+		await step(1)
+
+func _race_go(track: RaceTrack, truck: Hauler) -> void:
+	_race_put(track, truck, RaceTrack.LINE_AT - 60.0)
+	await step(20)
+	_race_put(track, truck, RaceTrack.LINE_AT - 6.0)
+	for i in 60 * 8:
+		await step(1)
+		if not track.racers.is_empty():
+			return
+
+func test_race() -> void:
+	var s: Dictionary = await _race_ground()
+	var track: RaceTrack = s.track
+	var truck: Hauler = s.truck
+	check(track.gates.size() >= 4, "only %d checkpoints" % track.gates.size())
+	# Off the line before the count is out: no race.
+	_race_put(track, truck, RaceTrack.LINE_AT - 6.0)
+	for i in 60 * 5:
+		await step(1)
+		if track.count_left >= 0.0:
+			break
+	check(track.count_left > 0.0, "standing on the grid does not start the count")
+	_race_put(track, truck, RaceTrack.LINE_AT + 5.0)
+	await step(5)
+	check(track.count_left < 0.0 and track.racers.is_empty(), "a false start raced")
+	check(not (s.said as Array).is_empty(), "nothing said about the false start")
+	# A lap at a steady 20 m/s: the clock agrees with the distance.
+	await _race_go(track, truck)
+	check_eq(track.racers.size(), 1, "the race did not start")
+	if track.racers.is_empty():
+		done()
+		return
+	var line := RaceTrack.LINE_AT
+	await _race_drive(track, truck, line - 6.0, line + track._length + 1.0, 20.0)
+	check(track.racers.is_empty(), "round the track and not finished")
+	var key := track.key_for(truck)
+	var want := (track._length + 6.0) / 20.0
+	check(absf(RaceBook.best(key, "Ann") - want) < 0.05, "a %.2f s lap was timed at %.2f" % [want, RaceBook.best(key, "Ann")])
+	# The ghost goes where the truck went.
+	var lap := RaceBook.ghost(key, "Ann")
+	check(not lap.is_empty() and (lap.s as Array).size() == track.gates.size(), "no ghost was kept, or it lacks its splits")
+	var ghost := GhostCar.new()
+	world.add_child(ghost)
+	ghost.load_lap(lap)
+	for age in [3.0, 7.13, 11.0]:
+		var there := track.point_at(line - 6.0 + age * 20.0) + Vector3(0, 0.8, 0)
+		check(ghost.pose_at(age).origin.distance_to(there) < 0.7, "the ghost is %.1f m out at %.1f s" % [ghost.pose_at(age).origin.distance_to(there), age])
+	ghost.copy(truck)
+	check(ghost.get_child_count() > 0, "the ghost has no shape")
+	check(ghost.find_children("*", "CollisionObject3D", true, false).is_empty(), "the ghost can be hit")
+	# Sitting on the grid afterwards does not start another by itself, but
+	# leaving it and coming back does. Then: across the middle misses checkpoints.
+	await _race_go(track, truck)
+	check_eq(track.racers.size(), 1, "no second race")
+	for k in 60:
+		truck.global_position = track.point_at(line - 6.0).lerp(track.point_at(line + track._length * 0.5), k / 59.0) + Vector3(0, 0.8, 0)
+		await step(1)
+	await _race_drive(track, truck, line + track._length * 0.5, line + track._length + 1.0, 20.0)
+	check(not track.racers.is_empty() and (track.racers[0].done as Array).is_empty(), "cutting across the middle counted as a lap")
+	# Out of the truck: out of the race.
+	truck.driver = null
+	await step(60 * 6)
+	check(track.racers.is_empty(), "still racing with nobody at the wheel")
+	truck.driver = s.player
+	# Five laps, the last ones quicker than the first.
+	track.change_laps()
+	check_eq(track.laps, 5, "the board did not change the laps")
+	await _race_go(track, truck)
+	await _race_drive(track, truck, line - 6.0, line + track._length * 5.0 + 1.0, 28.0)
+	check(track.racers.is_empty(), "five laps and not finished")
+	var five := track.key_for(truck)
+	check(five != key and is_finite(RaceBook.best(five, "Ann")), "no five lap time")
+	check(float(RaceBook.ghost(five, "Ann").t) < track._length / 28.0 + 0.05, "the ghost is not the best lap of the five")
+	done()
+
+func test_race_book() -> void:
+	RaceBook.reset()
+	var a := RaceBook.bracket("Ring", 1, "pickup", 1)
+	var b := RaceBook.bracket("Ring", 1, "pickup", 2)
+	check(RaceBook.enter(a, "Ann", 60.0).rank == 1, "the first time is not first")
+	check(RaceBook.enter(a, "Bob", 55.0).rank == 1, "a quicker time is not first")
+	check(not RaceBook.enter(a, "Ann", 61.0).improved, "a slower time replaced a better one")
+	check(RaceBook.enter(b, "Ann", 90.0).rank == 1, "another gearbox ranked in the same bracket")
+	check_eq(RaceBook.brackets("Ring", 1).size(), 2, "brackets on the one lap board")
+	check_eq(RaceBook.brackets("Ring", 5).size(), 0, "brackets on the five lap board")
+	for i in 14:
+		RaceBook.enter(a, "Driver %d" % i, 70.0 + i)
+	check_eq(RaceBook.board(a).size(), RaceBook.KEPT, "rows kept")
+	check(RaceBook.keep_lap(a, "Ann", 60.0, [20.0, 60.0], PackedFloat32Array([1, 2, 3, 0, 0, 0, 1])), "the first lap was not kept")
+	check(not RaceBook.keep_lap(a, "Ann", 64.0, [], PackedFloat32Array()), "a slower lap was kept")
+	var saved: Variant = JSON.parse_string(JSON.stringify(RaceBook.to_dict()))
+	RaceBook.reset()
+	check(RaceBook.board(a).is_empty(), "a new game has old times")
+	RaceBook.from_dict(saved)
+	check(absf(RaceBook.best(a, "Bob") - 55.0) < 0.001 and RaceBook.rank(a, "Bob") == 1, "times did not survive the save")
+	var g := GhostCar.new()
+	g.load_lap(RaceBook.ghost(a, "Ann"))
+	check(g.pose_at(0.0).origin.distance_to(Vector3(1, 2, 3)) < 0.001, "the ghost did not survive the save")
+	g.free()
+	for junk in [null, {}, [], {"times": 4}, {"times": {"x": 1}}]:
+		RaceBook.from_dict(junk)
+		check(RaceBook.times.is_empty(), "a save without races left times behind")
+	check_eq(RaceBook.clock(83.456), "1:23.46", "the clock")
+	check(absf(RaceHud.split_gap({"s": [10.0, 20.0]}, [10.0, 19.5]) + 0.5) < 0.001, "the gap to the best lap")
+	done()
+
+func test_race_mirror() -> void:
+	var s: Dictionary = await _race_ground()
+	var track: RaceTrack = s.track
+	var truck: Hauler = s.truck
+	await _race_go(track, truck)
+	await _race_drive(track, truck, RaceTrack.LINE_AT - 6.0, RaceTrack.LINE_AT + track._length * 0.6, 20.0)
+	var copy := RaceTrack.new()
+	copy.setup_track("Test Ring", track.terrain, track.ground)
+	copy.mirror = true
+	world.add_child(copy)
+	var told: Dictionary = bytes_to_var(var_to_bytes(track.state(func(_v: Node) -> int: return 7)))
+	copy.apply(told, func(id: int) -> Variant: return truck if id == 7 else null)
+	var there := copy.racer_of(truck)
+	var here := track.racer_of(truck)
+	check(not there.is_empty() and there.gate == here.gate and int(here.gate) >= 2, "the copy does not know who is racing, or where")
+	if not there.is_empty():
+		check(absf((copy.now - float(there.t0)) - (track.now - float(here.t0))) < 0.01, "the clocks disagree")
+	var sig := RaceTrack.signature(told)
+	await step(10)
+	check_eq(RaceTrack.signature(track.state(func(_v: Node) -> int: return 7)), sig, "time passing alone is news")
 	done()
 
 func test_rock_slide() -> void:
