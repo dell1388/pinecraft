@@ -51,7 +51,7 @@ const KINDS := {
 	"Cherry Blossom": {"bark": BARK_BIRCH, "leaf": BLOSSOM, "crown": &"crown", "wide": 1.35, "tuft": 1.35, "flat": 0.8},
 	"Palm": {"bark": BARK_PALM, "leaf": FROND, "crown": &"palm"},
 	"Baobab": {"bark": BARK_SMOOTH, "leaf": SMALL, "crown": &"crown", "flat": 0.6, "rooted": 0.55, "wide": 1.3, "tuft": 1.3},
-	"Spirit Tree": {"bark": BARK_BIRCH, "leaf": SMALL, "crown": &"weeping", "wide": 1.1},
+	"Spirit Tree": {"bark": BARK_BIRCH, "leaf": SMALL, "crown": &"willow", "wide": 1.15, "hang": &"tears"},
 	"Emberbark": {"bark": BARK_CHAR, "leaf": MAPLE, "crown": &"splinter", "tuft": 1.15},
 	"Mahogany": {"bark": BARK_FIBRE, "leaf": OAK, "crown": &"crown", "roots": &"buttress", "tuft": 1.3, "wide": 1.1},
 	"Ebony": {"bark": BARK_SMOOTH, "leaf": SMALL, "crown": &"crown", "wide": 3.6, "tuft": 2.3, "flat": 0.8},
@@ -241,12 +241,7 @@ static func _make(name: StringName, variant: int, level: int) -> ArrayMesh:
 			_bough(s, r, Vector3.ZERO, Vector3.UP, Vector3.BACK, 1.0, 0.30, 0.42, 0.17, 0.0, level, 0.62, 1.0, false)
 		&"clump", &"flakes":
 			_lobe(s, r, Vector3.ZERO, Vector3(1.0, 0.84, 1.0), 12, level, -0.8, 0.9)
-		&"drape":
-			_lobe(s, r, Vector3.ZERO, Vector3(1.0, 0.84, 1.0), 9, level, -0.8, 0.9)
-			var count: int = [7, 4, 2][level]
-			for k in count:
-				_curtain(s, k * 2.4, 0.5 if level == NEAR else 0.7, r.randf_range(0.55, 0.92), r.randf_range(-0.1, 0.1), r.randf_range(0.9, 1.7), level == NEAR)
-		&"crown", &"weeping", &"tall":
+		&"crown", &"tall":
 			_crown(s, r, level, name)
 		&"palm":
 			_palm(s, r, far)
@@ -606,23 +601,6 @@ static func _lobe(s: Shape, r: RandomNumberGenerator, at: Vector3, rad: Vector3,
 static func _shake(r: RandomNumberGenerator, by: float) -> Vector3:
 	return Vector3(r.randfn(0, by), r.randfn(0, by), r.randfn(0, by))
 
-## A curtain of hanging leaves round the trunk's line, bowed as it hangs:
-## `half` a turn to each side of `a`, `out` from the middle, `long` down from `top`.
-static func _curtain(s: Shape, a: float, half: float, out: float, top: float, long: float, near: bool) -> void:
-	var across := 2 if near else 1
-	var down := 2 if near else 1
-	for i in down:
-		for j in across:
-			var q: Array = []
-			for e: Array in [[i, j], [i, j + 1], [i + 1, j + 1], [i + 1, j]]:
-				var u := float(e[0]) / down
-				var v := float(e[1]) / across
-				var b := a + (v - 0.5) * 2.0 * half
-				var o := out * (1.0 + 0.10 * sin(u * PI * 0.8))
-				q.append([Vector3(cos(b) * o, top - long * u, sin(b) * o), Vector3(cos(b), 0.35, sin(b)).normalized(), (1.02 - 0.26 * u) / LIGHT, Vector2(v, u)])
-			for m: int in [0, 1, 2, 0, 2, 3]:
-				s.point(q[m][0], q[m][1], q[m][2], LEAF, q[m][3], STRANDS)
-
 ## A broadleaf's crown on top of its trunk (at 0), a radius of 1: limbs forking
 ## up out of the trunk, each into its own clump of leaves.
 static func _crown(s: Shape, r: RandomNumberGenerator, level: int, name: StringName) -> void:
@@ -653,14 +631,6 @@ static func _crown(s: Shape, r: RandomNumberGenerator, level: int, name: StringN
 			s.tube([foot, knee, at], [0.05, 0.035, 0.012] if tall else [0.085, 0.055, 0.02], 5, 0.75, 0.6, 0.35)
 	if tall:
 		s.tube([Vector3(0, -0.9, 0), Vector3(0, 0.4, 0), Vector3(0.04, 1.4, 0)], [0.09, 0.055, 0.012], 4 if level > NEAR else 6, 0.85, 0.7, 0.35)
-	if name == &"weeping":
-		# Curtains hanging from the rim, two deep.
-		var count: int = [20, 11, 5][level]
-		for k in count:
-			var a := TAU * k / count + r.randf_range(-0.1, 0.1)
-			var inner := k % 3 == 0 and level < LOW
-			_curtain(s, a, 3.9 / count if not inner else 0.35, r.randf_range(0.45, 0.62) if inner else r.randf_range(0.80, 0.96),
-				r.randf_range(0.22, 0.42), r.randf_range(0.75, 1.25), level == NEAR)
 
 static func _palm(s: Shape, r: RandomNumberGenerator, far: bool) -> void:
 	var fronds := 9 if far else 19

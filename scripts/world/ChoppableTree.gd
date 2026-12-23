@@ -220,7 +220,7 @@ static func _tuft_place(look: Dictionary, style: StringName, base: Vector3, dir:
 		var across := out.cross(Vector3.UP).normalized()
 		return [&"bough", Transform3D(Basis(across, out, across.cross(out)) * Basis.from_scale(Vector3.ONE * maxf(reach, length * 1.05)), base)]
 	var rad := maxf(radius * foliage * 0.85, length * 0.5) * float(look.get("tuft", 1.0))
-	return [look.get("hang", &"drape" if look.crown == &"weeping" else &"clump"),
+	return [look.get("hang", &"clump"),
 		Transform3D(Basis(Vector3.UP, turn) * Basis.from_scale(Vector3(rad, rad * float(look.get("flat", 0.9)), rad)), tip + dir * rad * 0.15)]
 
 ## The crown of this tree as it is drawn from a way off (leaves only), in
