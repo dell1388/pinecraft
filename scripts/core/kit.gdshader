@@ -27,7 +27,7 @@ float grey(vec3 c) {
 
 void fragment() {
 	// Colours are picked by eye, on a screen: read as such.
-	vec3 c = pow(COLOR.rgb, vec3(2.0));
+	vec3 c = pow(COLOR.rgb, vec3(1.85));
 	int stuff = int(face.z + 0.5);
 	vec2 uv = UV;
 	vec2 shift = vec2(fract(face.w * 7.31), fract(face.w * 3.77)) * 5.0;
@@ -90,6 +90,8 @@ void fragment() {
 		vec3 t = texture(paint, p).rgb;
 		float chip = smoothstep(0.05, 0.16, t.r - t.b);
 		float dirt = texture(rock, (uv + shift) / 2.9).g;
+		// Only in places, a few metres apart.
+		chip *= smoothstep(0.20, 0.34, texture(rock, uv.yx / 8.3 + shift).g);
 		c *= mix(0.78, 1.10, smoothstep(0.05, 0.40, dirt));
 		if (stuff == 7) {
 			// Corrugated sheet, ridges running down the slope.
@@ -135,6 +137,11 @@ void fragment() {
 		bump = (texture(rock_n, (uv + shift) / 0.7).rg * 2.0 - 1.0);
 		rough = 1.0;
 		spec = 0.1;
+	} else if (stuff == 10) {
+		// Window glass, dark inside, with the sky across it.
+		c = mix(vec3(0.012, 0.016, 0.02), vec3(0.10, 0.13, 0.15), smoothstep(-0.6, 0.8, sin((uv.x + uv.y) * 2.2 + shift.x)));
+		rough = 0.06;
+		spec = 0.9;
 	}
 
 	vec3 N = normalize(NORMAL);

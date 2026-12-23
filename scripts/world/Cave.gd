@@ -85,12 +85,14 @@ func _ready() -> void:
 	# (the compatibility one at eight), and the tunnel and the chamber each
 	# have about that many of their own.
 	_mesh = Greeble.new()
+	_mesh.greys = Greeble.Stuff.STONE
 	_build_trench()
 	_build_tunnel()
 	_build_surface()
 	add_child(_mesh.instance("CaveMouth"))
 	if with_chamber:
 		_mesh = Greeble.new()
+		_mesh.greys = Greeble.Stuff.STONE
 		_build_chamber()
 		add_child(_mesh.instance("CaveChamber"))
 	Nameplate.landmark(self, cave_name.to_upper(), 9.0, Color(0.80, 0.72, 1.0))

@@ -33,7 +33,7 @@ var _planes: Dictionary = {}
 
 ## What a face is made of; see kit.gdshader. AUTO goes by its colour, which is
 ## what tells timber from paint in most of what is built here.
-enum Stuff { PLAIN, WOOD, METAL, PAINT, STONE, CLOTH, RUBBER, SHEET, END, MOSS, AUTO }
+enum Stuff { PLAIN, WOOD, METAL, PAINT, STONE, CLOTH, RUBBER, SHEET, END, MOSS, GLASS, AUTO }
 
 ## What to make the parts that follow of. AUTO unless something is wrong.
 var stuff: Stuff = Stuff.AUTO
@@ -87,6 +87,10 @@ func _made_of(c: Color) -> Stuff:
 	var v := c.v
 	if v < 0.2:
 		return Stuff.RUBBER
+	if greys == Stuff.STONE and s < 0.06 and v > 0.56 and v < 0.8 and h > 0.2 and h < 0.64:
+		return Stuff.METAL                    # tin and steel are never quite grey
+	if greys == Stuff.STONE and h > 0.055 and h < 0.088 and s > 0.3 and s < 0.62 and v > 0.66:
+		return Stuff.STONE                    # sandstone
 	if s < 0.14:
 		return Stuff.PAINT if v > 0.82 else greys
 	if h > 0.03 and h < 0.135:
@@ -144,6 +148,8 @@ func _face(ring: Array, color: Color, normals: Array = []) -> void:
 	# A big thin painted thing on a slope is a roof: iron sheet.
 	if kind == Stuff.PAINT and _slab != Vector3.ZERO and n.y > 0.4 and n.y < 0.995 and absf(n.dot(_slab)) > 0.9:
 		kind = Stuff.SHEET
+		along = Vector3.UP
+	elif kind == Stuff.SHEET and absf(n.y) < 0.995:
 		along = Vector3.UP
 	var v := (along - n * along.dot(n)).normalized()
 	if v == Vector3.ZERO:
@@ -234,6 +240,10 @@ func box(size: Vector3, xform: Transform3D, color: Color, glow: bool = false) ->
 			_planes[k] = true
 		size += Vector3(grow / maxf(scale.x, 0.0001), grow / maxf(scale.y, 0.0001), grow / maxf(scale.z, 0.0001))
 		_parts += 1
+	if greys == Stuff.STONE and not glow and size.x * size.y * size.z > 0.3 and size[size.min_axis_index()] > 0.42 \
+			and _made_of(color) == Stuff.STONE:
+		_rough(size, xform, color, false)
+		return
 	var h := size * 0.5
 	var corners: Array[Vector3] = []
 	for i in 8:
@@ -290,7 +300,7 @@ func prism(sides: int, r_bottom: float, r_top: float, height: float, xform: Tran
 		color: Color, glow: bool = false, caps: bool = true) -> void:
 	sides = maxi(3, sides)
 	# Six sides or more means round: drawn round, with enough sides to pass.
-	var smooth := sides >= 6 and not glow and r_top > 0.001
+	var smooth := not (greys == Stuff.STONE and _made_of(color) in [Stuff.STONE, Stuff.MOSS]) and sides >= 6 and not glow and r_top > 0.001
 	if smooth and maxf(r_bottom, r_top) * xform.basis.x.length() > 0.05:
 		sides = maxi(sides, 12)
 	var bottom: Array[Vector3] = []
@@ -340,6 +350,54 @@ func _around(a: Vector3, b: Vector3, c: Vector3, d: Vector3, na: Vector3, nb: Ve
 		_corner(ps[i], ns[i], uvs[i], about, color)
 	_solid_count += 1
 
+## Natural stone, filling a box: the box (or a ball in it) broken into facets,
+## worn in at the edges and never standing out past it.
+func _rough(size: Vector3, xform: Transform3D, color: Color, ball: bool) -> void:
+	var h := size * 0.5
+	var small := size[size.min_axis_index()]
+	var deep := minf(small * 0.2, 0.3)
+	var salt := xform.origin * 1.7
+	var where := func(p: Vector3) -> Vector3:
+		# p on the unit cube. The same p gives the same corner on every face.
+		var q := p
+		if ball:
+			q = p.normalized() * lerpf(0.82, 1.0, _rand(p * 7.0 + salt))
+		else:
+			# Corners rounded off, as weather does.
+			var out := p.abs()
+			var edge := (out.x + out.y + out.z - out[out.max_axis_index()]) * 0.5
+			q = p * (1.0 - 0.10 * edge * edge)
+			var pull := Vector3(_rand(p * 5.0 + salt), _rand(p * 5.0 + salt + Vector3.ONE * 3.1), _rand(p * 5.0 + salt - Vector3.ONE * 5.3))
+			q -= p.sign() * pull * Vector3(deep / h.x, deep / h.y, deep / h.z) * Vector3(absf(p.x), absf(p.y), absf(p.z))
+		return xform * (q * h)
+	for axis in 3:
+		var a := (axis + 1) % 3
+		var b := (axis + 2) % 3
+		var na := 4 if ball else clampi(roundi(size[a] / 0.55), 3, 6)
+		var nb := 4 if ball else clampi(roundi(size[b] / 0.55), 3, 6)
+		for side: float in [-1.0, 1.0]:
+			for i in na:
+				for j in nb:
+					var c: Array[Vector3] = []
+					for d in [[0, 0], [1, 0], [1, 1], [0, 1]]:
+						var p := Vector3.ZERO
+						p[axis] = side
+						p[a] = snappedf(-1.0 + 2.0 * float(i + d[0]) / float(na), 0.001)
+						p[b] = snappedf(-1.0 + 2.0 * float(j + d[1]) / float(nb), 0.001)
+						c.append(where.call(p))
+					var out: Vector3 = (c[0] + c[2]) * 0.5 - xform.origin
+					var tone := color.lightened(0.07 * _rand(c[0])) if (i + j) % 2 == 0 else color.darkened(0.09 * _rand(c[2]))
+					if (i + j) % 2 == 0:
+						tri(c[0], c[1], c[2], out, tone)
+						tri(c[0], c[2], c[3], out, tone)
+					else:
+						tri(c[1], c[2], c[3], out, tone)
+						tri(c[1], c[3], c[0], out, tone)
+
+static func _rand(p: Vector3) -> float:
+	var s := sin(p.dot(Vector3(12.9898, 78.233, 37.719))) * 43758.5453
+	return s - floorf(s)
+
 ## The corners of a dodecahedron with circumradius 1: twelve pentagons, the
 ## shape rough gemstone comes out of the ground in here.
 static func dodecahedron_points() -> PackedVector3Array:
@@ -363,6 +421,9 @@ static func dodecahedron_points() -> PackedVector3Array:
 ## be scaled to stretch it). Each face gets a slightly different shade so the
 ## facets read.
 func dodecahedron(radius: float, xform: Transform3D, color: Color, glow: bool = false) -> void:
+	if not glow and greys == Stuff.STONE and _made_of(color) == Stuff.STONE:
+		_rough(Vector3.ONE * radius * 1.9, xform, color, true)
+		return
 	var phi := (1.0 + sqrt(5.0)) * 0.5
 	var pts := dodecahedron_points()
 	var normals: Array[Vector3] = []

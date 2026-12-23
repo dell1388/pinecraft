@@ -53,6 +53,25 @@ static func mark(id: String, name: String, fallback := Vector3.ZERO) -> Vector3:
 	var at: Variant = (_marks.get(id, {}) as Dictionary).get(name)
 	return Vector3(at[0], at[1], at[2]) if at is Array else fallback
 
+## What a thing without a model of its own is made of (see piece.gdshader).
+enum Piece { STONE, WOOD, METAL, EARTH, CLOTH, LEATHER, HAIR, PLAID, PLAIN }
+
+const PIECE_MAPS := {"wood": "wood_new", "wood_n": "wood_new_n", "iron": "iron", "iron_n": "iron_n",
+	"rock": "land/rock", "rock_n": "land/rock_n", "dirt": "land/dirt", "canvas_n": "canvas_n", "leather_n": "leather_n"}
+
+static var _piece_shader: Shader
+
+static func piece(kind: Piece, color := Color.WHITE) -> ShaderMaterial:
+	if _piece_shader == null:
+		_piece_shader = load("res://scripts/core/piece.gdshader")
+	var m := ShaderMaterial.new()
+	m.shader = _piece_shader
+	m.set_shader_parameter(&"color", color)
+	m.set_shader_parameter(&"kind", kind)
+	for t: String in PIECE_MAPS:
+		m.set_shader_parameter(t, _texture(PIECE_MAPS[t]))
+	return m
+
 static func _texture(name: String) -> Texture2D:
 	return load(TEXTURES % name) as Texture2D
 
