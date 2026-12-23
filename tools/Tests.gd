@@ -213,6 +213,12 @@ func _run_all() -> void:
 	await _test(&"what the player owns is never deleted, however many pieces there are", test_owned_never_recycled)
 	await _test(&"a full bed stays aboard when the driver jumps out at speed", test_full_bed_driver_jumps)
 	await _test(&"a full bed of loose pieces does not stop the truck or burst", test_full_bed_loose_at_speed)
+	await _test(&"a trailer's full bed stays aboard when the driver jumps out at speed", test_full_trailer_driver_jumps)
+	await _test(&"a held piece has weight: heavy ones turn slower, letting go is no throw", test_held_weight)
+	await _test(&"a held piece is stopped by what it meets, and tips on it", test_held_contact)
+	await _test(&"a light log pushed into a stack does not shove it apart", test_held_into_stack)
+	await _test(&"logs are stacked by hand, square up, and stay stacked", test_hand_stacking)
+	await _test(&"a big log takes two", test_big_log_takes_two)
 	await _test(&"a loose load in a crash meets the headboard, not the cab", test_loose_load_crash)
 	await _test(&"ore blocks are built to fit any box", test_ore_look_fits_any_box)
 	await _test(&"a knock throws the player limp, and he gets back up", test_knocked_flying)
@@ -4152,7 +4158,9 @@ func test_handling_limits() -> void:
 	check_near(player.lift_limit_kg(), 1000.0, 0.001, "the lift limit is not 1000 kg")
 	check_near(player.move_limit_kg(), 1000.0, 0.001, "the drag limit is not 1000 kg")
 	PlayerState.levels[&"carry"] = 4
-	var heavy := spawn(&"wood_ironwood", Vector3(3, 1, 0), Solid.cylinder(0.42, 0.42, 2.5))
+	# (Stone, not wood: a log that heavy takes two - test_big_log_takes_two.)
+	var per_m3 := GameData.item(&"ore_iron").mass_of(Solid.cube(1.0))
+	var heavy := spawn(&"ore_iron", Vector3(3, 1, 0), Solid.cube(600.0 / per_m3))
 	check(heavy.mass > 420.0 and heavy.mass < 1000.0, "heavy test piece is %.0f kg" % heavy.mass)
 	check(player.pick_up(heavy), "a %.0f kg piece would not go on the rack" % heavy.mass)
 	player._drop(1)
@@ -6672,6 +6680,233 @@ func test_full_bed_loose_at_speed() -> void:
 	if truck.cargo_count() == 0:
 		await step(Hauler.SWEEP_WAIT + 10)
 		check(truck.continuous_cd, "the truck's sweep never came back with the bed empty")
+	done()
+
+## The same on a trailer: its load is held by the truck in front having a driver.
+func test_full_trailer_driver_jumps() -> void:
+	_setup(false)
+	manager.per_plot_cap = 5000
+	var truck := Hauler.new()
+	truck.setup(manager, 0)
+	world.add_child(truck)
+	truck.global_position = Vector3(0, truck.spawn_height(), 30)
+	var trailer := Hauler.new()
+	trailer.setup(manager, 0, &"trailer")
+	world.add_child(trailer)
+	await step(2)
+	var behind := truck.hitch_point() + Vector3(0, 0, 0.6) - trailer.tongue_offset
+	trailer.global_position = Vector3(behind.x, trailer.spawn_height(), behind.z)
+	await step(90)
+	check_eq(truck.hitch(trailer), "", "the trailer would not hitch")
+	await step(30)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	for i in 80:
+		spawn(&"ore_iron", trailer.global_transform * Vector3(rng.randf_range(-0.4, 0.4), trailer.bed_floor + trailer.wall_height + 1.2,
+			trailer.bed_mid_z + rng.randf_range(-0.6, 0.6)), Solid.chunk(0.03))
+		await step(5)
+	await step(150)
+	var aboard := trailer.cargo_count()
+	check(aboard > 60, "the test load did not go in the trailer (%d)" % aboard)
+	await _run_up(truck)
+	var speed := trailer.linear_velocity.length()
+	check(speed > 9.0, "the trailer never got up to speed (%.1f)" % speed)
+	truck.driver = null
+	var snag := await _worst_snag(trailer, 240)
+	check(snag < 0.1, "the trailer snagged on its load (%.2f m in a step)" % snag)
+	check(trailer.cargo_count() >= aboard - 2, "%d of %d pieces left the trailer" % [aboard - trailer.cargo_count(), aboard])
+	done()
+
+# Held in the hands (HandGrip).
+
+func _holder(at: Vector3 = Vector3(0, 1, 0)) -> Player:
+	var p := _make_player()
+	p.position = at
+	world.add_child(p)
+	p._hold_for_tests = true
+	return p
+
+## A pine log of about this weight, lying along `yaw`.
+func _log(kg: float, at: Vector3, length: float = 2.4, yaw: float = PI * 0.5) -> LooseItem:
+	var per := GameData.item(&"wood_pine").mass_of(Solid.cylinder(0.1, 0.1, 1.0)) / 0.01
+	var r := sqrt(kg / length / per)
+	return manager.spawn(&"wood_pine", Transform3D(LooseItem.lying_basis(yaw), at + Vector3(0, r, 0)), 0, Vector3.ZERO, Solid.cylinder(r, r, length))
+
+func test_held_weight() -> void:
+	var settled: Array[float] = []
+	for kg: float in [3.0, 143.0]:
+		_setup(false)
+		var p := _holder()
+		await step(10)
+		var it := _log(kg, Vector3(0, 0.05, -2.2), 1.2 if kg < 10.0 else 2.4)
+		await step(40)
+		check(p._grab_drag_item(it, it.global_position), "could not take hold of %.0f kg" % kg)
+		await step(150)
+		var goal := Basis(Vector3.UP, PI * 0.5) * it.global_transform.basis.y
+		p.rotation.y += PI * 0.5
+		var took := 0
+		for f in 180:
+			await step(1)
+			if it.global_transform.basis.y.angle_to(goal) + p.drag_point().distance_to(p.drag_target()) > 0.2:
+				took = f + 1
+		check(took < 170, "%.0f kg never came round" % kg)
+		settled.append(took / 60.0)
+		# Let go in the middle of a turn: slower than it is thrown.
+		p.rotation.y += PI * 0.5
+		await step(12)
+		p._release_dragged()
+		var loose := it.linear_velocity.length()
+		await step(60)
+		p._grab_drag_item(it, it.global_position)
+		await step(100)
+		p._throw_dragged()
+		var thrown := it.linear_velocity.length()
+		check(loose < thrown * 0.6, "%.0f kg let go of mid-turn went %.1f m/s, thrown %.1f" % [kg, loose, thrown])
+		check(thrown > 1.5, "%.0f kg was only thrown at %.1f m/s" % [kg, thrown])
+	check(settled[1] > settled[0] * 1.8, "143 kg comes round in %.2f s, 3 kg in %.2f" % [settled[1], settled[0]])
+	check(HandGrip.pace(3.0) == 1.0 and HandGrip.pace(200.0) < 0.75, "carrying a weight does not slow you down")
+	done()
+
+func _post_at(at: Vector3, size: Vector3) -> void:
+	var post := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	cs.shape = box
+	post.add_child(cs)
+	post.collision_layer = Layers.WORLD
+	world.add_child(post)
+	post.global_position = at
+
+func test_held_contact() -> void:
+	_setup(false)
+	var p := _holder()
+	await step(10)
+	var it := _log(20.0, Vector3(0, 0.05, -2.2), 2.4)
+	await step(40)
+	p._grab_drag_item(it, it.global_position)
+	await step(120)
+	var held_at := it.global_transform.basis.y
+	# A post beyond one end: walked into it, that end stops and the log slews.
+	_post_at(Vector3(0.9, 1.5, -3.2), Vector3(0.3, 3, 0.3))
+	await step(2)
+	var most := 0.0
+	for f in 90:
+		p.global_position.z -= 0.02
+		await step(1)
+		most = maxf(most, it.global_transform.basis.y.angle_to(held_at))
+	check(most > deg_to_rad(8.0), "the log did not give when its end met a post (%.1f degrees)" % rad_to_deg(most))
+	check(it.global_position.distance_to(p.drag_target()) < 2.0, "the log was lost at the post")
+	# Backed off, it comes true again.
+	for f in 90:
+		p.global_position.z += 0.02
+		await step(1)
+	await step(90)
+	check(it.global_transform.basis.y.angle_to(held_at) < deg_to_rad(5.0), "the log did not come back to its angle (%.1f degrees)" % rad_to_deg(it.global_transform.basis.y.angle_to(held_at)))
+	done()
+
+func test_held_into_stack() -> void:
+	_setup(false)
+	var p := _holder()
+	await step(10)
+	var stack: Array[LooseItem] = []
+	for row in 3:
+		for i in 3 - row:
+			var l := _log(53.0, Vector3(0, 0.02, -4.0))
+			var r := Solid.max_radius(l.dims)
+			l.teleport(Transform3D(LooseItem.lying_basis(PI * 0.5), Vector3(0, r + row * r * 1.78, -4.0 - (i + row * 0.5) * r * 2.02)))
+			stack.append(l)
+	await step(200)
+	var was: Array[Vector3] = []
+	for l in stack:
+		was.append(l.global_position)
+	var it := _log(11.0, Vector3(0, 0.05, -1.8), 1.6)
+	await step(30)
+	p._grab_drag_item(it, it.global_position)
+	p.camera.rotation.x = -0.35
+	await step(60)
+	for f in 90:
+		p.global_position.z -= 0.02
+		await step(1)
+	await step(60)
+	var moved := 0.0
+	for i in stack.size():
+		moved = maxf(moved, stack[i].global_position.distance_to(was[i]))
+	_say("      11 kg pushed into a stack of 53 kg logs moved them %.3f m" % moved)
+	check(moved < 0.08, "an 11 kg log shoved a stack of 53 kg logs %.2f m" % moved)
+	done()
+
+## Three logs lie side by side; a fourth, held a little askew over them, is let
+## go of: it lies true along the groove and nothing falls down.
+func test_hand_stacking() -> void:
+	_setup(false)
+	var p := _holder()
+	await step(10)
+	var base: Array[LooseItem] = []
+	for i in 3:
+		var l := _log(40.0, Vector3(0, 0.02, -2.0))
+		var r := Solid.max_radius(l.dims)
+		l.teleport(Transform3D(LooseItem.lying_basis(PI * 0.5), Vector3(0, r + 0.01, -2.0 - i * r * 2.02)))
+		base.append(l)
+	await step(120)
+	var it := _log(40.0, Vector3(4.0, 0.05, -2.2), 2.4, PI * 0.5 + deg_to_rad(10.0))
+	await step(30)
+	p._grab_drag_item(it, it.global_position)
+	var r := Solid.max_radius(it.dims)
+	# Straight over the groove between the first two, then down on to them.
+	var over := (base[0].global_position + base[1].global_position) * 0.5
+	for high: float in [0.9, r * 1.9]:
+		var at := Vector3(over.x, r * 2.0 + high, over.z)
+		p._drag_distance = p.eye().distance_to(at)
+		p.camera.look_at(at)
+		await step(120)
+	var askew := it.global_transform.basis.y.angle_to(base[0].global_transform.basis.y)
+	askew = minf(askew, PI - askew)
+	check(askew < deg_to_rad(4.0), "the held log did not square up with the stack (%.1f degrees off)" % rad_to_deg(askew))
+	p._release_dragged()
+	await step(300)
+	check(it.global_position.y > r * 2.2, "the log did not stay on the stack (%.2f m up)" % it.global_position.y)
+	check(it.linear_velocity.length() < 0.05, "the stack is still moving")
+	for l in base:
+		check(l.global_position.y < r * 1.3, "the bottom row came apart")
+	done()
+
+func test_big_log_takes_two() -> void:
+	_setup(false)
+	var a := _holder(Vector3(-1.3, 1, 0))
+	var b := _holder(Vector3(1.3, 1, 0))
+	await step(10)
+	var it := _log(400.0, Vector3(0, 0.05, -2.2), 3.4)
+	await step(60)
+	check(it.takes_two(), "%.0f kg is not a big log" % it.mass)
+	check(not a.pick_up(it), "one player shouldered a big log")
+	var said: Array[String] = []
+	a.interacted.connect(func(m: String) -> void: said.append(m))
+	var was := it.global_position
+	check(a._grab_drag_item(it, it.global_transform * Vector3(0, -1.3, 0)), "could not take hold of a big log")
+	check(not said.is_empty() and said[-1].contains("winch"), "nothing said why a big log will not budge")
+	for p in [a, b]:
+		p._drag_distance = 2.6
+		p.camera.rotation.x = 0.0
+	await step(90)
+	check(it.global_position.distance_to(was) < 0.05, "one player moved a %.0f kg log %.2f m" % [it.mass, it.global_position.distance_to(was)])
+	check(b._grab_drag_item(it, it.global_transform * Vector3(0, 1.3, 0)), "a second player could not take the other end")
+	b._drag_distance = 2.6
+	a._drag_distance = 2.6
+	await step(200)
+	check(it.global_position.y > 1.2, "two players did not lift it (%.2f m up)" % it.global_position.y)
+	for f in 200:
+		a.global_position.z -= 0.02
+		b.global_position.z -= 0.02
+		await step(1)
+	check(it.global_position.z < was.z - 3.0, "two players did not carry it along (%.1f m)" % (was.z - it.global_position.z))
+	# One lets go: it is too much for the other, and comes down.
+	b._release_dragged()
+	check_eq(it.state, LooseItem.State.CARRIED, "one letting go took it out of the other's hands")
+	await step(120)
+	check(it.global_position.y < 0.8, "one player held up a big log (%.2f m)" % it.global_position.y)
+	a._release_dragged()
+	check(it.state == LooseItem.State.FREE and it.holders.is_empty(), "a big log let go of is still held")
 	done()
 
 ## Into a wall at full speed with the load loose: it may go over the headboard,

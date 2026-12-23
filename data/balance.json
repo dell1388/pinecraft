@@ -2,17 +2,30 @@
   "_note": "Balance knobs: speeds, prices, strengths and the rest of the game's feel in one place. Change a number, restart the game. Anything left out uses the value the game was tuned with. Per-item values, machine rates and vehicle stats live in their own tables (items.json, buildings.json, vehicles.json, upgrades.json); the multipliers here scale all of them at once. Your own settings and keys are not here - they are in your personal config file (Settings > Game > Open folder).",
 
   "player": {
-    "_about": "Moving and handling. walk_multiplier scales walking and sprinting on top of the boots. reach: how far you can use things (m). drag_strength_kg: how hard your hand pulls a dragged piece. drag_turn_rate: Shift+WASDQE turn speed (rad/s). throw_impulse: how hard RMB throws. swim_speed_factor: speed in deep water as a share of walking. fall_knock_speed: landing faster than this (m/s) knocks you over (about a 12 m drop). car_knock_speed: a vehicle coming at you faster than this (m/s), under its own speed, sends you flying; running into a parked one does not.",
+    "_about": "Moving and handling. walk_multiplier scales walking and sprinting on top of the boots. reach: how far you can use things (m). drag_turn_rate: Shift+WASDQE turn speed (rad/s). throw_impulse: how fast RMB throws something light (m/s, times 1.2); heavier things go by handling.throw_work_j. swim_speed_factor: speed in deep water as a share of walking. fall_knock_speed: landing faster than this (m/s) knocks you over (about a 12 m drop). car_knock_speed: a vehicle coming at you faster than this (m/s), under its own speed, sends you flying; running into a parked one does not.",
     "walk_multiplier": 1.0,
     "jump_velocity": 6.5,
     "reach": 4.5,
-    "carry_max_speed": 14.0,
     "throw_impulse": 9.0,
-    "drag_strength_kg": 1000.0,
     "drag_turn_rate": 1.6,
     "swim_speed_factor": 0.38,
     "fall_knock_speed": 16.0,
     "car_knock_speed": 5.0
+  },
+
+  "handling": {
+    "_about": "How things feel in the hands. pull_n: pull to spare over a piece's own weight (N). max_accel: the most any piece is hurried (m/s2). twist_nm: how firmly it is held at its angle (N m); past this a long heavy piece droops and tips. top_speed (m/s) and top_spin (rad/s): how fast something light is moved and turned; light_kg: the mass where that starts to fall away. throw_work_j: the work in a throw (J), arm_kg: what the arm weighs. let_go_share: letting go keeps at most this share of a throw's speed. square_up_degrees: a piece held over a stack turns true with it from this close. big_log_kg: wood heavier than this takes two players, a winch or a crane.",
+    "pull_n": 2200.0,
+    "max_accel": 60.0,
+    "twist_nm": 2400.0,
+    "top_speed": 9.0,
+    "top_spin": 8.0,
+    "light_kg": 25.0,
+    "throw_work_j": 250.0,
+    "arm_kg": 3.0,
+    "let_go_share": 0.5,
+    "square_up_degrees": 15.0,
+    "big_log_kg": 250.0
   },
 
   "explosives": {

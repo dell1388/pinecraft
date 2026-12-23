@@ -40,6 +40,9 @@ static var MIN_STUB: float = Balance.num("cutting.min_piece", 0.15)
 ## free body; this is only so the truck can count its load and save it.
 var carrier: Node3D = null
 
+## Whoever has hold of it by hand (Player): a big log takes two.
+var holders: Array[Node3D] = []
+
 ## Branches still on a felled trunk, each with its own collider and weight:
 ## {origin, dir (both in this piece's frame), radius, length, cut, shape, nodes}.
 var limbs: Array[Dictionary] = []
@@ -436,9 +439,7 @@ func set_state(next: State) -> void:
 			sleeping = false
 			# Held by one point it swings, but settles rather than spinning.
 			angular_damp = 2.5
-			# Whatever holds it takes its weight: it goes where it is steered
-			# and stays there, rather than sagging out of the hand.
-			gravity_scale = 0.0
+			# It weighs what it weighs: the hands bear it up (HandGrip).
 		State.HELD, State.CAPTURED:
 			# Owned by the player's rack or a machine: kinematic, so it costs
 			# the solver nothing.
@@ -460,7 +461,7 @@ func set_state(next: State) -> void:
 		collision_mask = Layers.MASK_LOOSE
 	quiet_time = 0.0
 	if next != State.CARRIED:
-		gravity_scale = 1.0
+		holders.clear()
 		angular_damp = 0.9 if dims.get("shape", Solid.BOX) == Solid.CYLINDER else 0.4
 	state_changed.emit(self, prev, next)
 
@@ -475,6 +476,11 @@ func teleport(xform: Transform3D) -> void:
 	PhysicsServer3D.body_set_state(get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, xform)
 	global_transform = xform
 	reset_motion()
+
+## A log too big for one pair of hands: a second player, a winch or a crane.
+static var BIG_LOG_KG: float = Balance.num("handling.big_log_kg", 250.0)
+func takes_two() -> bool:
+	return category == &"wood" and mass > BIG_LOG_KG
 
 ## Half the vertical extent, used by machines that place items by transform.
 func get_aabb_half_height() -> float:
