@@ -16,8 +16,9 @@ extends Node3D
 ## Cheap to draw: a tuft is three crossed cards with their normals up (lit like
 ## the ground it grows from), casts no shadow, and thin out with distance - a
 ## chunk further off draws a half or a quarter of its tufts, the shader
-## thinning smoothly in between so nothing pops - then shrink into the ground
-## at the edge of their range. The wind sways them (with shaders on) and they
+## thinning smoothly in between so nothing pops - then sink slowly into the
+## ground over the last half of their range. Toward a road, a yard or the plot
+## they grow fewer and shorter over a few metres rather than stopping at a line. The wind sways them (with shaders on) and they
 ## bend away from your legs as you walk through.
 
 const CHUNK := 16.0
@@ -32,7 +33,10 @@ const FLOWER_SIDE := 11
 const BUDGET_MS := 1.2
 
 ## How far grass reaches, by the Grass setting (1 short, 2 far).
-const REACH := [0.0, 32.0, 60.0]
+const REACH := [0.0, 36.0, 80.0]
+## Metres over which it thins out toward a road, and toward a yard or the plot.
+const ROADSIDE := 6.0
+const YARDSIDE := 7.0
 
 ## Per biome: [grass 0..1, flowers 0..1].
 const GROWTH := {
@@ -97,6 +101,7 @@ func reach() -> float:
 ## Grows it all again (after the plot has grown, say).
 func refresh() -> void:
 	_job = {}
+	_roads.clear()
 	_idle_at = Vector3(INF, INF, INF)
 	for key in _chunks.keys():
 		_free_chunk(key)
@@ -249,7 +254,7 @@ func _set_lod(c: Chunk, near: float) -> void:
 func _set_fade(m: ShaderMaterial) -> void:
 	var r := reach()
 	m.set_shader_parameter(&"thin", Vector3(r * 0.22, r * 0.42, r * 0.68))
-	m.set_shader_parameter(&"gone", Vector2(r * 0.78, r))
+	m.set_shader_parameter(&"gone", Vector2(r * 0.5, r * 0.98))
 	m.set_shader_parameter(&"wind", 1.0 if wind else 0.0)
 
 # --- A chunk ------------------------------------------------------------------------
@@ -269,18 +274,18 @@ func _start_chunk(key: Vector2i) -> Dictionary:
 		var c: Vector3 = site.centre
 		if terrain.in_clear_zone(c.x, c.z):
 			continue
-		var reach_out := float(site.radius) + 1.0
+		var reach_out := float(site.radius) + 1.0 + YARDSIDE
 		if c.x + reach_out >= x0 and c.x - reach_out <= x0 + CHUNK and c.z + reach_out >= z0 and c.z - reach_out <= z0 + CHUNK:
-			sites.append_array(PackedFloat32Array([c.x, c.z, reach_out]))
+			sites.append_array(PackedFloat32Array([c.x, c.z, float(site.radius) + 1.0]))
 	var caves := PackedFloat32Array()
 	for cave in terrain.caves:
 		var e: Vector3 = cave.entrance
 		var d: Vector3 = cave.dir
 		var m := e + d * Cave.SHAFT_LENGTH * 0.5
-		if m.x + 16.0 >= x0 and m.x - 16.0 <= x0 + CHUNK and m.z + 16.0 >= z0 and m.z - 16.0 <= z0 + CHUNK:
+		if m.x + 22.0 >= x0 and m.x - 22.0 <= x0 + CHUNK and m.z + 22.0 >= z0 and m.z - 22.0 <= z0 + CHUNK:
 			caves.append_array(PackedFloat32Array([m.x, m.z]))
 	return {"key": key, "row": 0, "ground": ground, "tint": tint, "lo": INF, "hi": -INF, "grows": false,
-		"sites": sites, "caves": caves}
+		"sites": sites, "caves": caves, "roads": _roads_by(key)}
 
 func _chunk_row(job: Dictionary) -> void:
 	var n := LATTICE + 1
@@ -301,7 +306,7 @@ func _chunk_row(job: Dictionary) -> void:
 		if is_nan(h):
 			h = terrain.grid_height(x, z)
 		else:
-			growth = _growth(x, z, h, col, job.sites, job.caves)
+			growth = _growth(x, z, h, col, job.sites, job.caves, job.roads)
 		job.lo = minf(float(job.lo), h)
 		job.hi = maxf(float(job.hi), h)
 		if growth.x > 0.0 or growth.y > 0.0:
@@ -363,7 +368,7 @@ func _new_chunk() -> Chunk:
 	c.material = ShaderMaterial.new()
 	c.material.shader = _shader
 	c.material.set_shader_parameter(&"gust", _gust)
-	for t in ["tuft", "dry", "flowers"]:
+	for t in ["tuft", "dry", "flowers", "grass"]:
 		c.material.set_shader_parameter(t, LandLook.tex(t))
 	LandLook.give_map(c.material, terrain)
 	c.material.set_shader_parameter(&"chunk", CHUNK)
@@ -390,30 +395,75 @@ func _free_chunk(key: Vector2i) -> void:
 ## How grassy and how flowery a spot is: [grass, flowers], each 0..1.
 ## `sites`: [x, z, radius] of the yards near (the shops' and traders' - not
 ## the levelled ground round the plot, which is only lawn; its concrete is
-## kept clear by `keep_off`); `caves`: [x, z] of the cave mouths near.
+## kept clear by `keep_off`); `caves`: [x, z] of the cave mouths near;
+## `roads`: see _roads_by.
 func _growth(x: float, z: float, h: float, col: Color, sites: PackedFloat32Array,
-		caves: PackedFloat32Array) -> Vector2:
-	if h < Terrain.WATER_LEVEL + 0.05:
+		caves: PackedFloat32Array, roads: PackedFloat32Array) -> Vector2:
+	if h < Terrain.WATER_LEVEL + 0.05 or terrain.is_blocked(x, z):
 		return Vector2.ZERO
-	if terrain.is_road(x, z) or terrain.is_blocked(x, z):
-		return Vector2.ZERO
+	# How open the ground is here: 0 at the edge of whatever is kept clear,
+	# 1 a few metres off it.
+	var open := smoothstep(0.05, 0.7, h - Terrain.WATER_LEVEL)
+	for i in range(0, roads.size(), 5):
+		var ax := roads[i]
+		var az := roads[i + 1]
+		var bx := roads[i + 2]
+		var bz := roads[i + 3]
+		var t := clampf(((x - ax) * bx + (z - az) * bz) / maxf(bx * bx + bz * bz, 0.001), 0.0, 1.0)
+		var off := Vector2(x - ax - bx * t, z - az - bz * t).length() - roads[i + 4]
+		if off <= 0.0:
+			return Vector2.ZERO
+		open = minf(open, off / ROADSIDE)
+	for d: Vector2 in [Vector2(3, 3), Vector2(-3, 3), Vector2(3, -3), Vector2(-3, -3)]:
+		if terrain.is_blocked(x + d.x, z + d.y):
+			open -= 0.2
 	for square in keep_off:
 		var sc: Vector3 = square[0]
 		var half := float(square[1])
-		if absf(x - sc.x) <= half and absf(z - sc.z) <= half:
+		var off := maxf(absf(x - sc.x), absf(z - sc.z)) - half
+		if off <= 0.0:
 			return Vector2.ZERO
+		open = minf(open, 0.25 + off / YARDSIDE)
 	for i in range(0, sites.size(), 3):
-		if Vector2(x - sites[i], z - sites[i + 1]).length() < sites[i + 2]:
+		var off := Vector2(x - sites[i], z - sites[i + 1]).length() - sites[i + 2]
+		if off <= 0.0:
 			return Vector2.ZERO
+		open = minf(open, off / YARDSIDE)
 	for i in range(0, caves.size(), 2):
-		if Vector2(x - caves[i], z - caves[i + 1]).length() < 16.0:
+		var off := Vector2(x - caves[i], z - caves[i + 1]).length() - 16.0
+		if off <= 0.0:
 			return Vector2.ZERO
+		open = minf(open, off / 6.0)
+	if open <= 0.0:
+		return Vector2.ZERO
 	var g: Array = GROWTH.get(terrain.biome_at(x, z), [0.0, 0.0])
 	# Grass grows where the ground is green: not on the rock of a steep
 	# plate, nor the sand by the water.
 	var green := smoothstep(0.015, 0.07, col.g - maxf(col.r, col.b))
 	var patch := smoothstep(-0.05, 0.30, _flower_noise.get_noise_2d(x, z))
-	return Vector2(float(g[0]) * green, float(g[1]) * green * patch)
+	return Vector2(float(g[0]) * green, float(g[1]) * green * patch) * minf(open, 1.0)
+
+## The stretches of road near each chunk: chunk -> [x, z, dx, dz, half the
+## width kept bare] over and over. Sorted out once for the whole map.
+var _roads: Dictionary = {}
+
+func _roads_by(key: Vector2i) -> PackedFloat32Array:
+	if _roads.is_empty():
+		_roads[Vector2i(1 << 30, 0)] = PackedFloat32Array()      # looked, even if there are none
+		for road in terrain.road_paths:
+			var bare := RoadSurface.HALF * (0.75 if String(road.get("style", "")) == "dirt" else 1.0) + 0.3
+			var path: Array = road.path
+			for i in path.size() - 1:
+				var a: Vector3 = path[i]
+				var b: Vector3 = path[i + 1]
+				var pad := bare + ROADSIDE
+				for kz in range(int(floor((minf(a.z, b.z) - pad) / CHUNK)), int(floor((maxf(a.z, b.z) + pad) / CHUNK)) + 1):
+					for kx in range(int(floor((minf(a.x, b.x) - pad) / CHUNK)), int(floor((maxf(a.x, b.x) + pad) / CHUNK)) + 1):
+						var k := Vector2i(kx, kz)
+						var near: PackedFloat32Array = _roads.get(k, PackedFloat32Array())
+						near.append_array(PackedFloat32Array([a.x, a.z, b.x - a.x, b.z - a.z, bare]))
+						_roads[k] = near
+	return _roads.get(key, PackedFloat32Array())
 
 # --- Made once ------------------------------------------------------------------------
 

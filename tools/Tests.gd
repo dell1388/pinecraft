@@ -8363,6 +8363,7 @@ func test_grass_field() -> void:
 	var bad_height := 0
 	var on_plot := 0
 	var on_water := 0
+	var sudden := 0
 	var looked := 0
 	for key in grass._chunks:
 		var c: GrassField.Chunk = grass._chunks[key]
@@ -8381,12 +8382,21 @@ func test_grass_field() -> void:
 					grown += 1
 					if absf(x) <= 22.6 and absf(z) <= 22.6:
 						on_plot += 1
-					if land.water_depth(x, z) > 0.0 or land.is_road(x, z):
+					if land.water_depth(x, z) > 0.0:
 						on_water += 1
+					for road in land.road_paths:
+						var wide := RoadSurface.HALF * (0.75 if String(road.get("style", "")) == "dirt" else 1.0)
+						if land._distance_to_path(Vector3(x, 0, z), road.path).x < wide:
+							on_water += 1
+				# Nowhere full on one side of a step and bare on the other
+				# beside the plot: it thins out.
+				if ix > 0 and maxf(absf(x), absf(z)) > 22.6 and maxf(absf(x), absf(z)) < 25.0 and px.g > 0.75:
+					sudden += 1
 	check(looked > 0 and grown * 3 > looked, "grass on only %d of %d points round home" % [grown, looked])
 	check_eq(bad_height, 0, "grass lattice points off the ground")
 	check_eq(on_plot, 0, "grass growing through the plot's concrete")
 	check_eq(on_water, 0, "grass growing in the water or on a road")
+	check_eq(sudden, 0, "grass standing full height right against the plot")
 	# Near, all of it; further, a half, then a quarter; past the reach, none.
 	check_near(grass.keep_at(5.0), 1.0, 0.001, "grass kept at 5 m")
 	check(grass.keep_at(35.0) < 0.6 and grass.keep_at(35.0) > 0.25, "grass kept at 35 m: %.2f" % grass.keep_at(35.0))

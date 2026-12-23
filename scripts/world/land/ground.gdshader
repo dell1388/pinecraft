@@ -27,10 +27,6 @@ void vertex() {
 	flat_n = normalize(mat3(MODEL_MATRIX) * NORMAL);
 }
 
-float lum(vec3 c) {
-	return dot(c, vec3(0.3, 0.6, 0.1));
-}
-
 // Over and over at several sizes, the small one fading with distance, and one
 // of them turned, so that the tiling does not show from near or far.
 vec3 two(sampler2D t, vec2 p, float far) {
@@ -61,9 +57,7 @@ void fragment() {
 	float rough = texture(dirt, p / 19.0 + 0.3).g;
 
 	vec3 tint = meadow_tint(p, land);
-	vec3 g = two(grass, p / 3.1, far) * tint * 0.95;
-	float gold = dryness(p);
-	g = mix(g, vec3(lum(g)) * vec3(1.95, 1.42, 0.55), gold * 0.55 * (1.0 - land.a));
+	vec3 g = turf(two(grass, p / 3.1, far), tint, dryness(p), land.a);
 	vec3 d = two(dirt, p / 2.7, far);
 	vec3 s = two(sand, p / 4.2, far) * 0.88;
 	vec3 white = two(snow, p / 5.0, far) * vec3(0.64, 0.68, 0.74);

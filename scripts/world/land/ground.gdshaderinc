@@ -37,6 +37,17 @@ float dryness(vec2 p) {
 	return smoothstep(0.54, 0.74, wide * 0.62 + near * 0.38);
 }
 
+float lum(vec3 c) {
+	return dot(c, vec3(0.3, 0.6, 0.1));
+}
+
+// The turf's own colour, from its painted texture: what the ground is under
+// the grass, and so what the grass on it is coloured by.
+vec3 turf(vec3 painted_grass, vec3 tint, float gold, float marsh) {
+	vec3 g = painted_grass * tint * 0.95;
+	return mix(g, vec3(lum(g)) * vec3(1.95, 1.42, 0.55), gold * 0.55 * (1.0 - marsh));
+}
+
 // What the grass is tinted by, there: sunny and shaded green, gold where dry,
 // bluer in the cold country, browner in the marsh.
 vec3 meadow_tint(vec2 p, vec4 land) {
