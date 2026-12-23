@@ -629,9 +629,13 @@ func _lay_out_sections() -> void:
 		var width := _bay_width(i, sections.size())
 		var color := BoxArt._color(section.get("color", [0.5, 0.5, 0.5]))
 		# Back panel and the sign.
+		_g.stuff = Greeble.Stuff.PLAIN
 		_g.box(Vector3(width, 3.2, 0.05), frame * Transform3D(Basis(), Vector3(0, 1.8, 0.03)), color.lerp(Color.WHITE, 0.75))
+		_g.stuff = Greeble.Stuff.AUTO
 		_g.box(Vector3(width * 0.8 + 0.24, 1.25, 0.12), frame * Transform3D(Basis(), Vector3(0, 3.9, 0.25)), color)
-		_g.box(Vector3(width * 0.8, 1.05, 0.14), frame * Transform3D(Basis(), Vector3(0, 3.9, 0.26)), Color(0.9, 0.9, 0.92))
+		_g.stuff = Greeble.Stuff.PLAIN
+		_g.box(Vector3(width * 0.8, 1.05, 0.14), frame * Transform3D(Basis(), Vector3(0, 3.9, 0.26)), Color(0.95, 0.93, 0.87))
+		_g.stuff = Greeble.Stuff.AUTO
 		var title := String(section.get("title", ""))
 		var fit := int(minf(210.0, width * 0.8 * 0.92 / (float(maxi(1, title.length())) * 0.62 * 0.0045)))
 		_label(title, frame * Vector3(0, 3.9, 0.34), frame.basis, fit, color, 0)

@@ -32,7 +32,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 c = color.rgb * (screen_colors ? pow(COLOR.rgb, vec3(1.7)) : COLOR.rgb);
+	vec3 c = color.rgb * (screen_colors ? pow(COLOR.rgb, vec3(1.2)) : COLOR.rgb);
 	vec3 n = normalize(mn);
 	vec3 a = abs(n);
 	// The face it mostly looks along, and the two ways across that.
