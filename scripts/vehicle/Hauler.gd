@@ -340,6 +340,8 @@ func closed_cab() -> bool:
 ## The cab is a solid box, so in one they are at its windscreen.
 func eye_point(passenger: bool = false) -> Vector3:
 	if not closed_cab():
+		if AssetLook.has_mark(String(vehicle_id), "hips") and not passenger:
+			return AssetLook.mark(String(vehicle_id), "hips") + PlayerAvatar.EYES
 		var at := PlayerAvatar.seat_hips(self) \
 			+ Vector3(0, 1.65 - (PlayerAvatar.HIP_HEIGHT - PlayerAvatar.THIGH), -0.12)
 		return at + Vector3(0, 0.08, 0.5) if passenger else at

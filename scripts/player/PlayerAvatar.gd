@@ -44,6 +44,8 @@ const GRIP := Vector3(0.0, -0.09, 0.0)
 const HIP_HEIGHT := 0.92
 const SEATED_HEIGHT := 1.12
 const THIGH := 0.09
+## His eyes from his hips, sat up.
+const EYES := Vector3(0.0, 0.67, -0.12)
 ## Where the fist is on an arm, in the arm's own frame.
 const HAND := Vector3(0.0, -0.63, -0.02)
 
@@ -198,6 +200,9 @@ func apply_net_state(state: Dictionary) -> void:
 func play(kind: StringName) -> void:
 	if not GESTURES.has(kind):
 		return
+	# No stretching or beard stroking with his hands on the wheel.
+	if kind in FIDGETS and _mode in [&"drive", &"operate"]:
+		return
 	_gesture = kind
 	gesture_count += 1
 	last_gesture = kind
@@ -231,6 +236,8 @@ func _process(delta: float) -> void:
 		if m != &"air":
 			_fall = 0.0
 		_mode = m
+		if m in [&"drive", &"operate"] and _gesture in FIDGETS:
+			_gesture = &""
 	_place()
 	_update_tool()
 	_update_visibility()
@@ -295,6 +302,10 @@ func _place() -> void:
 ## box, so in one he sits low enough to be all inside it.
 static func seat_hips(v: Node3D) -> Vector3:
 	var spec: Dictionary = v.get("spec") if v.get("spec") is Dictionary else {}
+	# A look 3 model says where its driver sits.
+	var id := String(spec.get("id", ""))
+	if AssetLook.has_mark(id, "hips"):
+		return AssetLook.mark(id, "hips") - Vector3(0, HIP_HEIGHT, 0)
 	var seat: Vector3 = Hauler._vec(spec.get("seat", [0, 1.0, 0]))
 	var body: Vector3 = Hauler._vec(spec.get("body", [2.0, 0.5, 4.0]))
 	var top := body.y * 0.5
@@ -310,11 +321,6 @@ static func seat_hips(v: Node3D) -> Vector3:
 			var cab: Dictionary = spec.get("cab", {})
 			var roof := top + float(Hauler._vec(cab.get("size", [2.3, 0.95, 1.5])).y)
 			hips = Vector3(seat.x, roof - SEATED_HEIGHT - 0.04, seat.z + 0.1)
-			# A look 3 cab is a real one, with a bench and a roof lining.
-			var id := String(spec.get("id", ""))
-			if AssetLook.has(id):
-				var eye := AssetLook.mark(id, "eye")
-				hips = Vector3(eye.x, roof - SEATED_HEIGHT - 0.12, eye.z)
 	return hips - Vector3(0, HIP_HEIGHT, 0)
 
 func _update_tool() -> void:
@@ -367,6 +373,8 @@ func _base_pose(delta: float) -> Dictionary:
 			_walking(p, delta)
 	if _mode != &"ragdoll":
 		_joints(p)
+		if _mode == &"drive" or _mode == &"operate" and player.vehicle is Hauler and player.vehicle.loader != null:
+			_at_the_controls(p)
 	# Breathing, whatever else is going on: the belly rises, the arms drift.
 	_add(p, &"Torso", Vector3(0.015 * breathe, 0, 0))
 	_add(p, &"Arm_L", Vector3(0, 0, -0.03 * breathe))
@@ -697,6 +705,61 @@ func _resting(p: Dictionary) -> void:
 	_add(p, &"Torso", Vector3(0.12, 0, 0))
 	_add(p, &"Head", Vector3(-0.3, 0, 0))
 	p[&"root"] += Vector3(0, -(HIP_HEIGHT - THIGH), 0)
+
+## At the wheel or the bars of a look 3 vehicle: each arm bent so its fist is
+## on the grip, each leg so its foot is on the peg.
+func _at_the_controls(p: Dictionary) -> void:
+	var v := player.vehicle as Hauler
+	if v == null or not AssetLook.has_mark(String(v.vehicle_id), "hips"):
+		return
+	var id := String(v.vehicle_id)
+	var feet := seat_hips(v)
+	# In a loader the right hand is on the bucket's levers.
+	for side: float in ([-1.0, 1.0] if _mode == &"drive" else [-1.0]):
+		var s := "L" if side < 0.0 else "R"
+		var out := Vector3(side, 1.0, 1.0)
+		if AssetLook.has_mark(id, "wheel"):
+			var hub := AssetLook.mark(id, "wheel")
+			var a := -0.7 * _steer
+			var along := (AssetLook.mark(id, "rim") - hub) * side
+			var up := AssetLook.mark(id, "rim_top") - hub
+			# Hands at a quarter to three, going round with the wheel.
+			_limb(p, "Arm_" + s, "Elbow_" + s, hub + along * cos(a) + up * (side * sin(a)) - feet, FIST, Vector3(0.5 * side, -1.0, 0.2))
+		elif AssetLook.has_mark(id, "bar"):
+			_limb(p, "Arm_" + s, "Elbow_" + s, AssetLook.mark(id, "bar") * out - feet, FIST, Vector3(0.8 * side, -0.7, 0.2))
+		if AssetLook.has_mark(id, "peg"):
+			var shin := _limb(p, "Leg_" + s, "Knee_" + s, AssetLook.mark(id, "peg") * out - feet, SHIN, Vector3(0.5 * side, 0.7, -1.0))
+			p[StringName("Foot_" + s)] = shin.inverse().get_euler()
+
+## From the elbow to the middle of the fist, and from the knee to the ankle.
+const FIST := 0.345
+const SHIN := 0.40
+
+## Bends a two-piece limb (hanging down at rest) so its end is at `at`, in the
+## model's frame, with the joint out toward `pole`. Knees bend back and elbows
+## forward. Returns which way the lower piece ends up turned.
+func _limb(p: Dictionary, upper: String, lower: String, at: Vector3, low: float, pole: Vector3) -> Basis:
+	if not (_part.has(StringName(upper)) and _part.has(StringName(lower))):
+		return Basis()
+	# The arms hang off his body, which leans.
+	var parent := (_part[StringName(upper)] as Node3D).get_parent()
+	if parent == _part.get(&"Torso"):
+		at = Basis.from_euler(p[&"Torso"]).inverse() * (at - (_rest_pos[&"Torso"] as Vector3))
+	var high: float = -(_rest_pos[StringName(lower)] as Vector3).y
+	var to := at - (_rest_pos[StringName(upper)] as Vector3)
+	var far := clampf(to.length(), absf(high - low) + 0.02, high + low - 0.005)
+	var fold := -1.0 if upper.begins_with("Leg") else 1.0
+	var bend := fold * (PI - acos((high * high + low * low - far * far) / (2.0 * high * low)))
+	# The limb bent that much and hanging straight, and the line it has to lie on.
+	var end := Vector3(0, -high - low * cos(bend), -low * sin(bend)).normalized()
+	var line := to.normalized()
+	var side := (pole - line * pole.dot(line)).normalized() * -fold
+	var was := Basis(Vector3.RIGHT, end, Vector3.RIGHT.cross(end))
+	var now := Basis(line.cross(side), line, side)
+	var turn := now * was.transposed()
+	p[StringName(upper)] = turn.get_euler()
+	p[StringName(lower)] = Vector3(bend, 0, 0)
+	return turn * Basis(Vector3.RIGHT, bend)
 
 func _seated(p: Dictionary, delta: float) -> void:
 	p[&"Leg_L"] = _rest[&"Leg_L"] + Vector3(1.45, 0, -0.12)

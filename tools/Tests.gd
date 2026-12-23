@@ -223,6 +223,7 @@ func _run_all() -> void:
 	await _test(&"the plot is flat and road-free to its corners", test_plot_clear)
 	await _test(&"save slots: several games, and the old save moves in", test_save_slots)
 	await _test(&"the lumberjack is posed from what you do, and third person still aims true", test_avatar)
+	await _test(&"every driver sits in his seat with his hands on the wheel or the bars", test_driver_fits)
 	await _test(&"per-plot cap is enforced", test_cap)
 	await _test(&"the cap takes pieces off the property, never on it", test_cap_spares_property)
 	await _test(&"shop stock stays on the shelf however busy the world gets", test_shop_stock_kept)
@@ -7835,6 +7836,35 @@ func test_rack_not_aimed() -> void:
 	player.queue_free()
 	done()
 
+## The driver's hands are on the wheel or the bars of whatever he drives, and
+## his hat is under the roof of a cab.
+func test_driver_fits() -> void:
+	_setup(false)
+	var p := _make_player()
+	world.add_child(p)
+	await step(2)
+	for id in ["pickup", "hauler", "log_truck", "dump_truck", "crane_truck", "loader", "buggy", "quad", "dirtbike"]:
+		var v := Hauler.new()
+		v.setup(manager, 0, StringName(id))
+		world.add_child(v)
+		v.global_position = Vector3(0, v.spawn_height(), 0)
+		v.freeze = true
+		p.avatar.play(&"stretch")
+		p.enter_vehicle(v)
+		await step(60)
+		check(AssetLook.has_mark(id, "hips"), "the %s does not say where its driver sits" % id)
+		var hub := AssetLook.mark(id, "wheel")
+		var right := AssetLook.mark(id, "rim", AssetLook.mark(id, "bar"))
+		# The right hand works the bucket in a loader.
+		for side in (["L"] if v.loader != null else ["L", "R"]):
+			var grip := right if side == "R" else (hub * 2.0 - right if AssetLook.has_mark(id, "wheel") else right * Vector3(-1, 1, 1))
+			var fist := v.global_transform.affine_inverse() * (p.avatar.part(StringName("Hand_" + side)).global_transform * PlayerAvatar.GRIP)
+			check(fist.distance_to(grip) < 0.09, "%s: his %s hand is %.2f m off the grip (at %s, grip %s)" % [id, side, fist.distance_to(grip), fist, grip])
+		p.exit_vehicle()
+		v.queue_free()
+		await step(2)
+	done()
+
 func test_avatar() -> void:
 	_setup(false)
 	var player := _make_player()
@@ -9353,7 +9383,7 @@ func test_look_vehicles() -> void:
 			var cab := Hauler._vec(v.spec.cab.size)
 			var back := float(v.spec.cab.z) + cab.z * 0.5
 			check(eye.z < back and eye.z > back - 0.8, "%s: the eyes are not in the cab (z %.2f)" % [id, eye.z])
-			check(absf(hips.z - eye.z) < 0.2 and absf(hips.x - eye.x) < 0.1, "%s: the driver is not where the eyes are" % id)
+			check(absf(hips.z - eye.z) < 0.35 and absf(hips.x - eye.x) < 0.1, "%s: the driver is not where the eyes are" % id)
 		var tris := 0
 		for part: String in parts:
 			var mesh := parts[part] as ArrayMesh

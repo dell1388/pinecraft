@@ -1892,6 +1892,8 @@ func _cost(what: String) -> void:
 ## Everything made by hand, from the same spots every time: shops, traders,
 ## machines, places, ore, tools and people. --shot=props [--only=<name>,...].
 func shot_props() -> void:
+	if args.has("plain"):
+		Settings.set_value(&"shaders", false, false)
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = 0
 	world.hud.visible = false
@@ -2044,6 +2046,8 @@ func shot_fleet() -> void:
 	for i in 120:
 		await get_tree().physics_frame
 	await _draw_now("fleet", at + Vector3(-9, 9.5, 29), at + Vector3(0, 0.5, 2))
+	if args.has("hours"):
+		_set_hour(float(args["hours"]))
 	for id in String(args.get("ids", "pickup,hauler,crane_truck,loader,buggy,quad,dirtbike")).split(","):
 		var v: Hauler = parked[id]
 		world.hauler = v
@@ -2052,7 +2056,7 @@ func shot_fleet() -> void:
 			await get_tree().physics_frame
 		var f := v.global_transform
 		var seat := f * v.eye_point()
-		await _draw_now("drive_" + id, seat + f.basis * Vector3(-3.6, 0.5, -1.8), seat + f.basis * Vector3(0, -0.4, 0))
+		await _draw_now("drive_" + id, seat + f.basis * Vector3(-1.9, 0.35, -1.5), seat + f.basis * Vector3(0, -0.3, -0.1))
 		# The game's own first-person view.
 		Settings.set_value(&"drive_first_person", true)
 		for i in 20:
