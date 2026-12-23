@@ -82,13 +82,20 @@ func loader() -> LoaderArm:
 func is_on_floor() -> bool:
 	return _floor_t > 0.1
 
+## How deep the water is where they are, by the same rule as the player's own
+## (Player.water_depth): a swimmer floats just under the surface, so it is the
+## water's depth that says they swim, not how far down they are.
 func water_depth() -> float:
 	var land := Climate.terrain
-	var level := land.lake_level(global_position.x, global_position.z) if is_instance_valid(land) else Terrain.WATER_LEVEL
-	# Under a raised lake's bed is a cave, not the lake.
-	if level > Terrain.WATER_LEVEL and global_position.y < land.height_at(global_position.x, global_position.z) - 1.5:
+	var here := global_position
+	if not is_instance_valid(land):
+		return maxf(0.0, Terrain.WATER_LEVEL - here.y)
+	if here.y > land.water_surface(here.x, here.z) + 0.2:
 		return 0.0
-	return maxf(0.0, level - global_position.y)
+	# Under the bed is a cave, not the water.
+	if here.y < land.height_at(here.x, here.z) - 1.5:
+		return 0.0
+	return land.water_depth(here.x, here.z)
 
 func swimming() -> bool:
 	return water_depth() > Player.WADE_DEPTH

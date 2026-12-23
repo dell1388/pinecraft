@@ -6,17 +6,25 @@ extends Node
 ##   godot --headless --path . scenes/net_probe.tscn -- --join
 ## Each checks its side and prints PASS or FAIL lines, then quits.
 
+## With --map=<id> as well (steps, ostars), a short run on another map instead:
+## the same land and lakes on both sides, and the host seen swimming in the
+## highest lake. Both print a LAND line, to be compared.
 ## Another with --port=<n>, so two sessions' probes do not meet.
 var PORT := 24599
 var world: World
 var failures: int = 0
+var map: StringName = &""
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	for arg in args:
 		if arg.begins_with("--port="):
 			PORT = int(arg.trim_prefix("--port="))
-	if args.has("--host"):
+		if arg.begins_with("--map="):
+			map = StringName(arg.trim_prefix("--map="))
+	if map != &"" and args.has("--host"):
+		await _host_map()
+	elif args.has("--host"):
 		await _host()
 	else:
 		await _join()
@@ -39,6 +47,66 @@ func _load_world() -> void:
 	add_child(world)
 	await world.finished_loading
 	await get_tree().physics_frame
+
+## The land in a line: which map, and every height and lake level on a wide grid.
+func _land() -> String:
+	var bits := PackedStringArray()
+	var half := world.terrain.half_extent
+	for iz in 61:
+		for ix in 61:
+			var x := lerpf(-half, half, float(ix) / 60.0) * 0.99
+			var z := lerpf(-half, half, float(iz) / 60.0) * 0.99
+			bits.append("%.2f %.2f" % [world.terrain.height_at(x, z), world.terrain.water_surface(x, z)])
+	return "%s %d m %s" % [WorldMap.current, int(half * 2.0), "|".join(bits).md5_text()]
+
+## The middle of some deep water, as high up as there is any.
+func _high_lake() -> Vector3:
+	var best := Vector3(NAN, -INF, NAN)
+	var half := world.terrain.half_extent
+	for iz in 161:
+		for ix in 161:
+			var x := lerpf(-half, half, float(ix) / 160.0) * 0.99
+			var z := lerpf(-half, half, float(iz) / 160.0) * 0.99
+			var level := world.terrain.lake_level(x, z)
+			if level > best.y and level - world.terrain.height_at(x, z) > 3.0:
+				best = Vector3(x, level, z)
+	return best
+
+func _host_map() -> void:
+	WorldMap.forced = map
+	_check(Net.host(PORT) == "", "the host opened its port")
+	await _load_world()
+	_check(WorldMap.current == map, "the host built %s" % map)
+	print("LAND ", _land())
+	var lake := _high_lake()
+	world.player.global_position = lake + Vector3(0, -1.2, 0)
+	var t := 0.0
+	while world.guests.is_empty() and t < 120.0:
+		await get_tree().create_timer(0.25).timeout
+		t += 0.25
+	_check(world.guests.size() == 1, "a guest joined (%d)" % world.guests.size())
+	# Stays in the water while the guest looks, until they leave.
+	t = 0.0
+	var depth := 0.0
+	while not world.guests.is_empty() and t < 40.0:
+		await get_tree().create_timer(0.25).timeout
+		depth = maxf(depth, world.player.water_depth())
+		t += 0.25
+	_check(depth > 0.5, "the host swam in the lake at %.0f m (%.1f m deep in it)" % [lake.y, depth])
+
+func _see_map(client: NetClient) -> void:
+	_check(WorldMap.current == map, "the guest built the host's map (%s)" % WorldMap.current)
+	print("LAND ", _land())
+	var lake := _high_lake()
+	await get_tree().create_timer(3.0).timeout
+	var found: Avatar = null
+	for id in client._nodes:
+		if client._nodes[id] is Avatar:
+			found = client._nodes[id]
+	_check(found != null, "the host's player is drawn here")
+	if found != null:
+		var off := found.global_position.distance_to(lake)
+		_check(off < 6.0 and found.swimming(), "the host is seen swimming in the lake at %.0f m (%.1f m from it, %.1f m deep)" % [lake.y, off, found.water_depth()])
 
 func _host() -> void:
 	_check(Net.host(PORT) == "", "the host opened its port")
@@ -249,6 +317,9 @@ func _join() -> void:
 		await get_tree().create_timer(0.25).timeout
 		t += 0.25
 	_check(client._me >= 0, "the host said which player is this one")
+	if map != &"":
+		await _see_map(client)
+		return
 	await get_tree().create_timer(2.0).timeout
 	var kinds := {}
 	for id in client._kinds:
