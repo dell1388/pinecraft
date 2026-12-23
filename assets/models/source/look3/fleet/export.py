@@ -76,7 +76,9 @@ def frames(v):
         hy=-1.2-math.sqrt(2.7**2-1.72**2); f['Bucket']=lambda p:p[:,[0,2,1]]*np.array((-1.,1.,1.))-np.array((0,.50-.38+.05,hy))
     return f,body
 def export(v):
-    f,body=frames(v); bpy.context.view_layer.update(); dg=bpy.context.evaluated_depsgraph_get(); T_=[]
+    if v is None: body=lambda p:np.stack([-p[:,0],p[:,2],p[:,1]],1); f={o.get('node','Body'):body for o in COL.objects}; v={'id':WHO_}; ARMS=True # crane arms: parts, not a vehicle
+    else: f,body=frames(v); ARMS=False
+    bpy.context.view_layer.update(); dg=bpy.context.evaluated_depsgraph_get(); T_=[]
     for o in list(COL.objects):
         node=o.get('node','Body')
         if node in('Skip','Load') or o.type not in('MESH','FONT'): continue
@@ -87,7 +89,7 @@ def export(v):
         T_.append((node,P[vi],N,tl,fn,mi,names)); e.to_mesh_clear()
     # Shade: how shut in each point is, by everything that rests near it.
     scene={}
-    for t in T_: scene.setdefault('w' if t[0].startswith('Wheel') else 'b',[]).append(t)
+    for t in T_: scene.setdefault(t[0] if ARMS else 'w' if t[0].startswith('Wheel') else 'b',[]).append(t)
     tree={}
     for k,l in scene.items():
         A=[];I=[];b=0
@@ -110,7 +112,7 @@ def export(v):
         memo[key]=1-.62*(hit/max(tot,1e-6)); return memo[key]
     out={}; g=random.Random(7)
     for node,P,N,tl,fn,mi,names in T_:
-        m=out.setdefault(node if node in f else 'Body',kit.M()); k='w' if node.startswith('Wheel') else 'b'; fr=f.get(node,body); X=fr(P); NX=fr(np.eye(3))-fr(np.zeros((3,3))); Ng=N@NX
+        m=out.setdefault(node if node in f else 'Body',kit.M()); k=node if ARMS else 'w' if node.startswith('Wheel') else 'b'; fr=f.get(node,body); X=fr(P); NX=fr(np.eye(3))-fr(np.zeros((3,3))); Ng=N@NX
         off=(g.random(),g.random())
         for q in set(mi.tolist()):
             nm=names[min(q,len(names)-1)]; mat,tint=LOOK[nm]; sel=(mi==q)&((np.abs(fn[:,2])<.8)|(nm!='glass')); L=tl[sel]; FN=fn[sel]; sc=kit.SC.get(mat,1.); key={}; vp=[];vn=[];vu=[];vc=[];idx=[]
@@ -136,7 +138,8 @@ def export(v):
     if v['id']=='loader': mk['eye']=at(0,.42,2.82)
     sm=dict(pickup=(.72,2.91,.43),hauler=(-.5,-.02,2.17),log_truck=(.7,3.2,.75),dump_truck=(.8,4.0,.95),crane_truck=(.9,5.0,1.0),loader=(.45,1.52,2.95),buggy=(.5,1.95,.6),quad=(.2,1.05,.5),dirtbike=(.135,.90,.83)).get(v['id'])
     if sm: mk['smoke']=at(*sm)
+    if ARMS: return
     import fcntl
     with open(ROOT+'/assets/models/look3/marks.json','a+') as h: # several exports may finish together
         fcntl.flock(h,fcntl.LOCK_EX); h.seek(0); K=json.loads(h.read() or '{}'); K[v['id']]=mk; h.seek(0); h.truncate(); json.dump(K,h,indent=1,sort_keys=True)
-LIN[WHO_][0](); export(V_[WHO_])
+LIN[WHO_][0](); export(V_.get(WHO_))

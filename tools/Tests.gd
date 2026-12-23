@@ -177,6 +177,7 @@ func _run_all() -> void:
 	await _test(&"trucks tow trailers on a hitch", test_trailers)
 	await _test(&"the pickup pulls the utility trailer and lighter, not the big ones", test_pickup_tow_limit)
 	await _test(&"trailers chain behind one another", test_trailer_train)
+	await _test(&"a crane's arm reaches its hook and holds together", test_crane_arm)
 	await _test(&"the driving camera looks past its own truck, trailer and load", test_chase_camera_clear)
 	await _test(&"the front loader drives up onto the low-loader and rides on it", test_low_loader)
 	await _test(&"vehicles bump into each other", test_vehicles_collide)
@@ -6270,6 +6271,48 @@ func test_chase_camera_clear() -> void:
 		await step(1)
 	check(player._cam_distance > want * 1.1, "the wheel did not zoom the driving camera out (%.1f m of %.1f)" % [player._cam_distance, want])
 	player.exit_vehicle()
+	done()
+
+## The arm that is drawn against the joints it is drawn from: the end of it is
+## where the line hangs, no section slides out of the one before, the rams reach
+## both their pins, and the outriggers stand on the ground.
+func test_crane_arm() -> void:
+	for id: StringName in [&"crane_truck", &"log_truck", &"hauler"]:
+		_setup(false)
+		var truck := Hauler.new()
+		truck.setup(manager, 0, id)
+		world.add_child(truck)
+		truck.global_position = Vector3(0, truck.spawn_height(), 0)
+		await step(60)
+		var rig := truck.rig
+		var arm := rig._arm
+		rig.set_physics_process(false)
+		rig.set_process(false)
+		for reach in [0.0, 0.1, 0.5, 1.0]:
+			# From as low as the rig ever puts the tip, up.
+			for luff in [asin(minf(VehicleRig.TIP_LOWEST, 0.0) / rig.boom_min), 0.0, 0.7, 1.3]:
+				rig.joints = {"slew": 0.8, "luff": luff, "ext": lerpf(rig.boom_min, rig.boom_max, reach), "line": 2.0, "rot": 0.0}
+				rig._draw()
+				var say := "%s, %.0f%% out at %.1f" % [id, reach * 100.0, luff]
+				var tip := arm._parts["Tip"] as Node3D
+				var hook: Vector3 = rig._frame() * Vector3(rig.fk().tip)
+				check(tip.global_position.distance_to(hook) < 0.02, "%s: the arm ends %.2f m from its hook" % [say, tip.global_position.distance_to(hook)])
+				# Each section's back end is still inside the one before it.
+				var before := arm._parts["Outer" if arm.kind == "boom" else "Fore"] as MeshInstance3D
+				for k in range(1, 6 if arm.kind == "boom" else 4):
+					var slide := arm._parts["Slide%d" % k] as MeshInstance3D
+					var tail := before.global_transform.affine_inverse() * (slide.global_transform * Vector3(0, 0, slide.mesh.get_aabb().position.z))
+					check(tail.z < before.mesh.get_aabb().end.z - 0.1 and absf(tail.y) < 0.05, "%s: section %d has slid right out" % [say, k])
+					before = slide
+				for which in (["1"] if arm.kind == "boom" else ["1", "2"]):
+					var rod := arm._parts["Rod" + which] as Node3D
+					check(rod.transform.basis.z.length() / arm.size > 0.051, "%s: ram %s is squashed" % [say, which])
+		rig.set_outriggers(true)
+		for i in 60:
+			rig._draw()
+		for leg: Array in arm._legs:
+			check(absf((leg[1] as Node3D).global_position.y) < 0.12, "%s: an outrigger's foot is at %.2f m" % [id, (leg[1] as Node3D).global_position.y])
+		_teardown()
 	done()
 
 func test_trailer_train() -> void:

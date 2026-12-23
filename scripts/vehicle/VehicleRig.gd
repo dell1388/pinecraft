@@ -151,15 +151,12 @@ var _held_vel: Vector3 = Vector3.ZERO
 # --- Visuals ---------------------------------------------------------------------
 
 var _cable: MeshInstance3D
-var _column: MeshInstance3D
-var _boom: MeshInstance3D
-var _tele: MeshInstance3D
-var _mid: MeshInstance3D
 var _house: Node3D
 var _line: MeshInstance3D
 var _grapple: Node3D
 var _claws: Array[Node3D] = []
-var _outriggers: Array[MeshInstance3D] = []
+var _arm: CraneArm
+var _legs: Dictionary = {}          ## where its outriggers sit, from the spec
 var _aids: Node3D
 var _ghost: MeshInstance3D
 var _ghost_mat: StandardMaterial3D
@@ -180,6 +177,7 @@ func configure(gear: Dictionary) -> void:
 	rest_slew = float(gear.get("rest_slew", 0.0))
 	rest_luff = float(gear.get("rest_luff", 0.08))
 	house = bool(gear.get("house", false))
+	_legs = gear.get("legs", {})
 
 func _ready() -> void:
 	boom_min = reach * 0.35
@@ -1045,8 +1043,6 @@ func _apply_plant() -> void:
 	var on := planted()
 	if vehicle != null and vehicle.has_method("set_planted"):
 		vehicle.call("set_planted", on)
-	for leg in _outriggers:
-		leg.visible = on
 
 static func _wake(body: RigidBody3D) -> void:
 	if body != null and body.sleeping:
@@ -1099,42 +1095,16 @@ func status_line() -> String:
 
 # --- Geometry --------------------------------------------------------------------
 
-const CRANE_YELLOW := Color("#cf9a2b")
 const CRANE_DARK := Color("#34363a")
 
 func _build() -> void:
 	_cable = _line_mesh(Color(0.14, 0.14, 0.16))
-	var paint := _mat(CRANE_YELLOW, 0.3)
 	if not has_crane():
 		return
-	# Outrigger legs, out to each side at front and back, shown while down.
-	# Only a crane truck has them.
-	if vehicle != null and vehicle.get("body_size") != null:
-		var size: Vector3 = vehicle.get("body_size")
-		for zf in [-0.35, 0.35]:
-			for side in [-1.0, 1.0]:
-				var leg := MeshInstance3D.new()
-				var lm := BoxMesh.new()
-				lm.size = Vector3(1.4, 0.2, 0.3)
-				leg.mesh = lm
-				leg.material_override = paint
-				leg.position = Vector3(side * (size.x * 0.5 + 0.5), -size.y * 0.5 + 0.05, zf * size.z)
-				leg.visible = false
-				vehicle.add_child.call_deferred(leg)
-				var foot := MeshInstance3D.new()
-				var fm := BoxMesh.new()
-				fm.size = Vector3(0.5, 0.9, 0.5)
-				foot.mesh = fm
-				foot.material_override = paint
-				foot.position = Vector3(side * 0.6, -0.45, 0)
-				leg.add_child(foot)
-				_outriggers.append(leg)
-	_column = _box_part(paint, "CraneColumn")
-	_boom = _box_part(paint, "CraneBoom")
-	_tele = _box_part(_mat(CRANE_YELLOW if house else Color("#8b8f92"), 0.2), "CraneTelescope")
 	if house:
-		_mid = _box_part(_mat(CRANE_DARK, 0.2), "CraneMidSection")
 		_build_house()
+	_arm = CraneArm.make(vehicle, house, boom_min, _legs)
+	add_child(_arm)
 	_line = _line_mesh(CRANE_DARK)
 	_line.name = "CraneLine"
 	_build_grapple()
@@ -1151,105 +1121,13 @@ func _build_house() -> void:
 		_house.name = "CraneHouse"
 		_house.top_level = true
 		add_child(_house)
-		return
-	var body: Vector3 = vehicle.get("body_size") if vehicle != null and vehicle.get("body_size") != null else Vector3(2.8, 0.9, 10)
-	var deck := body.y * 0.5 - head_offset.y      # the carrier's top, from the pivot
-	var g := Greeble.new()
-	var yellow := CRANE_YELLOW
-	var shade := CRANE_YELLOW.darkened(0.18)
-	var dark := CRANE_DARK
-	var steel := Color(0.55, 0.56, 0.58)
-	var glass := Color(0.25, 0.35, 0.42)
-	var w := minf(body.x - 0.2, 2.6)
-	# The slewing ring and the house's floor.
-	g.prism(16, 1.2, 1.15, 0.3, Transform3D(Basis(), Vector3(0, deck, 0)), dark)
-	g.block(Vector3(w, 0.35, 4.6), Vector3(0, deck + 0.45, -1.3), shade)
-	# The boom's foot: two tall cheek plates with the pin through them.
-	for sx in [-1.0, 1.0]:
-		g.block(Vector3(0.14, -deck + 0.3, 1.8), Vector3(sx * 0.5, (deck + 0.3) * 0.5 + 0.15, -0.3), yellow)
-	g.prism(10, 0.14, 0.14, 1.2, Transform3D(Basis(Vector3.FORWARD, PI * 0.5), Vector3(-0.6, 0, 0)), steel)
-	# The engine deck behind, with its grilles and a stack.
-	var hood_h := -deck - 0.35
-	g.block(Vector3(w, hood_h, 2.6), Vector3(0, deck + 0.6 + hood_h * 0.5, -2.2), yellow)
-	for sx in [-1.0, 1.0]:
-		g.vent(1.8, hood_h * 0.6, Transform3D(Basis(Vector3.UP, sx * PI * 0.5), Vector3(sx * (w * 0.5 + 0.01), deck + 0.6 + hood_h * 0.5, -2.2)), dark, 6)
-	g.pipe(Vector3(0.8, deck + 0.6 + hood_h, -1.4), Vector3(0.8, deck + 0.6 + hood_h + 0.9, -1.4), 0.09, steel.darkened(0.3), 6)
-	# Counterweight slabs, stacked off the back.
-	for i in 3:
-		g.block(Vector3(w + 0.1, 0.42, 0.9), Vector3(0, deck + 0.75 + float(i) * 0.46, -3.95), dark.lightened(0.06 * float(i % 2)))
-	g.stripes(w, 0.16, Transform3D(Basis(Vector3.UP, PI), Vector3(0, deck + 1.1, -4.41)))
-	# The operator's cab, beside the boom foot, glazed front and side.
-	var cab := Vector3(-(w * 0.5 - 0.5), deck + 0.6 + 0.8, 0.6)
-	g.block(Vector3(0.95, 1.6, 1.7), cab, yellow.darkened(0.05))
-	g.block(Vector3(0.8, 0.9, 0.05), cab + Vector3(0, 0.25, 0.86), glass)
-	g.block(Vector3(0.05, 0.8, 1.2), cab + Vector3(-0.48, 0.25, 0.1), glass)
-	g.block(Vector3(0.8, 0.05, 1.0), cab + Vector3(0, 0.81, 0.2), glass)
-	g.box(Vector3(0.2, 0.1, 0.12), Transform3D(Basis(), cab + Vector3(0.2, 0.86, 0.7)), Color(1.0, 0.6, 0.1), true)
-	# Hydraulic rams under the boom, for the look of it.
-	for sx in [-1.0, 1.0]:
-		g.pipe(Vector3(sx * 0.35, deck + 0.7, 0.9), Vector3(sx * 0.35, -0.15, 2.4), 0.11, steel, 8)
-	_house = g.instance("CraneHouse")
-	_house.top_level = true
-	add_child(_house)
 
-func _mat(color: Color, metal: float) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = color
-	m.metallic = metal
-	m.roughness = 0.5
-	return m
-
-func _box_part(mat: Material, part: String) -> MeshInstance3D:
-	var m := MeshInstance3D.new()
-	m.name = part
-	var bm := BoxMesh.new()
-	m.mesh = bm
-	m.material_override = mat
-	m.top_level = true
-	m.visible = false
-	add_child(m)
-	return m
-
-## The grapple: a rotator on top and two curved jaws that close round a log.
+## The grapple: a block with its rope wheels, a rotator, and two pairs of
+## curved tines that close round a log.
 func _build_grapple() -> void:
-	_grapple = Node3D.new()
-	_grapple.name = "Grapple"
+	_grapple = CraneArm.grapple(house, _claws)
 	_grapple.top_level = true
 	add_child(_grapple)
-	var dark := _mat(CRANE_DARK, 0.5)
-	var rot := MeshInstance3D.new()
-	var rm := CylinderMesh.new()
-	rm.top_radius = 0.16
-	rm.bottom_radius = 0.16
-	rm.height = 0.25
-	rot.mesh = rm
-	rot.material_override = dark
-	rot.position = Vector3(0, 0.62, 0)
-	_grapple.add_child(rot)
-	var head := MeshInstance3D.new()
-	var hm := BoxMesh.new()
-	hm.size = Vector3(0.5, 0.18, 0.4)
-	head.mesh = hm
-	head.material_override = _mat(CRANE_YELLOW, 0.3)
-	head.position = Vector3(0, 0.45, 0)
-	_grapple.add_child(head)
-	for side in [-1.0, 1.0]:
-		var pivot := Node3D.new()
-		pivot.position = Vector3(side * 0.2, 0.4, 0)
-		_grapple.add_child(pivot)
-		# Two plates per jaw, angled in, so it reads as a curved claw.
-		for k in 2:
-			var plate := MeshInstance3D.new()
-			var pm := BoxMesh.new()
-			pm.size = Vector3(0.07, 0.45, 0.34)
-			plate.mesh = pm
-			plate.material_override = dark
-			plate.position = Vector3(side * 0.05, -0.22, 0) if k == 0 else Vector3(side * 0.02, -0.62, 0)
-			plate.rotation.z = side * (0.15 if k == 0 else -0.55)
-			if k == 1:
-				plate.position.x += side * 0.1
-			pivot.add_child(plate)
-		_claws.append(pivot)
 
 ## The operator's aids: the ghost of where the log is heading, a drop line and
 ## footprint under it, and arrows for which way the keys move it.
@@ -1339,33 +1217,18 @@ func _draw() -> void:
 	var frame := _frame()
 	var pose := fk()
 	var base: Vector3 = frame * Vector3(pose.base)
-	var sleeve: Vector3 = frame * Vector3(pose.sleeve)
 	var tip: Vector3 = frame * Vector3(pose.tip)
 	var up := frame.basis.y.normalized()
-	var run := (tip - base).normalized()
-	if house:
-		_column.visible = false
-		var slew_basis := frame.basis * Basis(Vector3.UP, float(joints.slew))
-		_house.global_transform = Transform3D(slew_basis, base)
-		# A big telescopic boom: three sections, each sliding out of the last.
-		var reach_out := (tip - base).length()
-		var mid_end := base + run * lerpf(boom_min * 0.95, reach_out, 0.5)
-		_span(_boom, base - run * 0.6, base + run * boom_min * 0.98, 0.34)
-		_span(_mid, base + run * boom_min * 0.3, mid_end, 0.27)
-		_span(_tele, base + run * boom_min * 0.5, tip + run * 0.3, 0.2)
-	else:
-		_span(_column, base - up * 0.5, base + up * 0.25, 0.26)
-		# The boom: a heavy outer section off the turntable, and the
-		# telescoping inner one sliding out of it to the tip.
-		_span(_boom, base, sleeve, 0.18)
-		_span(_tele, base + run * boom_min * 0.3, tip + run * 0.05, 0.12)
+	if _house != null:
+		_house.global_transform = Transform3D(frame.basis * Basis(Vector3.UP, float(joints.slew)), base)
+	_arm.pose(frame, head_offset, joints, boom_min, planted())
 	# The grapple hangs from the tip; holding a log it is wherever the log is.
 	var yaw := float(pose.yaw)
 	var grip: Vector3 = held.global_position if held != null else frame * Vector3(pose.jaw)
 	var grapple_basis := frame.basis * Basis(Vector3.UP, yaw)
 	var lift := _held_half_height()
 	_grapple.global_transform = Transform3D(grapple_basis, grip + up * lift)
-	_span(_line, tip, grip + up * (lift + 0.75), 0.025)
+	_span(_line, tip, grip + up * (lift + 0.9), 0.025)
 	var open := 0.1 if held != null else 0.75
 	for i in _claws.size():
 		var side := -1.0 if i == 0 else 1.0
