@@ -1220,7 +1220,7 @@ const SPECIES := [
 
 		{"name": "Emberbark", "min": 12, "near": 1400.0, "item": &"wood_ember",
 			"biomes": [Terrain.Biome.MOUNTAIN],
-			"leaf": Color(1.0, 0.42, 0.10), "work": 2200.0, "glow": 1.6,
+			"leaf": Color(1.0, 0.42, 0.10), "bark": Color(0.27, 0.20, 0.17), "work": 2200.0, "glow": 1.6,
 			"radius": [0.40, 0.52], "height": [4.5, 6.0], "taper": 0.7, "branches": [4, 6],
 			# Charcoal-black and smouldering: ember-lit knots instead of leaves.
 			"start": 0.45, "pitch": [0.6, 1.0], "length": [0.18, 0.28],
