@@ -42,10 +42,13 @@ func refresh() -> void:
 	if player == null or not is_instance_valid(player):
 		return
 	var v: Vitals = player.kit_of().vitals
-	_fed.value = v.fed
+	# Nothing left in you, the bar turns round: it fills as you starve.
+	_fed.value = v.fed if v.starving <= 0.0 else v.starving
 	_fed.modulate = Color.WHITE if v.well_fed() else UITheme.BAD
 	var bits: Array[String] = []
-	if not v.well_fed():
+	if v.starving > 0.0:
+		bits.append("STARVING - %d min left" % maxi(1, ceili((1.0 - v.starving) * Vitals.STARVE_SECONDS / 60.0)))
+	elif not v.well_fed():
 		bits.append("HUNGRY")
 	if v.food_count() > 0:
 		bits.append("%d in pack" % v.food_count())

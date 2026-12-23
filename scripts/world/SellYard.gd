@@ -164,18 +164,15 @@ func _build() -> void:
 	bm.size = Vector3(extents.x, 0.12, extents.z)
 	pad.mesh = bm
 	pad.position = Vector3(0, 0.06, 0)
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.42, 0.40, 0.36)
-	mat.roughness = 1.0
-	pad.material_override = mat
+	pad.material_override = AssetLook.piece(AssetLook.Piece.EARTH, Color(0.46, 0.41, 0.34))
 	add_child(pad)
 
 	# A low fence, so the yard's edge is somewhere you can see rather than a
 	# number in a tooltip. Posts only: the player and the truck drive straight in.
 	var half_x := extents.x * 0.5
 	var half_z := extents.z * 0.5
-	var post_mat := StandardMaterial3D.new()
-	post_mat.albedo_color = Color(0.52, 0.42, 0.28)
+	var post_mat := AssetLook.piece(AssetLook.Piece.WOOD, Color(0.52, 0.42, 0.28))
+	post_mat.set_shader_parameter(&"half_size", Vector3(0.09, 0.55, 0.09))
 	var step := 3.0
 	var x := -half_x
 	while x <= half_x + 0.01:
@@ -234,7 +231,7 @@ func _build() -> void:
 		g.block(Vector3(0.05, 0.02, 2.8), Vector3(-2.0 + float(k) * 0.8, 0.2, 1.0), Color(0.3, 0.3, 0.32))
 	add_child(g.instance("Hut"))
 
-func _post(pos: Vector3, mat: StandardMaterial3D) -> void:
+func _post(pos: Vector3, mat: Material) -> void:
 	var mi := MeshInstance3D.new()
 	var bm := BoxMesh.new()
 	bm.size = Vector3(0.18, 1.1, 0.18)

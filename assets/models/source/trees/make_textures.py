@@ -281,21 +281,12 @@ def scales(seed, shape, tile):
     return p.done()
 
 
-def strands(seed):
-    # Willow whips: strings of leaves hanging from the top edge down (+y).
-    r = np.random.default_rng(seed)
-    p = Paint()
-    n = p.n
-    for i in range(8):
-        x = n * (i + .5) / 8 + r.normal(0, n * .012)
-        L = n * r.uniform(.62, .97)
-        step = n * .062 * r.uniform(.85, 1.2)
-        start = r.uniform(-1, 0) * step
-        for k in reversed(range(int(L / step))):
-            px = np.clip(x + np.sin(k * .55 + i) * n * .010, n * .05, n * .95)
-            for q in (-1, 1):
-                p.scale(px, start + k * step, np.pi / 2 + q * r.uniform(.30, .52), step * 1.9, n * r.uniform(.056, .070), 1.4, r.uniform(.84, 1.16), False)
-    return p.done()
+def soft(seed, shape, tile):
+    # The same leaves with most of the light and dark between them taken out.
+    f, a, n = scales(seed, shape, tile)
+    f = f.mean() * .80 + (f - f.mean()) * .50
+    n = n * .45 + np.array([.5, .5, 1.]) * .55
+    return f, a, n
 
 
 def frond(c):
@@ -365,7 +356,7 @@ JOBS = [
     ("scales", (97, "small", False)),   # 12 small leaves
     ("scales", (98, "petal", False)),   # 13 blossom
     ("leaf", (93, frond)),                                   # 14 palm frond
-    ("strands", 99),                                         # 15 hanging strands
+    ("soft", (199, "round", True)),     # 15 a quiet skin of leaves (spirit tree)
     ("scales", (95, "snow", False)),    # 16 snow on a bough
     ("bark", lambda: cap(101)),  # 17 mushroom skin
     ("bark", lambda: gills(111)),  # 18 gills
@@ -386,8 +377,8 @@ def make(i):
         return np.dstack([one] * 3), one, np.dstack([one * .5, one * .5, one])
     if kind == "scales":
         return scales(*what)
-    if kind == "strands":
-        return strands(what)
+    if kind == "soft":
+        return soft(*what)
     return finish_bark(what()) if kind == "bark" else finish_leaf(*what)
 
 

@@ -30,7 +30,11 @@ them, keep the numbers in `data/`, and expect them to change.
 - Hunger, and a grocery store. Not fed means 20% work speed. **(owner)** Read as
   "works at 20% of normal speed"; keep it one number in `balance.json`.
 - Shade, water and an oasis cool you; fires and indoors warm you. **(proposed)**
-- Nothing here kills you outright; it slows or stops you. **(proposed)**
+- Hunger eventually kills you. **(owner)** After 10 minutes on an empty stomach
+  (`starve_minutes`) you collapse and come round at base, half fed. Nothing is
+  lost. **(proposed)** Heat and cold only slow or stop you. **(proposed)**
+- Trucks store food. **(owner)** A food box of 12 meals in every truck, on [0];
+  eating uses it when your pack has nothing. **(proposed)**
 
 ## Trucks
 
@@ -130,6 +134,20 @@ style, its period or its shapes. **(owner)**
   engine, grip and top speed are unchanged.
 - The timber trailer keeps one rear bogie; the sheet's front dolly axle is left out,
   because a second fixed axle would drag sideways in every turn. **(proposed)**
+- Built things (shops, machines, conveyors, camps, signs, tools) are still drawn by
+  `Greeble`, which now gives every face a real material: wood and boards, paint,
+  steel, stone, cloth, rubber, sheet iron, glass. It guesses from the colour; set
+  `g.stuff` to choose, and `g.greys = STONE` where grey means rock, not steel (big
+  stone boxes there are also broken into facets, inside the same box). One shader,
+  `scripts/core/kit.gdshader`, draws them all and rounds and wears the edges.
+- Things with no layout of their own (loose planks and bars, ore's rock, cave walls,
+  yards, clothes) use `AssetLook.piece(kind, colour)`, `scripts/core/piece.gdshader`.
+- People come from `assets/models/source/look3/people_rig.py` (numpy, no Blender):
+  mostly natural proportions **(owner)**, on the pivots the animation code turns by name.
+  `AssetLook.dress()` gives each named material its cloth, denim, leather or hair.
+  A new material name goes in `AssetLook.WORN`. Hips are at `PlayerAvatar.HIP_HEIGHT`.
+- `--shot=props` pictures every kind of built thing and times it; `--shot=people`
+  stands all five people in a row.
 - Tools, machines, signs, shops and clothes match a 1970s backwoods logging country:
   painted steel, corrugated roofs, plywood, hand-painted signs. Timber cabins still
   fit; banners, castles and frontier brass do not. **(proposed)**

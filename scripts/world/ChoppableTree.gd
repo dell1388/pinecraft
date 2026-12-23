@@ -202,7 +202,7 @@ static func _crown_place(look: Dictionary, h: float, r: float, top: float, sprea
 			return Transform3D(Basis.from_scale(Vector3.ONE * r * spread), Vector3(0, h, 0))
 		&"splinter":
 			return Transform3D(Basis.from_scale(Vector3.ONE * top), Vector3(0, h, 0))
-	var across := maxf(r * spread * 0.85 * wide, top * 2.2)
+	var across := maxf(r * float(look.get("spread", spread)) * 0.85 * wide, top * 2.2)
 	return Transform3D(Basis.from_scale(Vector3(across, across * float(look.get("flat", 1.0)), across)), Vector3(0, h - across * 0.12, 0))
 
 ## What hangs on a branch, and where: [shape, place]. Always on the branch: a

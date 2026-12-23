@@ -1,9 +1,9 @@
 class_name OreLook
 extends RefCounted
 
-## What each ore looks like: a block of the ore's own host rock built out of
-## cubes, Minecraft-style, with the ore sticking out of its faces as cubes that
-## glow, each in its own colour. Every ore has its own pattern: banded iron,
+## What each ore looks like: a broken lump of the ore's own host rock, with the
+## ore standing out of its faces in nuggets and crystals that glint, each in its
+## own colour. Every ore has its own pattern: banded iron,
 ## copper in green patina, a gold-in-quartz vein, silver, cobalt spikes in pink
 ## bloom, sunstone, tin, zinc, magnetite, nickel, rainbow bismuth, tungsten
 ## blades, platinum in olivine, and a starmetal meteorite with glowing cracks.
@@ -95,21 +95,18 @@ static func _material(glow: bool) -> Material:
 		if _glow == null:
 			_glow = Shader.new()
 			_glow.code = """shader_type spatial;
-uniform float glow = 0.9;
+uniform float glow = 0.55;
 void fragment() {
 	ALBEDO = COLOR.rgb;
-	ROUGHNESS = 0.35;
-	METALLIC = 0.2;
+	ROUGHNESS = 0.3;
+	METALLIC = 0.35;
 	EMISSION = COLOR.rgb * glow;
 }
 """
 		sm.shader = _glow
 		m = sm
 	else:
-		var st := StandardMaterial3D.new()
-		st.vertex_color_use_as_albedo = true
-		st.roughness = 0.85
-		m = st
+		m = AssetLook.piece(AssetLook.Piece.STONE)
 	_materials[glow] = m
 	return m
 
@@ -216,78 +213,126 @@ class _Builder:
 		var j := 1.0 + rng.randf_range(-k, k)
 		return Color(clampf(rgb.r * j, 0, 1), clampf(rgb.g * j, 0, 1), clampf(rgb.b * j, 0, 1)).srgb_to_linear()
 
-	## [body, glow] meshes, centred on the box.
+	## [body, glow] meshes, centred on the box: a lump of the host rock, broken
+	## and weathered, with the ore standing out of it in nuggets and crystals
+	## wherever the pattern put it.
 	func build() -> Array:
 		var body := _Mesh.new()
 		var glow := _Mesh.new()
-		var half := v * 0.5
+		# Nothing stands out of a face by as much as half a cube.
+		body.reach = size * 0.5 + v * 0.42
+		glow.reach = body.reach
+		body.boulder(size, host.srgb_to_linear(), rng.randf() * 40.0)
 		var origin := -size * 0.5
+		var r := minf(v.x, minf(v.y, v.z)) * 0.5
 		for c in _surface:
-			var open: Array[Vector3i] = []
-			for d in OreLook.DIRS:
-				if not _filled(c + d):
-					open.append(d)
-			var p := origin + Vector3(c) * v + half
 			var cell_ore: Variant = ore.get(c)
 			if cell_ore == null:
-				body.cube(p - half, p + half, _shade(host, 0.05), open)
 				continue
-			# Ore stands straight out of one face, the top by choice.
+			# Out of one face, the top by choice.
 			var side := Vector3i.ZERO
-			if open.has(Vector3i.UP):
-				side = Vector3i.UP
-			else:
-				for d in open:
-					if d != Vector3i.DOWN:
-						side = d
-						break
-				if side == Vector3i.ZERO:
-					side = open[0]
-			var out := Vector3(side) * v
-			var rgb: Color = cell_ore[0]
+			for d in [Vector3i.UP, Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vector3i(0, 0, 1), Vector3i(0, 0, -1), Vector3i.DOWN]:
+				if not _filled(c + d):
+					side = d
+					break
+			var out := Vector3(side)
 			var target: _Mesh = glow if cell_ore[1] else body
-			var push: float = cell_ore[2]
-			if not cell_ore[3]:
-				var q := p + out * push
-				target.cube(q - half, q + half, _shade(rgb, 0.08), OreLook.DIRS if push > 0.0 else open)
-				continue
-			# 2x2x2 smaller cubes: rock ones flush, ore ones standing out.
-			var h4 := half * 0.5
-			for a in [-1, 1]:
-				for b in [-1, 1]:
-					for e in [-1, 1]:
-						var sc := p + Vector3(a, b, e) * h4
-						if rng.randf() < 0.7:
-							sc += out * (push + rng.randf_range(0.0, 0.12))
-							target.cube(sc - h4, sc + h4, _shade(rgb, 0.1), OreLook.DIRS)
-						else:
-							body.cube(sc - h4, sc + h4, _shade(host, 0.05), OreLook.DIRS)
+			var p := origin + (Vector3(c) + Vector3(0.5, 0.5, 0.5)) * v + out * v * 0.24
+			var rgb: Color = cell_ore[0]
+			if cell_ore[3]:
+				# Nuggets, two or three to a spot.
+				for k in 2 + rng.randi() % 2:
+					var off := Vector3(rng.randf_range(-0.5, 0.5), rng.randf_range(-0.5, 0.5), rng.randf_range(-0.5, 0.5)) * v
+					off -= out * out.dot(off) * 0.6
+					target.nugget(p + off, r * rng.randf_range(0.85, 1.35), out, 1.0, _shade(rgb, 0.16), rng)
+			else:
+				# One crystal, leaning a little out of true.
+				var lean := (out + Vector3(rng.randf_range(-0.4, 0.4), rng.randf_range(-0.4, 0.4), rng.randf_range(-0.4, 0.4))).normalized()
+				target.nugget(p, r * 1.05, lean, 1.5, _shade(rgb, 0.1), rng)
 		return [body.commit(), glow.commit()]
 
 
-## Cubes gathered into one mesh, flat-shaded, colour per cube.
+## Rock and nuggets gathered into one mesh, flat-shaded.
 class _Mesh:
 	var verts := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
+	## As far from the middle as any point may be.
+	var reach := Vector3.INF
 
-	## A box from `lo` to `hi`, only the faces facing `faces`.
-	func cube(lo: Vector3, hi: Vector3, col: Color, faces: Array[Vector3i]) -> void:
-		for d in faces:
-			var nrm := Vector3(d)
-			var q: Array[Vector3]
-			match d:
-				Vector3i(1, 0, 0): q = [Vector3(hi.x, lo.y, lo.z), Vector3(hi.x, hi.y, lo.z), Vector3(hi.x, hi.y, hi.z), Vector3(hi.x, lo.y, hi.z)]
-				Vector3i(-1, 0, 0): q = [Vector3(lo.x, lo.y, lo.z), Vector3(lo.x, lo.y, hi.z), Vector3(lo.x, hi.y, hi.z), Vector3(lo.x, hi.y, lo.z)]
-				Vector3i(0, 1, 0): q = [Vector3(lo.x, hi.y, lo.z), Vector3(lo.x, hi.y, hi.z), Vector3(hi.x, hi.y, hi.z), Vector3(hi.x, hi.y, lo.z)]
-				Vector3i(0, -1, 0): q = [Vector3(lo.x, lo.y, lo.z), Vector3(hi.x, lo.y, lo.z), Vector3(hi.x, lo.y, hi.z), Vector3(lo.x, lo.y, hi.z)]
-				Vector3i(0, 0, 1): q = [Vector3(lo.x, lo.y, hi.z), Vector3(hi.x, lo.y, hi.z), Vector3(hi.x, hi.y, hi.z), Vector3(lo.x, hi.y, hi.z)]
-				_: q = [Vector3(lo.x, lo.y, lo.z), Vector3(lo.x, hi.y, lo.z), Vector3(hi.x, hi.y, lo.z), Vector3(hi.x, lo.y, lo.z)]
-			# Godot's front faces wind clockwise.
-			for idx in [0, 2, 1, 0, 3, 2]:
-				verts.append(q[idx])
-				normals.append(nrm)
-				colors.append(col)
+	func tri(a: Vector3, b: Vector3, c: Vector3, outward: Vector3, col: Color) -> void:
+		a = a.clamp(-reach, reach)
+		b = b.clamp(-reach, reach)
+		c = c.clamp(-reach, reach)
+		var nrm := (b - a).cross(c - a).normalized()
+		if nrm == Vector3.ZERO:
+			return
+		if nrm.dot(outward) < 0.0:
+			nrm = -nrm
+			var t := b
+			b = c
+			c = t
+		# Godot's front faces wind clockwise.
+		for p: Vector3 in [a, c, b]:
+			verts.append(p)
+			normals.append(nrm)
+			colors.append(col)
+
+	## An uneven eight-sided lump about `at`, longer along `up` by `tall`.
+	func nugget(at: Vector3, r: float, up: Vector3, tall: float, col: Color, rng: RandomNumberGenerator) -> void:
+		var x := up.cross(Vector3.RIGHT if absf(up.x) < 0.8 else Vector3.BACK).normalized().rotated(up, rng.randf() * PI)
+		var z := x.cross(up)
+		var top := at + up * r * tall * rng.randf_range(0.9, 1.2)
+		var low := at - up * r
+		var ring: Array[Vector3] = []
+		for k in 5:
+			var a := TAU * float(k) / 5.0
+			ring.append(at + (x * cos(a) + z * sin(a)) * r * rng.randf_range(0.8, 1.15) + up * r * rng.randf_range(-0.2, 0.35))
+		for k in 5:
+			var b := ring[(k + 1) % 5]
+			var tone := col.lightened(0.12) if k % 2 == 0 else col.darkened(0.12)
+			tri(ring[k], b, top, (ring[k] + b) * 0.5 - at + up * r * 0.4, tone)
+			tri(ring[k], b, low, (ring[k] + b) * 0.5 - at - up * r * 0.4, tone)
+
+	## A block of rock filling the box: broken facets, never past the box, and
+	## touching each side of it.
+	func boulder(size: Vector3, col: Color, salt: float) -> void:
+		var small := minf(size.x, minf(size.y, size.z))
+		var deep := small * 0.17
+		var h := size * 0.5
+		var put := func(p: Vector3) -> Vector3:
+			var o := p.abs()
+			var sides := int(o.x > 0.99) + int(o.y > 0.99) + int(o.z > 0.99)
+			var pull := Vector3(Greeble._rand(p * 3.0 + Vector3.ONE * salt), Greeble._rand(p * 4.0 - Vector3.ONE * salt), Greeble._rand(p * 5.0 + Vector3(salt, 0, 1)))
+			# Edges broken back furthest; the middle of a side hardly at all.
+			pull *= 0.35 if sides < 2 else (0.75 if sides == 2 else 1.25)
+			if sides < 2 and o.x + o.y + o.z < 1.8:
+				pull = Vector3.ZERO
+			return p * h - p.sign() * pull * deep * o
+		for axis in 3:
+			var a := (axis + 1) % 3
+			var b := (axis + 2) % 3
+			var na := clampi(roundi(size[a] / small * 3.0), 4, 8)
+			var nb := clampi(roundi(size[b] / small * 3.0), 4, 8)
+			for side: float in [-1.0, 1.0]:
+				for i in na:
+					for j in nb:
+						var c: Array[Vector3] = []
+						for d: Array in [[0, 0], [1, 0], [1, 1], [0, 1]]:
+							var p := Vector3.ZERO
+							p[axis] = side
+							p[a] = snappedf(-1.0 + 2.0 * float(i + d[0]) / float(na), 0.001)
+							p[b] = snappedf(-1.0 + 2.0 * float(j + d[1]) / float(nb), 0.001)
+							c.append(put.call(p))
+						var out := Vector3.ZERO
+						out[axis] = side
+						var tone := col.lightened(0.05 * Greeble._rand(c[0])) if (i + j) % 2 == 0 else col.darkened(0.12 * Greeble._rand(c[2]))
+						if (i + j) % 2 == 0:
+							tri(c[0], c[1], c[2], out, tone)
+							tri(c[0], c[2], c[3], out, tone)
+						else:
+							tri(c[1], c[2], c[3], out, tone)
+							tri(c[1], c[3], c[0], out, tone)
 
 	func commit() -> ArrayMesh:
 		if verts.is_empty():

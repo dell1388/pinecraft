@@ -956,12 +956,11 @@ func _ready() -> void:
 	pm.friction = 0.9
 	body.physics_material_override = pm
 	add_child(body)
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.roughness = 1.0
-	# Both sides drawn: where a tunnel's end stands proud of a bulging wall,
+	# Both sides are drawn: where a tunnel's end stands proud of a bulging wall,
 	# its outside shows as rock rather than a see-through gap.
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var mat := AssetLook.piece(AssetLook.Piece.STONE)
+	mat.set_shader_parameter(&"screen_colors", true)
+	mat.set_shader_parameter(&"scale", 0.45)
 	for i in rooms.size():
 		_emit(body, mat, _room_mesh(i), "Cavern%d" % i)
 		_dress_room(i)
@@ -1291,6 +1290,7 @@ func _dress_room(ri: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(ri) + 17
 	var g := Greeble.new()
+	g.greys = Greeble.Stuff.STONE
 	var size := maxf(float(room.rx), float(room.rz))
 	var count := int(size * 0.8) + 3
 	var floor_y: float = room.floor
@@ -1450,6 +1450,7 @@ func _dress_tunnel(ti: int) -> void:
 	var t: Dictionary = tunnels[ti]
 	var pts: PackedVector3Array = t.points
 	var g := Greeble.new()
+	g.greys = Greeble.Stuff.STONE
 	var r: float = t.radius
 	var k := 6
 	while k < pts.size() - 6:
