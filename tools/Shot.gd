@@ -17,6 +17,9 @@ func _ready() -> void:
 	add_child(world)
 	for i in 30:
 		await get_tree().process_frame
+	# Hidden away, it must not wait on a screen that never asks for a frame.
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 0
 	var shot: String = args.get("shot", "home")
 	await call("shot_" + shot)
 	get_tree().quit()
@@ -1560,9 +1563,6 @@ func shot_ingame() -> void:
 ## Heat, cold, hunger and rough country: the cab view, the desert, a rest in
 ## the sun, and the grocery.
 func shot_survival() -> void:
-	# Hidden away, it must not wait on a screen that never asks for a frame.
-	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
-	Engine.max_fps = 0
 	var land := world.terrain
 	var spot := Vector3.INF
 	for ring in range(300, 2600, 40):
