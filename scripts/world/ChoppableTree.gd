@@ -155,11 +155,12 @@ static func stand_in(kind: Dictionary) -> Mesh:
 	var look := TreeLooks.look(String(kind.get("name", "")), style, bark == DEAD_BARK)
 	var parts: Array = []
 	var top := r * float(kind.taper)
+	TreeLooks.prepare(look, _tuft_place(look, style, Vector3.ZERO, Vector3.RIGHT, 1.0, 0.1, 1.0, 0.0, h)[0])
 	parts.append([TreeLooks.trunk(r, top, h, look.bark, false)[1], Transform3D(Basis(), Vector3(0, h * 0.5, 0)), leaf])
 	if look.crown != &"":
 		parts.append([TreeLooks.far_of(TreeLooks.piece(look.crown), TreeLooks.LOW),
 			_crown_place(look, h, r, top, float(kind.crown[0])), leaf])
-	if look.crown != &"conifer" and look.crown != &"conifer_snow":
+	if not TreeLooks.is_cone(look):
 		var n := int(kind.branches[0])
 		var tufts := mini(n, 7 if look.crown == &"" else 3)
 		for k in tufts:
@@ -190,10 +191,10 @@ static func _bark_of(item: StringName, own: Color) -> Color:
 ## Where a crown goes, and how big, on a trunk `h` tall.
 static func _crown_place(look: Dictionary, h: float, r: float, top: float, spread: float) -> Transform3D:
 	var wide := float(look.get("wide", 1.0))
+	if TreeLooks.is_cone(look):
+		var low := h * float(look.from)
+		return Transform3D(Basis.from_scale(Vector3(wide * h, h * 1.20 - low, wide * h)), Vector3(0, low, 0))
 	match look.crown:
-		&"conifer", &"conifer_snow":
-			var low := h * float(look.from)
-			return Transform3D(Basis.from_scale(Vector3(wide * h, h * 1.20 - low, wide * h)), Vector3(0, low, 0))
 		&"palm":
 			var reach := maxf(r * spread, 2.4)
 			return Transform3D(Basis.from_scale(Vector3.ONE * reach), Vector3(0, h, 0))
@@ -211,14 +212,15 @@ static func _tuft_place(look: Dictionary, style: StringName, base: Vector3, dir:
 	var tip := base + dir * length
 	if style == &"bare":
 		return [&"twigs", Transform3D(_basis_from_up(dir) * Basis.from_scale(Vector3.ONE * maxf(length * 0.9, 0.5)), tip)]
-	if look.crown == &"conifer" or look.crown == &"conifer_snow":
+	if TreeLooks.is_cone(look):
 		# A bough like those round it, only a little longer.
 		var low := h * float(look.from)
-		var reach := float(look.wide) * h * TreeLooks.conifer_reach(clampf((base.y - low) / (h * 1.20 - low), 0.0, 1.0)) * 1.12
+		var reach := float(look.wide) * h * TreeLooks.reach(look.crown, clampf((base.y - low) / (h * 1.20 - low), 0.0, 1.0)) * 1.12
 		var out := Vector3(dir.x, -0.05, dir.z).normalized()
-		return [&"bough", Transform3D(_basis_from_up(out) * Basis.from_scale(Vector3.ONE * maxf(reach, length * 1.05)), base)]
+		var across := out.cross(Vector3.UP).normalized()
+		return [&"bough", Transform3D(Basis(across, out, across.cross(out)) * Basis.from_scale(Vector3.ONE * maxf(reach, length * 1.05)), base)]
 	var rad := maxf(radius * foliage * 0.85, length * 0.5) * float(look.get("tuft", 1.0))
-	return [&"drape" if look.crown == &"weeping" else &"clump",
+	return [look.get("hang", &"drape" if look.crown == &"weeping" else &"clump"),
 		Transform3D(Basis(Vector3.UP, turn) * Basis.from_scale(Vector3(rad, rad * float(look.get("flat", 0.9)), rad)), tip + dir * rad * 0.15)]
 
 ## The crown of this tree as it is drawn from a way off (leaves only), in
