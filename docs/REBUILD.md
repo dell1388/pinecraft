@@ -73,6 +73,13 @@ of 53 kg logs moved them up to 0.22 m.
 - More points of interest: abandoned mine camp, desert oasis, snowy ranger
   station, collapsed bridge, buried caravan, summit shrine, smugglers' dock,
   star crater dig. The list is **(proposed)**, wanting more of them is **(owner)**.
+- The owner likes the points of interest as drawn, and wants a little more work to
+  make each one **sit well in its surroundings**. **(owner)** In practice
+  **(proposed)**: ground cut or filled to meet every wall, so nothing floats or
+  stands on a flat pad; a worn path that joins the nearest road; ground colour that
+  blends out over several metres; the biome's own trees, rocks and grass coming
+  right up to it and thinning toward the trodden parts; clutter that says what
+  happened there; built of what is found nearby; placed to be glimpsed from the road.
 - Valuable wood is behind hard driving **(owner)**, several different kinds:
   a narrow path of roots that needs care and limits how many trailers you can
   bring; a climb with rocks rolling down the cliff; more in that spirit.
@@ -94,15 +101,19 @@ of 53 kg logs moved them up to 0.22 m.
 
 ## The look
 
-Look 3, the golden frontier: every model completely redesigned, at roughly the
-detail of Age of Empires III. **(owner)** In practice:
+Every car and every other asset is redesigned with new models. **(owner)** What we
+take from Age of Empires III is its **colours and its graphical fidelity**, not its
+style, its period or its shapes. **(owner)**
 
-- Every car and every other asset is redesigned, at roughly the graphical fidelity
-  and the same kind of vibe as Age of Empires. **(owner)** New models throughout,
-  not the old ones recoloured or filtered.
-- Low golden sun, blue sky behind it, warm haze. Timber, brass, canvas, rubble
-  stone, wrought iron. Textured surfaces with worn edges, not flat colours.
-- Trucks are 1930s haulers: round wings, spoked wheels, brass radiator, stake bed.
+- Vehicles look like the 1970s. **(owner)** Square steel bodies, two-tone paint,
+  chrome bumpers and grilles, steel wheels, vinyl benches. The pickup is the
+  pattern for the rest. No spoked wheels, brass lamps or running boards: that was
+  the lead's misreading, and the earlier truck pictures are out of date.
+- Tools, machines, signs, shops and clothes match a 1970s backwoods logging country:
+  painted steel, corrugated roofs, plywood, hand-painted signs. Timber cabins still
+  fit; banners, castles and frontier brass do not. **(proposed)**
+- Colour: warm low sun, blue sky, rich saturated greens, ochres and reds, warm
+  haze. Textured surfaces with worn edges, not flat colours.
 - Models are built by Blender scripts kept in `assets/models/source/`.
 - Triangle budgets **(proposed)**: truck 25k, building 20k, person 15k, tree 2k,
   small prop 1.5k, each with a cheaper far version where many are drawn.
