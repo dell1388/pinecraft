@@ -2762,7 +2762,10 @@ func test_ramp_loads_truck() -> void:
 	world.add_child(ramp)
 	await step(3)
 	for i in 3:
-		spawn(&"lumber_pine", ramp.global_position + Vector3(0, 0.6, length * 0.5 - 0.8))
+		# Laid on the slope, as a belt hands it over: dropped flat on the foot of
+		# the ramp, a plank tips off the side or not by a hair.
+		var plank := spawn(&"lumber_pine", ramp.global_position + Vector3(0, 0.6, length * 0.5 - 0.8))
+		plank.global_transform = Transform3D(Basis(Vector3.RIGHT, atan(0.5)), ramp.global_position + Vector3(0, 0.75, length * 0.5 - 1.3))
 		await step(50)
 	await step(60 * 8)
 	check(truck.cargo_count() >= 3, "the ramp loaded %d of 3 pieces into the truck" % truck.cargo_count())
