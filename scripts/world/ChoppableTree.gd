@@ -132,199 +132,94 @@ var trunk_cut_height: float = 0.0
 var _trunk_mesh: MeshInstance3D
 var _flare_mesh: MeshInstance3D
 var _crown: MeshInstance3D
-var _marks: Array[MeshInstance3D] = []
+## This kind's look (TreeLooks.KINDS), and the height it grew to.
+var _look: Dictionary = {}
+var _grown: float = 0.0
+var _leaf_tint: Color
+var _bark_tint: Color
 
-## The leaf clumps, fronds and root flare, made in Blender
-## (assets/models/source/trees.blend): low-poly pieces with the light and shade
-## painted into their vertex colours, tinted per tree. Leaves carry no
-## collider, so they are only ever the look; the wood is still cut as before.
-const PIECES := "res://assets/models/trees.glb"
-static var _piece_meshes: Dictionary = {}
-static var _pieces_loaded: bool = false
+## Past NEAR_RANGE a tree is drawn from lighter versions of its shapes.
+const NEAR_RANGE := 40.0
 
-static func piece(piece_name: String) -> Mesh:
-	if not _pieces_loaded:
-		_pieces_loaded = true
-		var scene := load(PIECES) as PackedScene
-		if scene != null:
-			var root := scene.instantiate()
-			for n in root.find_children("*", "MeshInstance3D", true, false):
-				var near := _brightened((n as MeshInstance3D).mesh, String(n.name) != "RootFlare")
-				_piece_meshes[String(n.name)] = near
-				_shared[near] = true
-				var far := _far_piece(String(n.name))
-				if far != null and near != null:
-					# The light version fills the same box as the full one, or
-					# the crowns shrink to two-fifths of their size past
-					# NEAR_RANGE and the trees go lollipop.
-					far = _fitted(far, near.get_aabb())
-					_far_of[near] = far
-					_shared[far] = true
-			root.free()
-	return _piece_meshes.get(piece_name, null)
-
-## Past NEAR_RANGE a tree is drawn from these instead: the same shapes in a
-## fraction of the triangles (a leaf clump is 20, not 400).
-static var _far_of: Dictionary = {}
-## Every shared piece mesh, near and far (see _gather).
-static var _shared: Dictionary = {}
-const NEAR_RANGE := 35.0
-
-static func _far_piece(piece_name: String) -> Mesh:
-	match piece_name:
-		"LeafClump", "CanopyClump", "BlossomClump":
-			return _far_lump()
-		"ConiferTier":
-			return _far_tiers([[1.0, 0.0, 1.0]])
-		"ConiferStack":
-			return _far_tiers([[1.0, 0.0, 0.5], [0.72, 0.3, 0.42], [0.45, 0.56, 0.34], [0.22, 0.78, 0.22]])
-	return null
-
-## `mesh` stretched and moved to fill `box` exactly.
-static func _fitted(mesh: Mesh, box: AABB) -> Mesh:
-	var own := mesh.get_aabb()
-	if own.size.x <= 0.0 or own.size.y <= 0.0 or own.size.z <= 0.0:
-		return mesh
-	var sc := box.size / own.size
-	var arrays := mesh.surface_get_arrays(0)
-	var v: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-	for i in v.size():
-		v[i] = box.position + (v[i] - own.position) * sc
-	arrays[Mesh.ARRAY_VERTEX] = v
-	# Normals go the other way under a stretch.
-	var nrm: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
-	for i in nrm.size():
-		nrm[i] = (nrm[i] / sc).normalized()
-	arrays[Mesh.ARRAY_NORMAL] = nrm
-	var out := ArrayMesh.new()
-	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	return out
-
-## Three icosahedron lumps filling the -1..1 box, lighter on top: the near
-## clump's outline in 60 triangles.
-static func _far_lump() -> Mesh:
-	var t := (1.0 + sqrt(5.0)) / 2.0
-	var v: Array[Vector3] = [Vector3(-1, t, 0), Vector3(1, t, 0), Vector3(-1, -t, 0), Vector3(1, -t, 0),
-		Vector3(0, -1, t), Vector3(0, 1, t), Vector3(0, -1, -t), Vector3(0, 1, -t),
-		Vector3(t, 0, -1), Vector3(t, 0, 1), Vector3(-t, 0, -1), Vector3(-t, 0, 1)]
-	var faces := [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2],
-		[10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11],
-		[6, 2, 10], [8, 6, 7], [9, 8, 1]]
-	# Five lobes of different sizes, so the outline is a clump of leaves and
-	# not one smooth bun.
-	var lobes := [[Vector3(0, 0.12, 0), 0.62], [Vector3(0.48, -0.18, 0.22), 0.46], [Vector3(-0.44, -0.12, -0.3), 0.48],
-		[Vector3(0.1, -0.22, -0.5), 0.40], [Vector3(-0.2, 0.42, 0.28), 0.40]]
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for lobe in lobes:
-		for f in faces:
-			for k in [0, 2, 1]:
-				var p: Vector3 = (v[f[k]] / Vector3(v[f[k]]).length()) * float(lobe[1]) + (lobe[0] as Vector3)
-				var b := 0.62 + 0.38 * clampf(p.y * 0.5 + 0.5, 0.0, 1.0)
-				st.set_color(Color(b, b, b, 0.0))
-				st.add_vertex(p)
-	st.generate_normals()
-	return st.commit()
-
-## A conifer's tiers as eight-sided skirts: [radius, bottom, height] each.
-static func _far_tiers(tiers: Array) -> Mesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for tier in tiers:
-		var r := float(tier[0])
-		var y0 := float(tier[1])
-		var h := float(tier[2])
-		var apex := Vector3(0, y0 + h, 0)
-		var under := Vector3(0, y0 + 0.22 * h, 0)
-		for i in 8:
-			var a0 := TAU * float(i) / 8.0
-			var a1 := TAU * float(i + 1) / 8.0
-			var p0 := Vector3(cos(a0) * r, y0 - 0.05 * h, sin(a0) * r)
-			var p1 := Vector3(cos(a1) * r, y0 - 0.05 * h, sin(a1) * r)
-			for q in [[p0, 0.8], [apex, 1.0], [p1, 0.8], [p1, 0.62], [under, 0.62], [p0, 0.62]]:
-				st.set_color(Color(q[1], q[1], q[1], 0.0))
-				st.add_vertex(q[0])
-	st.generate_normals()
-	return st.commit()
-
-## A species' stand-in for the far distance (see ResourceField.impostor): a
-## trunk and a crown the shape of the real tree's - for a broadleaf a cluster
-## of leaf lumps round a middle one, for a conifer its stacked tiers, for a
-## palm its fronds - shaded lighter on top, in the tree's own colours (the
-## same way round as a built tree's, so near and far match). About a hundred
-## and twenty triangles.
+## A species' stand-in for the far distance (see ResourceField.impostor): the
+## light versions of the very shapes its trees are built from, on a tree of the
+## middle size, so near and far match. It casts the near trees' shadows too.
 static func stand_in(kind: Dictionary) -> Mesh:
 	var h := (float(kind.height[0]) + float(kind.height[1])) * 0.5
 	var r := (float(kind.radius[0]) + float(kind.radius[1])) * 0.5
-	var bark: Color = kind.get("bark", Color(0, 0, 0, 0))
-	if bark.a <= 0.0:
-		bark = Color(0.40, 0.28, 0.18)
+	var bark := _bark_of(kind.get("item", &""), kind.get("bark", Color(0, 0, 0, 0)))
 	var leaf: Color = kind.leaf
 	var accent: Color = kind.get("accent", Color(0, 0, 0, 0))
-	var start := float(kind.start)
 	var style: StringName = kind.get("style", &"cone")
-	var crown := maxf(float(kind.crown[0]) * 0.45, float(kind.foliage) * 0.22)
-	crown = clampf(crown, r * 2.0, 5.0)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash(String(kind.get("name", "tree")))
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var trunk_h := h * (start if style != &"bare" else 1.0)
-	if style == &"ball" or style == &"canopy" or style == &"puff":
-		trunk_h = maxf(h * start + crown * 0.62, h - crown * 0.9) - crown * 0.2
-	_stand_trunk(st, r, r * float(kind.taper), trunk_h, bark)
-	match style:
-		&"bare":
-			pass
-		&"ball", &"canopy", &"puff":
-			# Its top about at the tree's height, however low it branches.
-			var mid := maxf(h * start + crown * 0.62, h - crown * 0.9)
-			var flat := 0.8 if style == &"canopy" else 1.0
-			# The middle, then a ring round it, then one on top.
-			_stand_lump(st, Vector3(0, mid, 0), crown * 0.66, flat, leaf, rng)
-			var ring := 5
-			var turn := rng.randf() * TAU
-			for k in ring:
-				var a := turn + TAU * float(k) / float(ring) + rng.randf_range(-0.3, 0.3)
-				var out := crown * rng.randf_range(0.5, 0.62)
-				var tint := leaf.lightened(rng.randf_range(0.0, 0.08)) if k % 2 == 0 else leaf.darkened(rng.randf_range(0.0, 0.06))
-				if accent.a > 0.0 and k % 3 == 1:
-					tint = accent
-				_stand_lump(st, Vector3(cos(a) * out, mid + crown * rng.randf_range(-0.28, 0.16), sin(a) * out),
-					crown * rng.randf_range(0.4, 0.5), flat, tint, rng)
-			_stand_lump(st, Vector3(rng.randf_range(-0.2, 0.2) * crown, mid + crown * 0.5 * flat, rng.randf_range(-0.2, 0.2) * crown),
-				crown * 0.44, flat, leaf.lightened(0.05), rng)
-		&"palm":
-			var top := Vector3(0, h - 0.2, 0)
-			for k in 7:
-				var a := TAU * float(k) / 7.0 + rng.randf_range(-0.2, 0.2)
-				var dir := Vector3(cos(a), 0, sin(a))
-				var side := Vector3(-dir.z, 0, dir.x)
-				var reach := maxf(crown, 2.2)
-				var tip := top + dir * reach + Vector3(0, -reach * 0.45, 0)
-				var knee := top + dir * reach * 0.5 + Vector3(0, reach * 0.08, 0)
-				for tri in [[top, knee + side * 0.45, knee - side * 0.45], [knee - side * 0.45, knee + side * 0.45, tip]]:
-					for q in tri:
-						st.set_color(Color(leaf.r, leaf.g, leaf.b, 0.0))
-						st.add_vertex(q)
-					for q in [tri[0], tri[2], tri[1]]:
-						st.set_color(Color(leaf.r * 0.7, leaf.g * 0.7, leaf.b * 0.7, 0.0))
-						st.add_vertex(q)
-		_:
-			# A conifer's tiers, stacked up the trunk to the top.
-			var y0 := h * start * 0.75
-			var span := h * 1.04 - y0
-			var tiers := 4
-			for k in tiers:
-				var f := float(k) / float(tiers)
-				var rad := crown * 0.8 * (1.0 - f * 0.72)
-				var bottom := y0 + span * f * 0.82
-				var tall := span * (0.42 - f * 0.05)
-				_stand_tier(st, rad, bottom, tall, leaf.darkened(0.04 * float(tiers - k)), rng)
-	st.generate_normals()
-	var mesh := st.commit()
+	var glow := float(kind.get("glow", 0.0))
+	var look := TreeLooks.look(String(kind.get("name", "")), style, bark == DEAD_BARK)
+	var parts: Array = []
+	var top := r * float(kind.taper)
+	parts.append([TreeLooks.trunk(r, top, h, look.bark, false)[1], Transform3D(Basis(), Vector3(0, h * 0.5, 0)), leaf])
+	if look.crown != &"":
+		parts.append([TreeLooks.far_of(TreeLooks.piece(look.crown)),
+			_crown_place(look, h, r, top, float(kind.crown[0])), leaf])
+	if look.crown != &"conifer" and look.crown != &"conifer_snow":
+		var n := int(kind.branches[0])
+		var tufts := mini(n, 7 if look.crown == &"" else (3 if look.crown == &"weeping" else 5))
+		for k in tufts:
+			var t := lerpf(float(kind.start), 0.98, float(k) / maxf(1.0, tufts - 1.0))
+			var pitch := (float(kind.pitch[0]) + float(kind.pitch[1])) * 0.5
+			var a := k * 2.4
+			var dir := Vector3(cos(a) * sin(pitch), cos(pitch), sin(a) * sin(pitch))
+			var l := h * (float(kind.length[0]) + float(kind.length[1])) * 0.5
+			var br := lerpf(r, top, t) * 0.42
+			var base := Vector3(0, h * t, 0)
+			parts.append([TreeLooks.branch(br, br * 0.7, l, k, false)[1], Transform3D(_basis_from_up(dir), base + dir * l * 0.5), leaf])
+			var place := _tuft_place(look, style, base, dir, l, br, float(kind.foliage), 0.0, h)
+			parts.append([TreeLooks.far_of(TreeLooks.piece(place[0])), place[1], accent if accent.a > 0.0 and k % 3 == 1 else leaf])
+	var made := _new_arrays()
+	for part: Array in parts:
+		_add_shape(made, part[0], part[1], part[2], bark, look, glow)
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, made)
 	mesh.surface_set_material(0, plain_material())
 	return mesh
+
+static func _bark_of(item: StringName, own: Color) -> Color:
+	if own.a > 0.0:
+		return own
+	var def := GameData.item(item)
+	return def.color if def != null else Color(0.42, 0.29, 0.17)
+
+## Where a crown goes, and how big, on a trunk `h` tall.
+static func _crown_place(look: Dictionary, h: float, r: float, top: float, spread: float) -> Transform3D:
+	var wide := float(look.get("wide", 1.0))
+	match look.crown:
+		&"conifer", &"conifer_snow":
+			var low := h * float(look.from)
+			return Transform3D(Basis.from_scale(Vector3(wide * h, h * 1.20 - low, wide * h)), Vector3(0, low, 0))
+		&"palm":
+			var reach := maxf(r * spread, 2.4)
+			return Transform3D(Basis.from_scale(Vector3.ONE * reach), Vector3(0, h, 0))
+		&"cap":
+			return Transform3D(Basis.from_scale(Vector3.ONE * r * spread), Vector3(0, h, 0))
+		&"splinter":
+			return Transform3D(Basis.from_scale(Vector3.ONE * top), Vector3(0, h, 0))
+	var across := maxf(r * spread * 0.85 * wide, top * 2.2)
+	return Transform3D(Basis.from_scale(Vector3(across, across * float(look.get("flat", 1.0)), across)), Vector3(0, h - across * 0.12, 0))
+
+## What hangs on a branch, and where: [shape, place]. Always on the branch: a
+## clump of leaves is centred on its tip and at least half as big as it is long.
+static func _tuft_place(look: Dictionary, style: StringName, base: Vector3, dir: Vector3, length: float,
+		radius: float, foliage: float, turn: float, h: float) -> Array:
+	var tip := base + dir * length
+	if style == &"bare":
+		return [&"twigs", Transform3D(_basis_from_up(dir) * Basis.from_scale(Vector3.ONE * maxf(length * 0.9, 0.5)), tip)]
+	if look.crown == &"conifer" or look.crown == &"conifer_snow":
+		# A bough like those round it, only a little longer.
+		var low := h * float(look.from)
+		var reach := float(look.wide) * h * TreeLooks.conifer_reach(clampf((base.y - low) / (h * 1.20 - low), 0.0, 1.0)) * 1.12
+		var out := Vector3(dir.x, -0.05, dir.z).normalized()
+		return [&"bough", Transform3D(_basis_from_up(out) * Basis.from_scale(Vector3.ONE * reach), base)]
+	var rad := maxf(radius * foliage * 0.85, length * 0.5) * float(look.get("tuft", 1.0))
+	return [&"drape" if look.crown == &"weeping" else &"clump",
+		Transform3D(Basis(Vector3.UP, turn) * Basis.from_scale(Vector3(rad, rad * float(look.get("flat", 0.9)), rad)), tip + dir * rad * 0.15)]
 
 ## The crown of this tree as it is drawn from a way off (leaves only), in
 ## its own space, or an empty box when there is none yet.
@@ -384,74 +279,6 @@ static func refit_crown(stand: Mesh, crown: AABB) -> Mesh:
 	out.surface_set_material(0, stand.surface_get_material(0))
 	return out
 
-static func _stand_trunk(st: SurfaceTool, r0: float, r1: float, tall: float, bark: Color) -> void:
-	var sides := 6
-	for i in sides:
-		var a0 := TAU * float(i) / float(sides)
-		var a1 := TAU * float(i + 1) / float(sides)
-		var p0 := Vector3(cos(a0) * r0, 0, sin(a0) * r0)
-		var p1 := Vector3(cos(a1) * r0, 0, sin(a1) * r0)
-		var q0 := Vector3(cos(a0) * r1, tall, sin(a0) * r1)
-		var q1 := Vector3(cos(a1) * r1, tall, sin(a1) * r1)
-		for q in [p0, q0, p1, p1, q0, q1]:
-			var b := 0.75 + 0.25 * clampf(q.y / maxf(tall, 0.01), 0.0, 1.0)
-			st.set_color(Color(bark.r * b, bark.g * b, bark.b * b, 1.0))
-			st.add_vertex(q)
-
-## One lump of leaves: an icosahedron, a little uneven, lighter on top.
-static func _stand_lump(st: SurfaceTool, at: Vector3, rad: float, flat: float, col: Color, rng: RandomNumberGenerator) -> void:
-	var t := (1.0 + sqrt(5.0)) / 2.0
-	var v: Array[Vector3] = [Vector3(-1, t, 0), Vector3(1, t, 0), Vector3(-1, -t, 0), Vector3(1, -t, 0),
-		Vector3(0, -1, t), Vector3(0, 1, t), Vector3(0, -1, -t), Vector3(0, 1, -t),
-		Vector3(t, 0, -1), Vector3(t, 0, 1), Vector3(-t, 0, -1), Vector3(-t, 0, 1)]
-	var faces := [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2],
-		[10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11],
-		[6, 2, 10], [8, 6, 7], [9, 8, 1]]
-	var spin := Basis(Vector3.UP, rng.randf() * TAU)
-	var pts: Array[Vector3] = []
-	for p in v:
-		var u := p.normalized() * rng.randf_range(0.88, 1.1)
-		pts.append(at + spin * Vector3(u.x * rad, u.y * rad * 0.82 * flat, u.z * rad))
-	for f in faces:
-		for k in [0, 2, 1]:
-			var p: Vector3 = pts[f[k]]
-			var b := 0.62 + 0.38 * clampf((p.y - at.y) / (rad * 1.6) + 0.5, 0.0, 1.0)
-			st.set_color(Color(col.r * b, col.g * b, col.b * b, 0.0))
-			st.add_vertex(p)
-
-## One tier of a conifer: an eight-sided skirt with a shaded underside.
-static func _stand_tier(st: SurfaceTool, rad: float, bottom: float, tall: float, col: Color, rng: RandomNumberGenerator) -> void:
-	var apex := Vector3(0, bottom + tall, 0)
-	var under := Vector3(0, bottom + 0.22 * tall, 0)
-	var turn := rng.randf() * TAU
-	for i in 8:
-		var a0 := turn + TAU * float(i) / 8.0
-		var a1 := turn + TAU * float(i + 1) / 8.0
-		var r0 := rad * rng.randf_range(0.9, 1.08)
-		var p0 := Vector3(cos(a0) * r0, bottom, sin(a0) * r0)
-		var p1 := Vector3(cos(a1) * rad, bottom, sin(a1) * rad)
-		for q in [[p0, 0.8], [apex, 1.0], [p1, 0.8], [p1, 0.6], [under, 0.6], [p0, 0.6]]:
-			st.set_color(Color(col.r * q[1], col.g * q[1], col.b * q[1], 0.0))
-			st.add_vertex(q[0])
-
-## The shade painted into a piece, as a gentle 0.62..1 multiplier on the tint
-## (the file keeps it in linear light, which reads far too dark on its own).
-## Leaves are marked with alpha 0 (bark keeps 1), for the foliage shader: it
-## flutters and dapples leaves, not wood. Nothing else looks at the alpha.
-static func _brightened(mesh: Mesh, leaf: bool = false) -> Mesh:
-	if mesh == null or mesh.get_surface_count() == 0:
-		return mesh
-	var arrays := mesh.surface_get_arrays(0)
-	var c: PackedColorArray = arrays[Mesh.ARRAY_COLOR] if arrays[Mesh.ARRAY_COLOR] != null else PackedColorArray()
-	if c.is_empty():
-		return mesh
-	for i in c.size():
-		var b := 0.62 + 0.38 * pow(clampf(c[i].r, 0.0, 1.0), 1.0 / 2.2)
-		c[i] = Color(b, b, b, 0.0 if leaf else 1.0)
-	arrays[Mesh.ARRAY_COLOR] = c
-	var out := ArrayMesh.new()
-	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	return out
 var _trunk_shape: CollisionShape3D
 ## While nobody has touched it, the whole tree is drawn as this one mesh -
 ## every part's shape and colour baked together - instead of a dozen and a
@@ -463,6 +290,8 @@ var _hidden_parts: Array[MeshInstance3D] = []
 ## batched with the rest of its tile: the merged tree then casts none of its own.
 var field_shadows: bool = false
 var _standing: bool = true
+## Its parts are drawn one by one.
+var _unmerged: bool = false
 var _rng := RandomNumberGenerator.new()
 ## Set by the first blow. A field only ever retires trees nobody has started on.
 var touched: bool = false
@@ -515,32 +344,25 @@ func _branch_along(index: int, world_point: Vector3) -> float:
 # --- Construction ----------------------------------------------------------
 
 func _build() -> void:
-	var wood_def := GameData.item(wood_item)
-	var bark: Color = wood_def.color if wood_def != null else Color(0.42, 0.29, 0.17)
-	if bark_color.a > 0.0:
-		bark = bark_color
+	_bark_tint = _bark_of(wood_item, bark_color)
 	# A little variation per tree, so a stand is not one colour repeated.
-	var leaf := leaf_color.lightened(_rng.randf_range(0.0, 0.10)) \
-		if _rng.randf() > 0.5 else leaf_color.darkened(_rng.randf_range(0.0, 0.10))
+	var vary := _rng.randi_range(-2, 2)
+	_leaf_tint = leaf_color.lightened(vary * 0.05) if vary > 0 else leaf_color.darkened(-vary * 0.05)
+	_look = TreeLooks.look(species, foliage_style, dead)
+	_grown = trunk_height
 
 	_trunk_shape = CollisionShape3D.new()
 	_trunk_shape.shape = CylinderShape3D.new()
 	add_child(_trunk_shape)
 
-	# The foot of the trunk, with buttress roots, turned a random way.
-	_flare_mesh = _add_piece("RootFlare", Transform3D(
-		Basis(Vector3.UP, _rng.randf_range(0.0, TAU)) * Basis.from_scale(Vector3(trunk_radius, maxf(0.45, trunk_radius * 1.3), trunk_radius)),
-		Vector3.ZERO), bark.darkened(0.12))
-	if _flare_mesh == null:
-		_flare_mesh = _add_cylinder(trunk_radius * 1.45, trunk_radius * 1.02, 0.5,
-			Transform3D(Basis(), Vector3(0, 0.25, 0)), bark.darkened(0.15))
-	_trunk_mesh = _add_cylinder(trunk_radius, trunk_radius * trunk_taper, trunk_height,
-		Transform3D(Basis(), Vector3(0, trunk_height * 0.5, 0)), bark)
-	if bark_marks:
-		_add_marks()
-	if crown_spread > 0.01 and foliage_style != &"bare":
-		_crown = _add_foliage(trunk_radius * crown_spread, trunk_height * crown_height,
-			Transform3D(Basis(), Vector3(0, _crown_y(), 0)), leaf.darkened(0.05), true)
+	# The foot of the trunk, turned a random way.
+	_flare_mesh = _add_shape_node(TreeLooks.piece(_look.get("roots", &"roots"), _rng.randi()), Transform3D(
+		Basis(Vector3.UP, _rng.randf_range(0.0, TAU)) * Basis.from_scale(Vector3.ONE * trunk_radius * float(_look.get("rooted", 1.0)) + Vector3(1, 0, 1) * trunk_radius * (1.0 - float(_look.get("rooted", 1.0))) * 0.6), Vector3.ZERO), _leaf_tint)
+	_trunk_mesh = _add_shape_node(null, Transform3D(), _leaf_tint)
+	if _look.crown != &"":
+		var place := _crown_place(_look, trunk_height, trunk_radius, trunk_radius * trunk_taper, crown_spread)
+		place.basis = Basis(Vector3.UP, _rng.randf_range(0.0, TAU)) * place.basis
+		_crown = _add_shape_node(TreeLooks.piece(_look.crown, _rng.randi()), place, _leaf_tint)
 
 	for i in branch_count:
 		var span: float = maxf(0.05, 0.98 - branch_start)
@@ -553,20 +375,15 @@ func _build() -> void:
 		var dir := Vector3(cos(yaw) * sin(pitch), cos(pitch), sin(yaw) * sin(pitch)).normalized()
 		var base := Vector3(0, height, 0)
 		var basis := _basis_from_up(dir)
-		var mesh := _add_cylinder(radius, radius * 0.7, length,
-			Transform3D(basis, base + dir * length * 0.5), bark.lightened(0.05))
-		var tint := leaf
+		var shapes := TreeLooks.branch(radius, radius * 0.7, length, i + int(yaw * 10.0), false)
+		var mesh := _add_shape_node(shapes[0], Transform3D(basis, base + dir * length * 0.5), _leaf_tint, shapes[1])
+		var tint := _leaf_tint
 		if leaf_accent.a > 0.0 and _rng.randf() < 0.45:
 			tint = leaf_accent
 		var foliage: MeshInstance3D = null
-		if foliage_style == &"cone" and piece("ConiferTier") != null:
-			# A conifer's bough: a drooping tier hung level off the branch,
-			# close in to the trunk, so the tree reads as layers of needles.
-			foliage = _add_foliage(radius * foliage_spread * 1.7, length * 1.1,
-				Transform3D(Basis(), base + dir * length * 0.55 - Vector3(0, length * 0.3, 0)), tint, false)
-		elif foliage_style != &"bare" and foliage_style != &"palm":
-			foliage = _add_foliage(radius * foliage_spread, length * 1.25,
-				Transform3D(Basis(), base + dir * (length + length * 0.35)), tint, false)
+		if foliage_style != &"palm" and foliage_style != &"cap":
+			var place := _tuft_place(_look, foliage_style, base, dir, length, radius, foliage_spread, yaw, trunk_height)
+			foliage = _add_shape_node(TreeLooks.piece(place[0], _rng.randi()), place[1], tint)
 		# Each branch gets its own collider, so the aim ray can say which one
 		# the player is standing under.
 		var shape := CollisionShape3D.new()
@@ -585,84 +402,38 @@ func _build() -> void:
 ## Rebuilds the trunk mesh and collider from the current height, after a cut has
 ## shortened the tree.
 func _refresh_trunk() -> void:
-	var cm := _trunk_mesh.mesh as CylinderMesh
-	cm.bottom_radius = trunk_radius
-	cm.top_radius = trunk_radius * trunk_taper
-	cm.height = trunk_height
+	var shapes := TreeLooks.trunk(trunk_radius, trunk_radius * trunk_taper, trunk_height, _look.bark, _topped())
+	_set_shape(_trunk_mesh, shapes[0], shapes[1])
 	_trunk_mesh.position = Vector3(0, trunk_height * 0.5, 0)
 	var cyl := _trunk_shape.shape as CylinderShape3D
 	cyl.radius = trunk_radius
 	cyl.height = trunk_height
 	_trunk_shape.position = Vector3(0, trunk_height * 0.5, 0)
+	_show_crown()
+
+## Has the top come off?
+func _topped() -> bool:
+	return trunk_height < _grown - 0.05
+
+## The crown goes with the top of the tree, or with its last branch.
+func _show_crown() -> void:
 	if _crown != null and is_instance_valid(_crown):
-		_crown.visible = _standing and (not branches.is_empty() or foliage_style == &"palm" \
-			or foliage_style == &"cap")
-		_crown.position = Vector3(0, _crown_y(), 0)
-	for m in _marks:
-		m.visible = m.position.y < trunk_height - 0.1
+		_crown.visible = _standing and not _topped() \
+			and (not branches.is_empty() or _look.crown in [&"palm", &"cap", &"splinter"])
 
-## Where the crown sits: a conifer's stack of tiers comes down over the top of
-## the trunk; anything else sits on top of it.
-func _crown_y() -> float:
-	if foliage_style == &"cone" and piece("ConiferStack") != null:
-		return trunk_height * (1.04 - crown_height * 0.92)
-	return trunk_height * 1.02
-
-## A birch's dark marks: short black dashes round the white bark.
-func _add_marks() -> void:
-	var dash := BoxMesh.new()
-	dash.size = Vector3.ONE
-	for k in int(clampf(trunk_height * 1.6, 6.0, 18.0)):
-		var y := _rng.randf_range(0.6, trunk_height * 0.92)
-		var a := _rng.randf_range(0.0, TAU)
-		var r := radius_at(y)
-		var mi := MeshInstance3D.new()
-		mi.mesh = dash
-		mi.transform = Transform3D(Basis(Vector3.UP, -a) * Basis.from_scale(Vector3(0.05, _rng.randf_range(0.05, 0.11), r * _rng.randf_range(0.9, 1.3))),
-			Vector3(cos(a) * r, y, sin(a) * r))
-		mi.material_override = _mat(Color(0.12, 0.11, 0.10))
-		mi.visibility_range_end = VIEW_RANGE * 0.5
-		add_child(mi)
-		_marks.append(mi)
-
-static var _merged_material: StandardMaterial3D
-static var _foliage_material: ShaderMaterial
-## The Shaders setting: merged trees and the far stand-ins drawn with the
-## foliage shader (swaying, leafy, lit through) rather than flat colour.
+## The Shaders setting: trees swaying, lit through and with their bark in
+## relief, or the same trees still and plain.
 static var fancy: bool = true
 
-## The plain material for a merged tree: its colours, as painted.
-static func plain_material() -> StandardMaterial3D:
-	if _merged_material == null:
-		_merged_material = StandardMaterial3D.new()
-		_merged_material.vertex_color_use_as_albedo = true
-		_merged_material.vertex_color_is_srgb = true
-		_merged_material.roughness = 0.95
-	return _merged_material
+static func plain_material() -> ShaderMaterial:
+	return TreeLooks.material(false)
 
-## What a merged tree is drawn with now.
-static func merged_material() -> Material:
-	return foliage_material() if fancy else plain_material()
-
-## The foliage shader: the whole tree leans with the wind, more the higher up,
-## each at its own pace; the leaves flutter on top of that, are dappled with
-## small clusters of light and shade, and glow a little with the sun behind
-## them. Bark is left as it is. Leaves are told from wood by vertex alpha
-## (see _brightened).
 static func foliage_material() -> ShaderMaterial:
-	if _foliage_material == null:
-		var shader := Shader.new()
-		shader.code = FOLIAGE_SHADER
-		_foliage_material = ShaderMaterial.new()
-		_foliage_material.shader = shader
-		_foliage_material.set_shader_parameter(&"dapple", _dapple_texture())
-		# The trees' colours are painted as sRGB. Forward+ and Mobile light in
-		# linear, so they are converted, as the plain material does; the
-		# Compatibility renderer uses them as they are.
-		_foliage_material.set_shader_parameter(&"linearize",
-			0.0 if RenderingServer.get_current_rendering_method() == "gl_compatibility" else 1.0)
-		_foliage_material.set_shader_parameter(&"gust", _dapple_texture(true))
-	return _foliage_material
+	return TreeLooks.material(true)
+
+## What trees are drawn with now.
+static func merged_material() -> ShaderMaterial:
+	return TreeLooks.material(fancy)
 
 ## Shaders on or off: every merged tree and stand-in switched now.
 static func set_fancy(on: bool) -> void:
@@ -671,82 +442,8 @@ static func set_fancy(on: bool) -> void:
 	if tree == null:
 		return
 	tree.call_group(&"tree_merged", "set", "material_override", merged_material())
-	tree.call_group(&"tree_impostors", "set", "material_override", foliage_material() if on else null)
+	tree.call_group(&"tree_impostors", "set", "material_override", merged_material())
 
-## Leaf clusters (cells of a cellular noise, darker at their edges), or soft
-## gusts of wind; tiling.
-static func _dapple_texture(soft: bool = false) -> Texture2D:
-	var noise := FastNoiseLite.new()
-	noise.seed = 17 if not soft else 31
-	if soft:
-		noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
-		noise.frequency = 0.03
-		noise.fractal_octaves = 2
-	else:
-		noise.noise_type = FastNoiseLite.TYPE_CELLULAR
-		noise.frequency = 0.045
-		noise.cellular_return_type = FastNoiseLite.RETURN_DISTANCE2_SUB
-		noise.fractal_type = FastNoiseLite.FRACTAL_NONE
-	var img := noise.get_seamless_image(128, 128, false, false, 0.1, true)
-	img.generate_mipmaps()
-	return ImageTexture.create_from_image(img)
-
-const FOLIAGE_SHADER := """
-shader_type spatial;
-render_mode cull_back;
-
-uniform sampler2D dapple : filter_linear_mipmap, repeat_enable;
-uniform sampler2D gust : filter_linear_mipmap, repeat_enable;
-uniform float wind = 1.0;
-uniform vec2 wind_dir = vec2(0.8, 0.6);
-uniform float linearize = 1.0;
-
-varying vec3 v_world;
-varying float v_leaf;
-
-vec3 to_linear(vec3 c) {
-	return mix(pow((c + vec3(0.055)) * (1.0 / 1.055), vec3(2.4)), c * (1.0 / 12.92), lessThan(c, vec3(0.04045)));
-}
-
-void vertex() {
-	vec3 root = MODEL_MATRIX[3].xyz;
-	float leaf = 1.0 - COLOR.a;
-	float h = max(VERTEX.y, 0.0);
-	float t = TIME;
-	float phase = dot(root.xz, vec2(0.131, 0.173));
-	float blow = textureLod(gust, root.xz * 0.012 - wind_dir * t * 0.035, 0.0).r;
-	// The whole tree leans, the top most.
-	float lean = wind * (sin(t * 0.8 + phase) * 0.3 + (blow - 0.3) * 1.3) * pow(min(h * 0.07, 2.0), 1.6) * 0.3;
-	vec3 along = (vec4(wind_dir.x, 0.0, wind_dir.y, 0.0) * MODEL_MATRIX).xyz;
-	along = normalize(along + vec3(0.00001));
-	VERTEX += along * lean;
-	// And the leaves flutter: each point by where it is, not which way its
-	// face points, so the corners the faces share move together and no
-	// crack opens between them.
-	vec3 flutter = vec3(sin(t * 4.3 + dot(VERTEX, vec3(2.3, 1.7, 2.9)) + phase),
-		sin(t * 3.7 + dot(VERTEX, vec3(1.9, 2.9, 2.1))),
-		sin(t * 4.9 + dot(VERTEX, vec3(2.7, 1.3, 1.9)) + phase));
-	VERTEX += flutter * leaf * wind * 0.03 * min(h * 0.25, 1.0);
-	v_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	v_leaf = leaf;
-	COLOR.rgb = mix(COLOR.rgb, to_linear(COLOR.rgb), linearize);
-}
-
-void fragment() {
-	vec3 c = COLOR.rgb;
-	float leaf = step(0.5, v_leaf);
-	// Clusters of leaves: brighter middles, darker gaps, over the clump.
-	vec3 n = abs(NORMAL);
-	float cells = texture(dapple, v_world.xz * 0.55).r * 0.5 + texture(dapple, v_world.xy * 0.55 + vec2(0.3, 0.7)).r * 0.25
-		+ texture(dapple, v_world.zy * 0.55 + vec2(0.6, 0.1)).r * 0.25;
-	float bright = mix(0.8, 1.13, smoothstep(0.1, 0.75, cells));
-	c *= mix(1.0, bright, leaf);
-	ALBEDO = c;
-	ROUGHNESS = mix(0.95, 0.8, leaf);
-	SPECULAR = mix(0.5, 0.3, leaf);
-	BACKLIGHT = c * 0.5 * leaf;
-}
-"""
 ## Merged meshes by species and seed: the same seed grows the same tree, so a
 ## tree that goes back to being a note and is built again reuses its mesh.
 static var _merged_cache: Dictionary = {}
@@ -754,9 +451,9 @@ const MERGED_CACHE_MAX := 4000
 var _form_seed: int = 0
 
 ## Bakes every visible part into one mesh with its colour in the vertices, and
-## hides the parts. Glowing trees keep their own materials and are left be.
+## hides the parts.
 func _merge() -> void:
-	if leaf_glow > 0.0 or _merged != null:
+	if _merged != null:
 		return
 	var key := "%s|%d|%.3f" % [species, _form_seed, trunk_height]
 	var pair: Array = _merged_cache.get(key, []) if _form_seed != 0 else []
@@ -770,11 +467,13 @@ func _merge() -> void:
 			if child is MeshInstance3D and (child as MeshInstance3D).visible:
 				parts.append(child)
 	else:
-		mesh = _bake(parts)
+		mesh = _bake(false)
 		if mesh == null:
 			return
-		var ignore: Array[MeshInstance3D] = []
-		far_mesh = _bake(ignore, true)
+		far_mesh = _bake(true)
+		for child in get_children():
+			if child is MeshInstance3D and (child as MeshInstance3D).visible:
+				parts.append(child)
 		if _form_seed != 0:
 			if _merged_cache.size() >= MERGED_CACHE_MAX:
 				_merged_cache.clear()
@@ -791,14 +490,14 @@ func _merge() -> void:
 	# Near, every clump in full; further out, the light version.
 	if far_mesh != null:
 		_merged.visibility_range_end = NEAR_RANGE
-		_merged.visibility_range_end_margin = 4.0
+		_merged.visibility_range_end_margin = 5.0
 		var far := MeshInstance3D.new()
 		far.name = "MergedFar"
 		far.mesh = far_mesh
 		far.material_override = merged_material()
 		far.add_to_group(&"tree_merged")
 		far.visibility_range_begin = NEAR_RANGE
-		far.visibility_range_begin_margin = 4.0
+		far.visibility_range_begin_margin = 5.0
 		far.visibility_range_end = VIEW_RANGE
 		far.cast_shadow = _merged.cast_shadow
 		_merged.add_child(far)
@@ -806,139 +505,69 @@ func _merge() -> void:
 		part.visible = false
 	_hidden_parts = parts
 
-## The visible parts baked into one mesh; `parts` gets the top-level ones.
-func _bake(parts: Array[MeshInstance3D], far: bool = false) -> ArrayMesh:
-	var verts := PackedVector3Array()
-	var normals := PackedVector3Array()
-	var colors := PackedColorArray()
-	if not _gather(self, Transform3D(), verts, normals, colors, parts, far):
+## The visible parts baked into one mesh.
+func _bake(far: bool) -> ArrayMesh:
+	var made := _new_arrays()
+	for child in get_children():
+		var mi := child as MeshInstance3D
+		if mi == null or not mi.visible or not mi.has_meta(&"shape"):
+			continue
+		var shape: Mesh = mi.get_meta(&"far") if far else mi.get_meta(&"shape")
+		_add_shape(made, shape, mi.transform, mi.get_meta(&"leaf"), _bark_tint, _look, leaf_glow)
+	if (made[Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty():
 		return null
-	if verts.is_empty():
-		return null
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = verts
-	arrays[Mesh.ARRAY_NORMAL] = normals
-	arrays[Mesh.ARRAY_COLOR] = colors
 	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, made)
 	return mesh
 
-## A mesh as plain triangles (no index): [verts, normals, shade or null].
-## The shared pieces are worked out once and kept; a branch's own cylinder is
-## small enough to do each time.
-static var _flat_cache: Dictionary = {}
-## A shared piece's shade already multiplied by a tint, by piece and colour.
+static func _new_arrays() -> Array:
+	var made := []
+	made.resize(Mesh.ARRAY_MAX)
+	made[Mesh.ARRAY_VERTEX] = PackedVector3Array()
+	made[Mesh.ARRAY_NORMAL] = PackedVector3Array()
+	made[Mesh.ARRAY_COLOR] = PackedColorArray()
+	made[Mesh.ARRAY_TEX_UV] = PackedVector2Array()
+	made[Mesh.ARRAY_TEX_UV2] = PackedVector2Array()
+	return made
+
+## A shared shape's lists, and those lists already in a tree's colours, worked
+## out once: a tree is then mostly bulk copies rather than a loop per point.
+static var _shape_cache: Dictionary = {}
 static var _tint_cache: Dictionary = {}
-const TINT_CACHE_MAX := 3000
+static var _dress_cache: Dictionary = {}
+const TINT_CACHE_MAX := 1500
 
-static func _flat(mesh: Mesh, keep: bool) -> Array:
-	if keep and _flat_cache.has(mesh):
-		return _flat_cache[mesh]
-	var arrays := mesh.surface_get_arrays(0)
-	var v: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-	var n: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
-	var shade = arrays[Mesh.ARRAY_COLOR]
-	var idx = arrays[Mesh.ARRAY_INDEX]
-	var out: Array
-	if idx == null or (idx as PackedInt32Array).is_empty():
-		out = [v, n, shade]
+## Adds a shape to `made`, in a tree's colours, bark and leaves.
+static func _add_shape(made: Array, shape: Mesh, at: Transform3D, leaf: Color, bark: Color, look: Dictionary, glow: float) -> void:
+	var lists: Array = _shape_cache[shape] if _shape_cache.has(shape) else shape.surface_get_arrays(0)
+	var colors: PackedColorArray
+	var squares: PackedVector2Array
+	if _is_piece(shape):
+		_shape_cache[shape] = lists
+		var id := shape.get_instance_id()
+		var key := "%d|%s|%s" % [id, leaf.to_html(false), bark.to_html(false)]
+		if not _tint_cache.has(key):
+			if _tint_cache.size() >= TINT_CACHE_MAX:
+				_tint_cache.clear()
+			_tint_cache[key] = TreeLooks.tinted(lists[Mesh.ARRAY_COLOR], lists[Mesh.ARRAY_TEX_UV2], leaf, bark)
+		colors = _tint_cache[key]
+		var worn := "%d|%d|%d|%.2f" % [id, look.leaf, look.bark, glow]
+		if not _dress_cache.has(worn):
+			_dress_cache[worn] = TreeLooks.dressed(lists[Mesh.ARRAY_TEX_UV2], look.leaf, look.bark, glow)
+		squares = _dress_cache[worn]
 	else:
-		var fv := PackedVector3Array()
-		var fn := PackedVector3Array()
-		var fc := PackedColorArray()
-		var has_shade: bool = shade != null and (shade as PackedColorArray).size() == v.size()
-		fv.resize((idx as PackedInt32Array).size())
-		fn.resize(fv.size())
-		if has_shade:
-			fc.resize(fv.size())
-		var k := 0
-		for i in (idx as PackedInt32Array):
-			fv[k] = v[i]
-			fn[k] = n[i]
-			if has_shade:
-				fc[k] = (shade as PackedColorArray)[i]
-			k += 1
-		out = [fv, fn, fc if has_shade else null]
-	if keep:
-		# Its back, for the parts drawn from both sides: the same triangles
-		# wound the other way, facing out behind.
-		var bv := PackedVector3Array(out[0])
-		var bn := PackedVector3Array(out[1])
-		for t in range(0, bv.size() - 2, 3):
-			var a := bv[t + 1]
-			bv[t + 1] = bv[t + 2]
-			bv[t + 2] = a
-			var b := bn[t + 1]
-			bn[t + 1] = bn[t + 2]
-			bn[t + 2] = b
-		for t in bn.size():
-			bn[t] = -bn[t]
-		var bc = out[2]
-		if bc != null:
-			bc = PackedColorArray(bc)
-			for t in range(0, bc.size() - 2, 3):
-				var c: Color = bc[t + 1]
-				bc[t + 1] = bc[t + 2]
-				bc[t + 2] = c
-		out.append_array([bv, bn, bc])
-		_flat_cache[mesh] = out
-	return out
+		colors = TreeLooks.tinted(lists[Mesh.ARRAY_COLOR], lists[Mesh.ARRAY_TEX_UV2], leaf, bark)
+		squares = TreeLooks.dressed(lists[Mesh.ARRAY_TEX_UV2], look.leaf, look.bark, glow)
+	made[Mesh.ARRAY_VERTEX].append_array(at * (lists[Mesh.ARRAY_VERTEX] as PackedVector3Array))
+	made[Mesh.ARRAY_NORMAL].append_array(Transform3D(at.basis.orthonormalized(), Vector3.ZERO) * (lists[Mesh.ARRAY_NORMAL] as PackedVector3Array))
+	made[Mesh.ARRAY_COLOR].append_array(colors)
+	made[Mesh.ARRAY_TEX_UV].append_array(lists[Mesh.ARRAY_TEX_UV])
+	made[Mesh.ARRAY_TEX_UV2].append_array(squares)
 
-static func _tinted(mesh: Mesh, shade: PackedColorArray, tint: Color, back: bool) -> PackedColorArray:
-	var key := "%d|%s|%d" % [mesh.get_instance_id(), tint.to_html(false), int(back)]
-	if _tint_cache.has(key):
-		return _tint_cache[key]
-	var c := PackedColorArray()
-	c.resize(shade.size())
-	for k in shade.size():
-		c[k] = tint * shade[k]
-	if _tint_cache.size() >= TINT_CACHE_MAX:
-		_tint_cache.clear()
-	_tint_cache[key] = c
-	return c
-
-## Adds the meshes under `node` (drawn through `xform`) to the arrays. Returns
-## false if some part cannot be baked, in which case nothing is merged.
-func _gather(node: Node, xform: Transform3D, verts: PackedVector3Array, normals: PackedVector3Array,
-		colors: PackedColorArray, top: Array[MeshInstance3D], far: bool = false) -> bool:
-	for child in node.get_children():
-		var mi := child as MeshInstance3D
-		if mi == null or not mi.visible or mi.mesh == null:
-			continue
-		# Far off, the birch's dashes are too small to see.
-		if far and mi in _marks:
-			continue
-		var source: Mesh = _far_of.get(mi.mesh, mi.mesh) if far else mi.mesh
-		var mat := mi.material_override as StandardMaterial3D
-		if mat == null:
-			return false
-		# A shared piece (a leaf clump, a frond, the root flare) is kept worked
-		# out, so a tree is mostly bulk copies rather than a loop per point.
-		var shared := _shared.has(source)
-		var flat := _flat(source, shared)
-		var at := xform * mi.transform
-		var nb := Transform3D(at.basis, Vector3.ZERO)
-		var sides := [false, true] if mat.cull_mode == BaseMaterial3D.CULL_DISABLED and shared else [false]
-		for back in sides:
-			var v: PackedVector3Array = flat[3] if back else flat[0]
-			var n: PackedVector3Array = flat[4] if back else flat[1]
-			var shade = flat[5] if back else flat[2]
-			verts.append_array(at * v)
-			normals.append_array(nb * n)
-			# A Blender piece's shading is in its own vertex colours: keep it.
-			if mat.vertex_color_use_as_albedo and shade != null and (shade as PackedColorArray).size() == v.size() and shared:
-				colors.append_array(_tinted(source, shade, mat.albedo_color, back))
-			else:
-				var c := PackedColorArray()
-				c.resize(v.size())
-				c.fill(mat.albedo_color)
-				colors.append_array(c)
-		if node == self:
-			top.append(mi)
-		if not _gather(mi, at, verts, normals, colors, top, far):
-			return false
-	return true
+## One of the shared shapes, near or far, rather than this tree's own trunk or
+## branch.
+static func _is_piece(shape: Mesh) -> bool:
+	return TreeLooks.is_shared(shape) or shape.has_meta(&"piece")
 
 ## Drawn as the one merged mesh (untouched, and not a glowing kind)?
 func is_merged() -> bool:
@@ -950,211 +579,49 @@ func _unmerge() -> void:
 		return
 	_merged.queue_free()
 	_merged = null
+	_unmerged = true
 	for part in _hidden_parts:
 		if is_instance_valid(part):
 			part.visible = true
+			_dress(part)
 	_hidden_parts.clear()
 
-func _basis_from_up(up: Vector3) -> Basis:
+static func _basis_from_up(up: Vector3) -> Basis:
 	var axis := Vector3.UP.cross(up)
 	if axis.length_squared() < 0.0001:
 		return Basis()
 	return Basis(axis.normalized(), Vector3.UP.angle_to(up))
 
-func _add_cylinder(r_bottom: float, r_top: float, height: float, xform: Transform3D,
-		color: Color) -> MeshInstance3D:
+## One part of the tree, kept as a bare shape until the tree is cut and its
+## parts have to be drawn one by one.
+func _add_shape_node(shape: Mesh, xform: Transform3D, leaf: Color, far: Mesh = null) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.bottom_radius = r_bottom
-	cm.top_radius = r_top
-	cm.height = height
-	cm.radial_segments = Tuning.ROUND_SIDES
-	cm.rings = 1
-	mi.mesh = cm
 	mi.transform = xform
-	mi.material_override = _mat(color)
+	mi.set_meta(&"leaf", leaf)
 	mi.visibility_range_end = VIEW_RANGE
+	mi.material_override = merged_material()
 	add_child(mi)
+	if shape != null:
+		_set_shape(mi, shape, far if far != null else TreeLooks.far_of(shape))
 	return mi
 
-func _add_cone(radius: float, height: float, xform: Transform3D, color: Color) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.bottom_radius = radius
-	cm.top_radius = 0.0
-	cm.height = height
-	cm.radial_segments = Tuning.ROUND_SIDES
-	cm.rings = 1
-	mi.mesh = cm
-	mi.transform = xform
-	mi.material_override = _mat(color)
-	mi.visibility_range_end = VIEW_RANGE
-	add_child(mi)
-	return mi
+func _set_shape(mi: MeshInstance3D, shape: Mesh, far: Mesh) -> void:
+	mi.set_meta(&"shape", shape)
+	mi.set_meta(&"far", far)
+	if touched or _unmerged:
+		_dress(mi)
 
-## Trees share materials by colour, so a forest of a few species is a few
-## materials rather than one per branch.
-static var _materials: Dictionary = {}
-
-func _mat(color: Color, glow: float = 0.0, shaded: bool = false, two_sided: bool = false) -> StandardMaterial3D:
-	var key := "%s|%.2f|%d%d" % [color.to_html(), glow, int(shaded), int(two_sided)]
-	if _materials.has(key):
-		return _materials[key]
-	var m := StandardMaterial3D.new()
-	m.albedo_color = color
-	m.roughness = 0.95
-	# A Blender piece's light and shade is in its vertex colours: the tint
-	# multiplies it.
-	m.vertex_color_use_as_albedo = shaded
-	m.vertex_color_is_srgb = shaded
-	if two_sided:
-		m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	if glow > 0.0:
-		m.emission_enabled = true
-		m.emission = color
-		m.emission_energy_multiplier = glow
-	_materials[key] = m
-	return m
-
-## One clump of leaves in the tree's style. `crown` is the top of the tree.
-func _add_foliage(radius: float, height: float, xform: Transform3D, color: Color,
-		crown: bool) -> MeshInstance3D:
-	var mi: MeshInstance3D = _add_clump(radius, height, xform, color, crown)
-	if mi != null:
-		if leaf_glow > 0.0:
-			_glow_all(mi, color)
-		return mi
-	match foliage_style:
-		&"ball", &"canopy":
-			mi = _add_ball(radius * 0.85, height * 0.85, xform.translated(Vector3(0, height * 0.2, 0)), color)
-		&"puff":
-			# A few overlapping balls: blossom or a cloud of small leaves.
-			mi = _add_ball(radius * 0.7, height * 0.7, xform.translated(Vector3(0, height * 0.2, 0)), color)
-			for k in 3:
-				var a := TAU * float(k) / 3.0 + _rng.randf()
-				var puff := _add_ball(radius * 0.5, height * 0.5,
-					Transform3D(Basis(), Vector3(cos(a) * radius * 0.55, height * 0.1, sin(a) * radius * 0.55)),
-					color.lightened(_rng.randf_range(0.0, 0.12)))
-				remove_child(puff)
-				mi.add_child(puff)
-		&"palm":
-			mi = _add_fronds(radius, xform, color)
-		&"cap":
-			# A giant mushroom's cap: a broad, flattened dome with a pale
-			# rim of gills under it.
-			mi = _add_ball(radius, height * 0.5, xform.translated(Vector3(0, height * 0.05, 0)), color)
-			var gills := MeshInstance3D.new()
-			var cyl := CylinderMesh.new()
-			cyl.top_radius = radius * 0.92
-			cyl.bottom_radius = trunk_radius * 1.3
-			cyl.height = height * 0.14
-			cyl.radial_segments = 10
-			gills.mesh = cyl
-			gills.position = Vector3(0, -height * 0.02, 0)
-			gills.material_override = _mat(leaf_accent if leaf_accent.a > 0.0 else color.lightened(0.4), leaf_glow * 0.6)
-			mi.add_child(gills)
-		_:
-			mi = _add_cone(radius, height, xform, color)
-	if leaf_glow > 0.0:
-		mi.material_override = _mat(color, leaf_glow)
-	return mi
-
-## A clump made from a Blender piece, or null to fall back on primitives.
-func _add_clump(radius: float, height: float, xform: Transform3D, color: Color, crown: bool) -> MeshInstance3D:
-	var turn := Basis(Vector3.UP, _rng.randf_range(0.0, TAU))
-	match foliage_style:
-		&"ball", &"canopy", &"puff":
-			var piece_name: String = {&"ball": "LeafClump", &"canopy": "CanopyClump", &"puff": "BlossomClump"}[foliage_style]
-			var r := radius * 0.85
-			var tall := minf(maxf(height * 0.85, r * (0.95 if foliage_style == &"canopy" else 1.2)), r * 1.35) * 0.5
-			return _add_piece(piece_name, Transform3D(turn * Basis.from_scale(Vector3(r, tall, r)),
-				xform.origin + Vector3(0, height * 0.2, 0)), color)
-		&"palm":
-			if piece("PalmFrond") == null:
-				return null
-			# A knob at the top of the trunk, and fronds arching out of it.
-			var hub := _add_piece("LeafClump", Transform3D(Basis.from_scale(Vector3(trunk_radius * 1.5, trunk_radius * 1.2, trunk_radius * 1.5)),
-				xform.origin), color.darkened(0.25))
-			var reach := maxf(radius, 2.2)
-			var count := 9
-			for k in count:
-				var a := TAU * float(k) / float(count) + _rng.randf_range(-0.2, 0.2)
-				var tilt := _rng.randf_range(-0.15, 0.25)
-				var frond := _add_piece("PalmFrond", Transform3D(
-					Basis(Vector3.UP, a) * Basis(Vector3.RIGHT, tilt) * Basis.from_scale(Vector3(reach * 0.9, reach, reach)),
-					Vector3.ZERO), color if k % 2 == 0 else color.lightened(0.08), true)
-				# Inverse of the hub's scale, so the fronds hang off it at full size.
-				remove_child(frond)
-				hub.add_child(frond)
-				frond.transform = Transform3D(hub.transform.basis.inverse(), Vector3.ZERO) * frond.transform
-			return hub
-		&"cap", &"bare":
-			return null
-		_:
-			var piece_name := "ConiferStack" if crown else "ConiferTier"
-			return _add_piece(piece_name, Transform3D(turn * Basis.from_scale(Vector3(radius, height, radius)), xform.origin), color)
-
-func _add_piece(piece_name: String, xform: Transform3D, color: Color, two_sided: bool = false) -> MeshInstance3D:
-	var mesh := piece(piece_name)
-	if mesh == null:
-		return null
-	var mi := MeshInstance3D.new()
+## Gives a part a mesh of its own, in this tree's colours.
+func _dress(mi: MeshInstance3D) -> void:
+	if not mi.has_meta(&"shape"):
+		return
+	var made := _new_arrays()
+	_add_shape(made, mi.get_meta(&"shape"), Transform3D(), mi.get_meta(&"leaf"), _bark_tint, _look, leaf_glow)
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, made)
 	mi.mesh = mesh
-	mi.transform = xform
-	mi.material_override = _mat(color, 0.0, true, two_sided)
-	mi.visibility_range_end = VIEW_RANGE
-	add_child(mi)
-	return mi
-
-## Glowing leaves (the stranger trees): every part of a clump.
-func _glow_all(mi: MeshInstance3D, color: Color) -> void:
-	var two_sided := mi.material_override != null and (mi.material_override as BaseMaterial3D).cull_mode == BaseMaterial3D.CULL_DISABLED
-	mi.material_override = _mat(color, leaf_glow, true, two_sided)
-	for c in mi.get_children():
-		if c is MeshInstance3D:
-			_glow_all(c as MeshInstance3D, color)
-
-func _add_ball(radius: float, height: float, xform: Transform3D, color: Color) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = radius
-	sm.height = maxf(height, radius * 1.2)
-	sm.radial_segments = 8
-	sm.rings = 4
-	mi.mesh = sm
-	mi.transform = xform
-	mi.material_override = _mat(color)
-	mi.visibility_range_end = VIEW_RANGE
-	add_child(mi)
-	return mi
-
-## Palm fronds: long flat blades drooping out from the top of the trunk.
-func _add_fronds(radius: float, xform: Transform3D, color: Color) -> MeshInstance3D:
-	var root := MeshInstance3D.new()
-	var hub := SphereMesh.new()
-	hub.radius = trunk_radius * 1.4
-	hub.height = trunk_radius * 2.0
-	hub.radial_segments = 6
-	hub.rings = 3
-	root.mesh = hub
-	root.transform = xform
-	root.material_override = _mat(color.darkened(0.2))
-	add_child(root)
-	var count := 8
-	var reach := maxf(radius, 2.2)
-	for k in count:
-		var a := TAU * float(k) / float(count) + _rng.randf_range(-0.2, 0.2)
-		var blade := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3(1.1, 0.06, reach)
-		blade.mesh = bm
-		var dir := Vector3(cos(a), 0, sin(a))
-		var droop := _rng.randf_range(0.25, 0.55)
-		blade.transform = Transform3D(Basis(Vector3.UP, -a + PI * 0.5) * Basis(Vector3.RIGHT, droop),
-			dir * reach * 0.45 + Vector3(0, -reach * 0.18, 0))
-		blade.material_override = _mat(color if k % 2 == 0 else color.lightened(0.08))
-		root.add_child(blade)
-	return root
+	mi.material_override = merged_material()
+	mi.add_to_group(&"tree_merged")
 
 # --- Cutting ---------------------------------------------------------------
 
@@ -1256,9 +723,8 @@ func _shorten_branch(b: Dictionary, at: float, r_cut: float) -> void:
 	b.cut_at = -1.0
 	var mesh := b.mesh as MeshInstance3D
 	if is_instance_valid(mesh):
-		var cm := mesh.mesh as CylinderMesh
-		cm.top_radius = r_cut
-		cm.height = at
+		var shapes := TreeLooks.branch(float(b.radius), r_cut, at, int(b.get("id", 0)), true)
+		_set_shape(mesh, shapes[0], shapes[1])
 		mesh.transform = Transform3D(basis, base + dir * at * 0.5)
 	# The leaves hung at the end that came off.
 	if b.leaf != null and is_instance_valid(b.leaf):
@@ -1304,8 +770,7 @@ func net_apply(state: Dictionary) -> void:
 		var e: Array = keep[id]
 		if float(e[1]) < float(b.length) - 0.001:
 			_shorten_branch(b, float(e[1]), float(e[2]))
-	if branches.is_empty() and _crown != null and foliage_style != &"palm" and foliage_style != &"cap":
-		_crown.visible = false
+	_show_crown()
 
 ## Severs the trunk at `height`. Everything above leaves; what is below stays
 ## standing and can be cut again.
@@ -1412,8 +877,7 @@ func _attach_branch(index: int, piece: LooseItem) -> float:
 		float(b.get("tip", float(b.radius) * 0.7)))
 	(b.shape as CollisionShape3D).queue_free()
 	branches.remove_at(index)
-	if branches.is_empty() and _crown != null and foliage_style != &"palm" and foliage_style != &"cap":
-		_crown.visible = false
+	_show_crown()
 	return Solid.volume(dims)
 
 func _drop_branch(index: int, impulse: Vector3) -> float:
@@ -1430,8 +894,7 @@ func _drop_branch(index: int, impulse: Vector3) -> float:
 		(b.leaf as MeshInstance3D).queue_free()
 	(b.shape as CollisionShape3D).queue_free()
 	branches.remove_at(index)
-	if branches.is_empty() and _crown != null and foliage_style != &"palm" and foliage_style != &"cap":
-		_crown.visible = false
+	_show_crown()
 	return Solid.volume(dims)
 
 func _nudge(mesh: MeshInstance3D) -> void:

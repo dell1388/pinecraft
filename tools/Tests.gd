@@ -980,18 +980,19 @@ func test_octagonal_stock() -> void:
 	var tree := _make_tree(7.0, 0.34, 0.6, 3)
 	world.add_child(tree)
 	await step(2)
-	var faceted := 0
-	var round_bits := 0
-	for child in tree.get_children():
-		var mi := child as MeshInstance3D
-		if mi == null or not (mi.mesh is CylinderMesh):
-			continue
-		if (mi.mesh as CylinderMesh).radial_segments == 8:
-			faceted += 1
-		else:
-			round_bits += 1
-	check(faceted > 0, "the tree drew no octagonal parts")
-	check_eq(round_bits, 0, "%d parts of the tree are still round" % round_bits)
+	var limbs: Array = [tree._trunk_mesh]
+	for b: Dictionary in tree.branches:
+		limbs.append(b.mesh)
+	check_eq(limbs.size(), 4, "the test tree's trunk and branches")
+	for limb: MeshInstance3D in limbs:
+		# The corners of the ring at its foot (a branch's is a little askew).
+		var drawn: Mesh = limb.get_meta(&"shape")
+		var foot := drawn.get_aabb().position.y
+		var corners := {}
+		for p in drawn.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array:
+			if p.y < foot + drawn.get_aabb().size.y * 0.09:
+				corners[p.snappedf(0.001)] = true
+		check_eq(corners.size(), 8, "the sides of a trunk or branch")
 	done()
 
 ## Walks the river looking for the shallow stretch the ford should have made.
@@ -8632,11 +8633,14 @@ func test_shaders_switch() -> void:
 	land.set_fancy(true)
 	ChoppableTree.set_fancy(true)
 	check(land_mesh.material_override is ShaderMaterial, "the ground has no shader with shaders on")
-	check(tree._merged.material_override is ShaderMaterial, "the tree has no shader with shaders on")
+	check_eq(tree._merged.material_override, ChoppableTree.foliage_material(), "the tree's material with shaders on")
 	land.set_fancy(false)
 	ChoppableTree.set_fancy(false)
 	check(land_mesh.material_override is StandardMaterial3D, "the ground kept its shader with shaders off")
-	check(tree._merged.material_override is StandardMaterial3D, "the tree kept its shader with shaders off")
+	# The leaves are cut out of cards, so a tree always has its shader: with
+	# shaders off it is the still, plain version of it.
+	check_eq(tree._merged.material_override, ChoppableTree.plain_material(), "the tree's material with shaders off")
+	check_near(float(ChoppableTree.plain_material().get_shader_parameter(&"fancy")), 0.0, 0.001, "wind and relief with shaders off")
 	ChoppableTree.set_fancy(true)
 	done()
 

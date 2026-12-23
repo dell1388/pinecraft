@@ -151,6 +151,11 @@ func _build_mesh(color: Color) -> void:
 	elif category == &"gem":
 		mat.roughness = minf(mat.roughness, 0.5)
 	_mesh.material_override = mat
+	# A log as it came off the tree still has its bark on.
+	if dims.get("shape", Solid.BOX) == Solid.CYLINDER and not Solid.has_finish(dims, &"sanded"):
+		var barked := TreeLooks.log_material(item_id, color, float(dims.r0), float(dims.length))
+		if barked != null:
+			_mesh.material_override = barked
 
 ## Ore, and gems not yet polished, as they come out of the ground: rock, not
 ## a block of colour.
@@ -361,6 +366,11 @@ func cut_limb(i: int, at: float) -> Dictionary:
 	mat.albedo_color = l.get("bark", Color(0.42, 0.3, 0.2))
 	mat.roughness = 0.9
 	mi.material_override = mat
+	var def: ItemDef = GameData.item(item_id)
+	if def != null:
+		var barked := TreeLooks.log_material(item_id, def.color, r0, at)
+		if barked != null:
+			mi.material_override = barked
 	mi.transform = cs.transform
 	add_child(mi)
 	l.nodes = [mi]
