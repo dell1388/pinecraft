@@ -2192,6 +2192,56 @@ func shot_fps() -> void:
 
 ## Snowy trees as they are close to, a little way off and far away, side by
 ## side against the sky: the three should look like the same trees.
+## The groves of the two rare trees, from close to and with the sun behind.
+func shot_groves() -> void:
+	world.hud.visible = false
+	world.player.set_physics_process(false)
+	_set_hour(11.0)
+	for name: String in ["Old Root Island", "Cinder Ledge"]:
+		if not world.terrain.works_done.has(name):
+			print("no ", name)
+			continue
+		var at: Vector3 = world.terrain.works_done[name].at
+		world.player.global_position = at + Vector3(0, 3, 0)
+		for i in 240:
+			await get_tree().physics_frame
+		var best: ChoppableTree = null
+		for t in world.trees():
+			if t.species == ("Spirit Tree" if name == "Old Root Island" else "Emberbark") and t.standing() and (best == null or t.trunk_height > best.trunk_height):
+				best = t
+		if best == null:
+			print("no tree at ", name)
+			continue
+		var h := best.trunk_height
+		var from := best.global_position + Vector3(0.6, 0, 1).normalized() * (h * 1.4 + 4.0)
+		from.y = maxf(world.terrain.height_at(from.x, from.z), best.global_position.y - 1.0) + 2.2
+		await look(from, best.global_position + Vector3(0, h * 0.5, 0))
+		await _frames(20)
+		await snap("grove_" + best.species.get_slice(" ", 0).to_lower())
+
+## The hunger warning, and a truck's prompt with its food box.
+func shot_hunger() -> void:
+	var p := world.player
+	var at := world.plot.global_position + Vector3(0, 0, 30)
+	at.y = world.terrain.height_at(at.x, at.z)
+	var v := Hauler.new()
+	v.setup(world.manager, 0, &"pickup")
+	world.add_child(v)
+	v.global_position = at + Vector3(0, v.spawn_height(), 0)
+	p.global_position = at + Vector3(-3.2, 0.3, 0.5)
+	var vit = p.kit_of().vitals
+	vit.pack = {&"stew": 3}
+	vit.fed = 0.0
+	vit.starving = 0.45
+	for i in 60:
+		await get_tree().physics_frame
+	p.rotation.y = -PI * 0.5
+	p.camera.rotation = Vector3(-0.35, 0, 0)
+	for i in 40:
+		await get_tree().physics_frame
+	print("fleet at prompt: ", p.last_prompt.replace("\n", " | "), " fed ", vit.fed, " starving ", vit.starving)
+	await snap("hunger")
+
 func shot_firs() -> void:
 	var at := world.player.global_position + Vector3(0, 300, 0)
 	world.player.set_physics_process(false)
