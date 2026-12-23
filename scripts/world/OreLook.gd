@@ -219,6 +219,9 @@ class _Builder:
 	func build() -> Array:
 		var body := _Mesh.new()
 		var glow := _Mesh.new()
+		# Nothing stands out of a face by as much as half a cube.
+		body.reach = size * 0.5 + v * 0.42
+		glow.reach = body.reach
 		body.boulder(size, host.srgb_to_linear(), rng.randf() * 40.0)
 		var origin := -size * 0.5
 		var r := minf(v.x, minf(v.y, v.z)) * 0.5
@@ -254,9 +257,16 @@ class _Mesh:
 	var verts := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
+	## As far from the middle as any point may be.
+	var reach := Vector3.INF
 
 	func tri(a: Vector3, b: Vector3, c: Vector3, outward: Vector3, col: Color) -> void:
+		a = a.clamp(-reach, reach)
+		b = b.clamp(-reach, reach)
+		c = c.clamp(-reach, reach)
 		var nrm := (b - a).cross(c - a).normalized()
+		if nrm == Vector3.ZERO:
+			return
 		if nrm.dot(outward) < 0.0:
 			nrm = -nrm
 			var t := b

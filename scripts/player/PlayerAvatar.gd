@@ -39,13 +39,13 @@ const PARTS: Array[StringName] = [&"Leg_L", &"Leg_R", &"Torso", &"Arm_L", &"Arm_
 ## Where a tool's grip sits in the right hand, in the hand's own frame.
 const GRIP := Vector3(0.0, -0.09, 0.0)
 
-## His hip pivots above his feet, from the hips to the top of his hat, and
+## His hip pivots above his feet, from a cab seat to its roof lining, and
 ## how far the underside of a thigh is below the hip pivot when sitting.
-const HIP_HEIGHT := 0.62
+const HIP_HEIGHT := 0.92
 const SEATED_HEIGHT := 1.12
-const THIGH := 0.13
+const THIGH := 0.09
 ## Where the fist is on an arm, in the arm's own frame.
-const HAND := Vector3(0.0, -0.52, -0.02)
+const HAND := Vector3(0.0, -0.63, -0.02)
 
 ## How long each gesture lasts, in seconds. A swing is as long as the tool's
 ## cooldown.
@@ -112,6 +112,7 @@ func _ready() -> void:
 		push_warning("PlayerAvatar: could not load %s" % MODEL)
 		return
 	add_child(model)
+	AssetLook.dress(model)
 	for n in PARTS:
 		var node := model.find_child(String(n), true, false) as Node3D
 		if node != null:
@@ -162,12 +163,12 @@ func _apply_identity() -> void:
 			if mi == null or mi.mesh == null or mi == _tool:
 				continue
 			for i in mi.mesh.get_surface_count():
-				var mat := mi.mesh.surface_get_material(i) as BaseMaterial3D
+				var mat := mi.get_surface_override_material(i) as ShaderMaterial
 				if mat == null:
 					continue
 				if mat.resource_name == "Plaid" or mat.resource_name == "PlaidDark":
-					var tinted := mat.duplicate() as BaseMaterial3D
-					tinted.albedo_color = _shirt if mat.resource_name == "Plaid" else _shirt.darkened(0.45)
+					var tinted := mat.duplicate() as ShaderMaterial
+					tinted.set_shader_parameter(&"color", _shirt if mat.resource_name == "Plaid" else _shirt.darkened(0.45))
 					mi.set_surface_override_material(i, tinted)
 	if _display != "":
 		if _label == null:
@@ -390,8 +391,7 @@ func _walking(p: Dictionary, delta: float) -> void:
 	var local := basis.inverse() * vel
 	var speed := Vector2(local.x, local.z).length()
 	_gait = move_toward(_gait, clampf(speed / 5.0, 0.0, 1.7), delta * 6.0)
-	# Short legs, quick steps.
-	_phase = fmod(_phase + delta * speed * 2.7, TAU)
+	_phase = fmod(_phase + delta * speed * 2.0, TAU)
 	var back := -1.0 if local.z > 0.5 and absf(local.z) > absf(local.x) else 1.0
 	var s := sin(_phase) * back
 	var amp := 0.55 * minf(_gait, 1.3)
@@ -618,9 +618,9 @@ func lose_hat(fling: Vector3) -> void:
 	hat.global_transform = _hat_meshes[0].global_transform.orthonormalized()
 	var cs := CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	box.size = Vector3(0.4, 0.2, 0.38)
+	box.size = Vector3(0.2, 0.13, 0.24)
 	cs.shape = box
-	cs.position = Vector3(0, 0.02, 0)
+	cs.position = Vector3(0, 0.05, 0)
 	hat.add_child(cs)
 	for m in _hat_meshes:
 		var copy := m.duplicate() as Node3D
@@ -705,8 +705,8 @@ func _seated(p: Dictionary, delta: float) -> void:
 		# Hands on the wheel; it turns as he steers, and he leans into it.
 		_steer = move_toward(_steer, _axis(&"move_left", &"move_right"), delta * 4.0)
 		var throttle := _axis(&"move_back", &"move_forward")
-		p[&"Arm_L"] = Vector3(1.05 - 0.3 * _steer, 0, 0.25)
-		p[&"Arm_R"] = Vector3(1.05 + 0.3 * _steer, 0, -0.25)
+		p[&"Arm_L"] = Vector3(0.72 - 0.16 * _steer, 0, 0.2)
+		p[&"Arm_R"] = Vector3(0.72 + 0.16 * _steer, 0, -0.2)
 		_add(p, &"Torso", Vector3(-0.06 * throttle, 0, -0.1 * _steer))
 		_add(p, &"Head", Vector3(0, -0.3 * _steer, 0))
 		return

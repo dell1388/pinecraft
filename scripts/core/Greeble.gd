@@ -386,6 +386,9 @@ func _rough(size: Vector3, xform: Transform3D, color: Color, ball: bool) -> void
 						p[b] = snappedf(-1.0 + 2.0 * float(j + d[1]) / float(nb), 0.001)
 						c.append(where.call(p))
 					var out: Vector3 = (c[0] + c[2]) * 0.5 - xform.origin
+					if not ball:
+						# Of a tall stone, the middle is no guide to which way is out.
+						out = xform.basis[axis] * side
 					var tone := color.lightened(0.07 * _rand(c[0])) if (i + j) % 2 == 0 else color.darkened(0.09 * _rand(c[2]))
 					if (i + j) % 2 == 0:
 						tri(c[0], c[1], c[2], out, tone)

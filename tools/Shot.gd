@@ -1511,6 +1511,27 @@ func shot_traders() -> void:
 		print("bjorn: ", lumber.keeper.state, " says '", lumber.keeper.saying(), "'")
 
 ## The isles' yard hand and the trading posts' traders.
+## All five people in a row on the plot, close to, from the front and the side.
+func shot_people() -> void:
+	var p := world.player
+	await _stand(p)
+	_pose_cam(p)
+	var at := p.global_position
+	var roles := [NpcFigure.Role.LUMBERMAN, NpcFigure.Role.MINER, NpcFigure.Role.HELPER, NpcFigure.Role.GRANNY]
+	for i in roles.size():
+		var f := NpcFigure.new(roles[i], "x")
+		f.stationary = true
+		world.add_child(f)
+		f.global_transform = p.global_transform.translated_local(Vector3((1.15 if i > 1 else 1.05) * [-2.0, -1.0, 1.0, 2.1][i], 0, 0))
+	await _frames(60)
+	var b := p.global_transform.basis
+	await look(at + b * Vector3(0.3, 1.5, -4.2), at + b * Vector3(0, 0.95, 0))
+	await snap("people")
+	await look(at + b * Vector3(-0.35, 1.62, -1.15), at + b * Vector3(0, 1.5, 0))
+	await snap("people_face")
+	await look(at + b * Vector3(2.0, 1.4, 3.2), at + b * Vector3(0, 0.95, 0))
+	await snap("people_back")
+
 func shot_yardkeep() -> void:
 	var k: NpcFigure = world.depot.npc
 	world.player.global_position = k.global_transform * Vector3(0, 1.0, -4.0)
