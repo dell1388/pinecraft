@@ -285,6 +285,48 @@ func shot_mobilecrane() -> void:
 	await look(eye, f * Vector3(-4, 8, 6))
 	await snap("mcrane_up")
 
+## Each truck with a crane lifting a log, whole and close on the grapple.
+func shot_cranelog() -> void:
+	Settings.set_value(&"moving_sun", false, false)
+	world.hud.visible = false
+	for id in String(args.get("ids", "crane_truck,log_truck,hauler")).split(","):
+		var at := world.plot.global_position + Vector3(-24 + 24 * ["crane_truck", "log_truck", "hauler"].find(id), 0, 60)
+		at.y = world.terrain.height_at(at.x, at.z)
+		var v := Hauler.new()
+		v.setup(world.manager, 0, StringName(id))
+		world.add_child(v)
+		v.global_position = at + Vector3(0, v.spawn_height(), 0)
+		for i in 60:
+			await get_tree().physics_frame
+		var rig := v.rig
+		rig.set_operating(true)
+		var f := v.global_transform
+		var beside := f * Vector3(-5.0, 0.0, 3.5)
+		beside.y = world.terrain.height_at(beside.x, beside.z) + 0.3
+		var trunk := world.manager.spawn(&"wood_pine", Transform3D(LooseItem.lying_basis(0.4), beside), 0, Vector3.ZERO, Solid.cylinder(0.2, 0.18, 2.4))
+		for i in 40:
+			await get_tree().physics_frame
+		var over := f.affine_inverse() * trunk.global_position
+		rig.target = rig.clamp_target(over + Vector3(0, 2.6, 0))
+		for i in 300:
+			await get_tree().physics_frame
+		rig.claw()
+		for i in 700:
+			await get_tree().physics_frame
+			if rig.claw_state == &"":
+				break
+		print("fleet at %s holds the log: %s" % [id, rig.held == trunk])
+		if DisplayServer.get_name() == "headless":
+			print("  jaws %s, log %s, claw '%s' %s" % [rig.jaw_world(), trunk.global_position, rig.claw_state, rig.claw_said])
+			continue
+		var eye := f * Vector3(-13.0, 3.5, 11.0)
+		world.player.global_position = eye
+		await look(eye, f * Vector3(-1.5, 2.2, 1.5))
+		await snap("cranelog_%s" % id)
+		eye = trunk.global_position + f.basis * Vector3(-2.6, 0.7, 2.0)
+		await look(eye, trunk.global_position + Vector3(0, 0.3, 0))
+		await snap("cranelog_%s_close" % id)
+
 ## The carton pictures for everything at the vehicle dealer, one file each.
 func shot_boxart() -> void:
 	var shop: Store = world.dealer_store

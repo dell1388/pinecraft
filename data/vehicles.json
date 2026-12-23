@@ -100,7 +100,7 @@
       "capacity": 8,
       "bed": {"kind": "sides", "front": 0.08, "back": 3.06, "half_width": 1.15, "wall": 1.1, "head": 1.15},
       "hitch": [0, -0.1, 3.4],
-      "rig": {"winch": 30000, "crane": 1500, "reach": 14, "head": [0, 1.35, -0.03]}
+      "rig": {"winch": 30000, "crane": 1500, "reach": 14, "head": [0, 1.35, -0.03], "legs": {"x": 1.42, "y": 0.18, "z": [0.12, 2.85]}}
     },
     {
       "id": "log_truck",
@@ -128,7 +128,7 @@
       "capacity": 0,
       "bed": {"kind": "none"},
       "hitch": [0, -0.2, 3.4],
-      "rig": {"winch": 40000, "crane": 3000, "reach": 18, "head": [0, 2.3, 0.6], "mast": true}
+      "rig": {"winch": 40000, "crane": 3000, "reach": 18, "head": [0, 2.3, 0.6], "legs": {"x": 1.35, "y": 0.1, "z": [0.17, 3.02]}}
     },
     {
       "id": "dump_truck",
@@ -208,7 +208,7 @@
       "capacity": 0,
       "bed": {"kind": "none"},
       "hitch": [0, -0.35, 5.3],
-      "rig": {"winch": 120000, "crane": 40000, "reach": 50, "boom": [9.5, 51.5], "head": [0, 2.55, 1.2], "full_slew": true, "rest_slew": 3.14159, "rest_luff": 0.0, "house": true, "carrier": true}
+      "rig": {"winch": 120000, "crane": 40000, "reach": 50, "boom": [9.5, 51.5], "head": [0, 2.55, 1.2], "full_slew": true, "rest_slew": 3.14159, "rest_luff": 0.0, "house": true, "legs": {"x": 1.52, "y": 0.09, "z": [-0.86, 4.78]}}
     },
     {
       "id": "trailer",

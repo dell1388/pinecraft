@@ -1,6 +1,7 @@
 extends Node3D
 ## Pictures of a vehicle on its own wheels, for checking models (not part of
 ## the game): godot --path . scenes/vehicle_stage.tscn -- --id=pickup --out=/tmp/x
+## Add --crane for its crane at rest, working and stretched right out.
 ## Add --debug-collisions before the scene to see the colliders over it.
 
 var args := {"id": "pickup", "out": "user://stage"}
@@ -71,6 +72,22 @@ func _show(id: String) -> void:
 	for name: String in views:
 		cam.look_at_from_position(at + views[name] * d, at)
 		await _snap(id, name)
+	if args.has("crane") and v.rig != null and v.rig.has_crane():
+		var rig := v.rig
+		rig.set_outriggers(true)
+		for i in 60:
+			await get_tree().physics_frame
+		rig.set_physics_process(false)
+		rig.set_process(false)
+		var short := rig.boom_min
+		var far := rig.boom_max
+		for shot: Array in [["rest", rig.rest_slew, rig.rest_luff, short, 1.2], ["work", 0.9, 0.55, lerpf(short, far, 0.25), 3.0], ["far", 0.5, 0.75, far, 4.0], ["close", 0.9, 0.9, short, 2.5]]:
+			rig.joints = {"slew": shot[1], "luff": shot[2], "ext": shot[3], "line": shot[4], "rot": 0.0}
+			for i in 40:
+				rig._draw()
+			var focus := v.global_transform * (rig.head_offset + Vector3(sin(shot[1]) * cos(shot[2]), sin(shot[2]), cos(shot[1]) * cos(shot[2])) * float(shot[3]) * 0.45)
+			cam.look_at_from_position(focus + Vector3(-1.0, 0.35, 0.75).normalized() * (6.0 + float(shot[3]) * 1.25), focus)
+			await _snap(id, "crane_" + String(shot[0]))
 	cam.fov = 80
 	var eye := AssetLook.mark(String(v.vehicle_id), "eye", Vector3(0, 1, 0))
 	cam.global_transform = v.global_transform * Transform3D(Basis(Vector3.RIGHT, -0.18), eye)

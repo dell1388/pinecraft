@@ -53,7 +53,7 @@ def v_hauler():
     slats(y0,y1,hw,z,[(.12,.18),(.32,.18),(.52,.18),(.74,.11),(.96,.11)],'wood','wood',4,4); flaps(.95,2.42,.42,1.14,.56); tailbar(3.18,.90)
     for e in(-1,1): bxm((e*.86,.62,.86),(.42,.75,.30),'black',.03)
     F(cyl((-.5,-.02,.95),(-.5,-.02,2.15),.05,16),'steel')
-    if GAME: bxm((0,-.03,1.05),(.5,.16,.5),'iron'); T([(0,-.03,1.1),(0,-.03,2.05)],.10,'black',4)
+    if GAME: [bxm((e*1.0,q,1.10),(.24,.26,.26),'black',.012) for e in(-1,1) for q in(.12,2.85)]; bxm((0,-.03,1.05),(.5,.16,.5),'iron'); T([(0,-.03,1.1),(0,-.03,2.05)],.10,'black',4)
 def knuckle(x,y,z0,m='body'):
     """Folding service crane, standing up and reaching back with its hook down."""
     F(lathe([(0,0),(.30,0),(.30,.14),(.22,.18),(.22,.42),(0,.42)],(x,y,z0),(0,0,1),24),'iron'); T([(x,y,z0+.3),(x,y,z0+1.55)],.17,m,4)
@@ -74,7 +74,7 @@ def v_service():
         cut(o,cs); F(o,'body',.0); bxm((e*.95,(y0+y1)/2,2.02),(.50,y1-y0+.04,.035),'body',.010)
         for y,z in((.52,1.45),(1.2,1.62),(2.03,1.62),(2.78,1.62)): F(lathe([(.055,0),(.055,.012),(.035,.016),(.03,.03),(0,.03)],(X,y,z),(e,0,0),16),'steel')
         F(prism(rpoly([*[(q[0]-.05 if q[0]<1.9 else q[0]+.05,q[1]+(.05 if q[1]>.9 else 0)) for q in t],*reversed(t)],0),*sorted((X,X+e*.05))),'body')
-        bxm((e*1.0,3.19,1.02),(.22,.18,.95),'iron',.012); F(cyl((e*1.0,3.2,.30),(e*1.0,3.2,.7),.05,14),'steel'); bxm((e*1.0,3.2,.27),(.30,.26,.05),'iron',.01); bxm((e*1.1,y1+.012,1.5),(.13,.03,.26),'red',.01); T([(e*.62,.25,2.02),(e*.62,3.05,2.02)],.02,'black')
+        GAME or (bxm((e*1.0,3.19,1.02),(.22,.18,.95),'iron',.012),F(cyl((e*1.0,3.2,.30),(e*1.0,3.2,.7),.05,14),'steel'),bxm((e*1.0,3.2,.27),(.30,.26,.05),'iron',.01)); bxm((e*1.1,y1+.012,1.5),(.13,.03,.26),'red',.01); T([(e*.62,.25,2.02),(e*.62,3.05,2.02)],.02,'black')
     planks(y0,y1,.72,1.35,9,'grid',.04); bxm((0,y0+.03,1.7),(1.44,.05,.7),'body'); bxm((0,2.95,1.52),(1.44,.05,.36),'body'); bxm((0,2.2,1.48),(.9,.7,.26),'black',.03); tailbar(3.16,.86,.8)
     for y in R_: axle(y,r,1.0,.45); [wheel3((e*1.02,y,r),e,r,.30) for e in(-1,1)]
     knuckle(0,.62,1.36); NODE[0]='Body'
@@ -99,7 +99,7 @@ def v_dump():
     for e in(-1,1): bxm((e*.88,.35,1.0),(.46,1.0,.38),'black',.03); [bxm((e*.88,.35+.3*k,1.0),(.48,.04,.40),'steel',.004) for k in(-1,1)]
     fender(.84,1.32,1.10,3.60,.90,1.24,'black')
 def leg(x,y,z,e,out=.55):
-    if GAME: out=.10; X=e*(x+out); bxm((X-e*.12,y,z),(.36,.22,.24),'iron',.012); F(cyl((X,y,z-.35),(X,y,z+.48),.12,18),'body'); F(cyl((X,y,z-.44),(X,y,z-.35),.07,16),'steel'); bxm((X,y,z-.47),(.38,.38,.06),'iron',.012); return
+    if GAME: bxm((e*x,y,z),(.30,.30,.30),'black',.015); return # the legs are parts of the crane there
     bxm((e*(x+out/2-.2),y,z),(out+.5,.20,.22),'iron',.012); X=e*(x+out); F(cyl((X,y,z-.35),(X,y,z+.48),.12,18),'body'); F(cyl((X,y,z-.36),(X,y,z-.30),.13,18),'iron'); F(cyl((X,y,.06),(X,y,z-.3),.07,16),'steel'); bxm((X,y,.04),(.42,.42,.07),'iron',.012)
 def v_crane():
     mats(YEL); pm('lampgrey','B9BDB8',0,.3,0,.2); front_end(1.4,-3.7,.64,w=.40,strips=True); chassis(-2.6,4.9,1.28,.55,.3); top=1.66
@@ -126,6 +126,58 @@ def house(x,y,z,luff=.42,L=9.5):
         F(obj('bm',vs,[(0,1,2,3),(4,5,6,7)]+[(i,(i+1)%4,4+(i+1)%4,4+i) for i in range(4)]),m,.02)
     seg(-.5,L*.62,.54,.66,'body'); seg(L*.60,L*.64,.60,.72,'body'); seg(L*.62,L*.84,.42,.52,'black'); seg(L*.83,L*.86,.47,.57,'black'); seg(L*.84,L,.32,.40,'body'); seg(L-.05,L+.35,.40,.62,'body')
     a=p+d*(L*.30)-n*.36; b=V((0,y-.55,z+.72)); m_=b.lerp(a,.55); [F(cyl(b+V((e*.2,0,0)),m_+V((e*.2,0,0)),.11,18),'black') for e in(-1,1)]; [F(cyl(m_+V((e*.2,0,0)),a+V((e*.2,0,0)),.065,16),'steel') for e in(-1,1)]; tip=p+d*(L+.2)-n*.3; F(cyl(p+d*.2+n*.45,p+d*(L+.1)+n*.38,.012,6),'dark'); hook(tip,1.5,2.4); NODE[0]='Body'
+# ------------------------------------------------------------------ crane arms: each part on its own, its root pin at the origin, running along +y
+def girder(st,m,bev=.012):
+    """A box beam through stations (y, width, bottom, top)."""
+    vs=[]; [vs.extend([(-w/2,y,a),(w/2,y,a),(w/2,y,b),(-w/2,y,b)]) for y,w,a,b in st]; n=len(st); fs=[(0,1,2,3),tuple(range(4*n-4,4*n))]
+    for k in range(n-1): fs+=[(4*k+i,4*k+(i+1)%4,4*k+4+(i+1)%4,4*k+4+i) for i in range(4)]
+    F(obj('gd',vs,fs),m,bev,ang=25)
+def pin(y,z,w,r,m='iron'): F(cyl((-w/2,y,z),(w/2,y,z),r,18),m); [F(cyl((e*w/2,y,z),(e*(w/2+.025),y,z),r*.55,8),'steel') for e in(-1,1)]
+def sheave(x,y,z,r,w=.06): F(lathe([(0,-w/2),(r,-w/2),(r,-w*.3),(r*.84,0),(r,w*.3),(r,w/2),(0,w/2)],(x,y,z),(1,0,0),22),'black'); F(cyl((x-w*.7,y,z),(x+w*.7,y,z),r*.3,10),'steel')
+def ram(y1,r,m='black',tw=0.):
+    """A ram's barrel, eye at the origin; the rod is its own part, one metre long, and is stretched to reach."""
+    for x in((-tw,tw) if tw else (0,)):
+        F(cyl((x,.06,0),(x,y1,0),r,18),m); [F(cyl((x,q,0),(x,q+.07,0),r*1.18,18),'iron') for q in(.05,y1-.07)]; F(cyl((x-r*.8,0,0),(x+r*.8,0,0),r*.95,14),'iron'); T([(x,.2,r*1.05),(x,y1-.1,r*1.05)],r*.16,'steel',6)
+def rod(r,tw=0.): [F(cyl((x,0,0),(x,1.,0),r,14),'steel') for x in((-tw,tw) if tw else (0,))]
+def foot_and_beam(s=1.):
+    NODE[0]='Outrigger'; bxm((-.35*s,0,0),(.95*s,.22*s,.22*s),'iron',.012); F(cyl((.15*s,0,-.32*s),(.15*s,0,.52*s),.115*s,18),'body'); [F(cyl((.15*s,0,q*s),(.15*s,0,(q+.06)*s),.135*s,18),'iron') for q in(-.34,.46)]; bxm((.15*s,0,.56*s),(.12*s,.12*s,.06*s),'black')
+    NODE[0]='Foot'; F(cyl((0,0,0),(0,0,.75*s),.070*s,14),'steel'); F(lathe([(.0,.12),(.10,.12),(.14,.04),(0,.04)],(0,0,0),(0,0,1),14),'iron'); bxm((0,0,.02),(.44*s,.44*s,.05),'iron',.012); [bxm((0,e*.12*s,.06),(.36*s,.03,.06),'iron') for e in(-1,1)]
+def grapple():
+    """Yellow block with its rope wheels, a rotator, and two pairs of curved tines."""
+    NODE[0]='Block'
+    for e in(-1,1): F(prism(rpoly([(-.17,.80),(-.10,1.02),(.10,1.02),(.17,.80),(.10,.62),(-.10,.62)],.04,2),*sorted((e*.085,e*.115))),'body',.008); sheave(e*.045,0,.84,.15,.06)
+    pin(0,.84,.24,.05); F(lathe([(0,.62),(.13,.62),(.13,.56),(.17,.55),(.17,.46),(0,.46)],(0,0,0),(0,0,1),20),'iron'); girder([(-.24,.30,.36,.46),(-.16,.46,.34,.49),(.16,.46,.34,.49),(.24,.30,.36,.46)],'body',.015); [F(cyl((e*.2,-.26,.4),(e*.2,.26,.4),.05,14),'iron') for e in(-1,1)]; F(cyl((-.17,.0,.43),(.17,.0,.43),.055,14),'black')
+    NODE[0]='Claw'; o=[(-.03,.05),(.10,.06),(.25,-.12),(.29,-.36),(.20,-.62),(.02,-.80),(-.10,-.84),(.06,-.68),(.14,-.52),(.18,-.34),(.13,-.14),(.0,-.05)]
+    for y in(-.17,.17): c=prism([(q[0],q[1]) for q in rpoly(o,.03,1)],-.035,.035); c.data.transform(Matrix.Rotation(-pi/2,4,'Z')); c.data.transform(Matrix.Translation((0,y,0))); F(c,'iron',.010)
+    F(cyl((.24,-.17,-.30),(.24,.17,-.30),.035,10),'steel'); bxm((.20,0,-.52),(.03,.34,.14),'iron',.008,('Y',.42))
+def v_knuckle():
+    """The folding elbow crane, at the service truck's size."""
+    mats(YEL); NODE[0]='Column'
+    F(lathe([(0,-.62),(.27,-.62),(.27,-.50),(.21,-.46),(0,-.46)],(0,0,0),(0,0,1),24),'iron'); F(prism(rpoly([(-.17,-.5),(-.20,-.1),(-.12,.14),(.12,.14),(.20,-.05),(.30,-.36),(.17,-.5)],[.02,.05,.06,.06,.05,.04,.02],2),-.20,-.13),'body',.01); F(prism(rpoly([(-.17,-.5),(-.20,-.1),(-.12,.14),(.12,.14),(.20,-.05),(.30,-.36),(.17,-.5)],[.02,.05,.06,.06,.05,.04,.02],2),.13,.20),'body',.01); bxm((0,-.12,-.30),(.30,.10,.40),'body'); pin(0,0,.44,.09); pin(.24,-.36,.44,.05)
+    T([(.23,-.10,-.45),(.25,-.14,-.1),(.20,.05,.16),(.14,.35,.20)],.018,'black',6,.08)
+    NODE[0]='Main'; A=4.2; girder([(-.16,.22,-.14,.13),(.35,.24,-.20,.17),(1.45,.24,-.23,.17),(3.6,.20,-.12,.13),(A-.12,.20,-.10,.12)],'body')
+    for e in(-1,1): F(prism(rpoly([(A-.55,-.10),(A-.50,.12),(A-.05,.15),(A+.13,.06),(A+.13,-.06),(A-.05,-.15)],.04,2),*sorted((e*.105,e*.145))),'body',.008); F(prism(rpoly([(1.05,-.16),(1.30,-.36),(1.55,-.36),(1.95,-.14)],.04,2),*sorted((e*.09,e*.13))),'body',.008); F(prism(rpoly([(A-1.75,-.12),(A-1.5,-.28),(A-1.3,-.28),(A-1.0,-.08)],.04,2),*sorted((e*.08,e*.12))),'body',.008); T([(e*.06,.2,.20),(e*.06,2.,.205),(e*.06,A-.3,.165)],.014,'black',5); [bxm((0,q,.185),(.20,.07,.03),'iron') for q in(.8,1.9,3.0)] if e>0 else 0
+    pin(1.42,-.29,.32,.045); pin(A-1.4,-.21,.30,.04); pin(A,0,.36,.085)
+    NODE[0]='Fore'; C=3.0; girder([(-.13,.17,-.09,.09),(.25,.18,-.15,.13),(1.1,.19,-.16,.13),(C-.05,.19,-.115,.115)],'body'); girder([(C-.10,.24,-.14,.14),(C+.03,.24,-.14,.14)],'iron',.01); [F(prism(rpoly([(.80,-.12),(1.0,-.27),(1.2,-.27),(1.45,-.12)],.04,2),*sorted((e*.07,e*.11))),'body',.008) for e in(-1,1)]; pin(1.1,-.20,.28,.04); T([(0,.1,.16),(0,1.2,.17),(0,C-.2,.15)],.014,'black',5); [bxm((0,q,.15),(.16,.06,.03),'iron') for q in(.6,1.7,2.6)]
+    for k,(w,m) in enumerate(((.155,'steel'),(.120,'steel'),(.088,'steel'))): NODE[0]=f'Slide{k+1}'; girder([(-2.9,w,-w*.6,w*.6),(0,w,-w*.6,w*.6)],m,.008); girder([(-.07,w+.035,-w*.6-.018,w*.6+.018),(.02,w+.035,-w*.6-.018,w*.6+.018)],'black',.006)
+    NODE[0]='Tip'; girder([(-.26,.12,-.08,.08),(-.10,.15,-.12,.11),(.06,.13,-.12,.08)],'body',.012); pin(0,-.05,.2,.045); sheave(0,.0,-.07,.09,.05)
+    NODE[0]='Barrel1'; ram(1.00,.075); NODE[0]='Rod1'; rod(.042); NODE[0]='Barrel2'; ram(1.25,.060); NODE[0]='Rod2'; rod(.034); grapple(); foot_and_beam(.85); NODE[0]='Body'
+def v_boom():
+    """The mobile crane's telescope: a yellow outer box and five dark ones inside it."""
+    mats(YEL); NODE[0]='Outer'; Y1=8.4; W,H=.62,.78
+    girder([(-.95,.50,-.22,.24),(-.35,.60,-.36,.38),(.6,W,-.40,.40),(Y1-.1,W,-.39,.39)],'body',.03)
+    for q in(1.9,3.7,5.5,7.2): girder([(q-.05,W+.05,-.42,.42),(q+.05,W+.05,-.42,.42)],'body',.012)
+    girder([(Y1-.28,W+.13,-.47,.47),(Y1,W+.13,-.47,.47)],'body',.02); girder([(Y1-.02,W+.02,-.42,.42),(Y1+.04,W+.02,-.42,.42)],'black',.01)
+    for e in(-1,1): F(prism(rpoly([(2.0,-.36),(2.45,-.62),(3.25,-.62),(3.9,-.36)],.06,2),*sorted((e*.23,e*.31))),'body',.01); F(prism([(2.3,-.10),(2.3,.10),(6.9,.10),(6.9,-.10)],*sorted((e*W/2,e*(W/2+.008)))),'black'); T([(e*.22,.1,.44),(e*.22,Y1-.4,.44)],.016,'black',5)
+    pin(2.85,-.50,.74,.09); pin(0,0,.80,.15); [bxm((0,q,.43),(.52,.08,.05),'iron') for q in(.5,2.8,4.6,6.4)]; sheave(0,Y1-.12,.56,.11,.07); bxm((0,Y1-.12,.50),(.16,.10,.12),'iron')
+    for k in range(5):
+        w,h=.54-.065*k,.68-.075*k; NODE[0]=f'Slide{k+1}'; girder([(-9.15,w,-h/2,h/2),(0,w,-h/2,h/2)],'black',.02); girder([(-.13,w+.05,-h/2-.03,h/2+.03),(0,w+.05,-h/2-.03,h/2+.03)],'body',.012)
+    NODE[0]='Tip'
+    girder([(-.42,.34,-.24,.24),(-.10,.40,-.30,.27),(.02,.40,-.30,.27)],'body',.02)
+    for e in(-1,1): F(prism(rpoly([(-.25,.26),(.02,.44),(.30,.36),(.42,.10),(.30,-.30),(.02,-.40),(-.25,-.28)],.05,2),*sorted((e*.20,e*.25))),'body',.012); F(lathe([(.10,0),(.10,.02),(0,.02)],(e*.25,.14,.12),(e,0,0),14),'iron'); F(lathe([(.10,0),(.10,.02),(0,.02)],(e*.25,.0,-.14),(e,0,0),14),'iron')
+    for e in(-1,0,1): sheave(e*.12,.14,.12,.24,.08); sheave(e*.12,.0,-.14,.18,.08)
+    bxm((0,.44,.02),(.42,.05,.10),'red',.01)
+    NODE[0]='Barrel1'; ram(2.25,.13,'black',.20); NODE[0]='Rod1'; rod(.075,.20); grapple(); foot_and_beam(1.); NODE[0]='Body'
 # ------------------------------------------------------------------ machines
 def bigtyre(c,s,r,w,rim='body'):
     c=V(c); d=(s,0,0); h=w/2; q=r*.52; F(lathe([(q,-h*.8),(q+.03,-h),(r*.90,-h),(r*.97,-h*.8),(r*.97,h*.8),(r*.90,h),(q+.03,h),(q,h*.8)],c,d,48,True),'rubber',ang=40); n=18
@@ -277,7 +329,7 @@ def v_pickup():
             for q in(o,g): q.data.set_sharp_from_angle(angle=math.radians(25))
         elif lo[1]>y1-.09 and hi[1]<y1+.05 and lo[2]>.7 and max(abs(lo[0]),abs(hi[0]))<.85: o['node']='Tailgate'
     bxm((0,3.0,.60),(.09,.16,.05),'iron'); F(lathe([(0,.07),(.035,.06),(.045,.03),(.025,0),(0,0)],(0,3.06,.62),(0,0,1),12),'steel')
-LIN={'pickup':(v_pickup,3.1,.28,.80),'buggy':(v_buggy,2.35,.0,.80),'dirtbike':(v_bike,1.35,.0,.50),'quad':(v_quad,1.55,.0,.45),'hauler':(v_hauler,3.75,.0,1.05),'log_truck':(v_service,3.75,.0,1.45),'dump_truck':(v_dump,4.55,.0,1.35),'loader':(v_loader,3.6,-.95,1.10),'crane_truck':(v_crane,5.9,-.35,2.6),
+LIN={'knuckle':(v_knuckle,3,0,0),'boom':(v_boom,6,3,0),'pickup':(v_pickup,3.1,.28,.80),'buggy':(v_buggy,2.35,.0,.80),'dirtbike':(v_bike,1.35,.0,.50),'quad':(v_quad,1.55,.0,.45),'hauler':(v_hauler,3.75,.0,1.05),'log_truck':(v_service,3.75,.0,1.45),'dump_truck':(v_dump,4.55,.0,1.35),'loader':(v_loader,3.6,-.95,1.10),'crane_truck':(v_crane,5.9,-.35,2.6),
  'trailer':(v_cage,2.5,-.35,.85),'mower_trailer':(v_staketrailer,1.75,-.25,.50),'log_trailer':(lambda:v_logs(),6.6,-.35,.9),'dump_trailer':(v_dumptrailer,3.35,-.35,1.0),'low_loader':(v_flat,4.9,-.35,.95)}
 _m=mats
 def mats(b): _m(b); logmats()
