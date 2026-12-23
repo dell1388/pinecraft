@@ -110,9 +110,14 @@ func spawn() -> Node3D:
 	target.add_child(truck)
 	if truck.loader != null:
 		truck.loader.set_attachment(attachment)
-	truck.global_transform = Transform3D(
-		Basis.from_euler(Vector3(0, global_rotation.y, 0)),
-		global_position + Vector3(0, truck.spawn_height(), 0))
+	# The middle of the whole vehicle over the middle of the pad: a trailer's
+	# drawbar or a loader's bucket sticks out far more at one end.
+	var facing := Basis.from_euler(Vector3(0, global_rotation.y, 0))
+	var ends := truck.ends()
+	truck.global_transform = Transform3D(facing,
+		global_position + Vector3(0, truck.spawn_height(), 0) - facing * Vector3(0, 0, (ends.x + ends.y) * 0.5))
+	if truck.loader != null:
+		truck.loader.snap()      # its bucket is a body of its own
 	vehicle = truck
 	vehicle_spawned.emit(self, truck)
 	return truck

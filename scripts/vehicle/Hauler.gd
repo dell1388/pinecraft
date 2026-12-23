@@ -795,6 +795,19 @@ func seat_of(who: Node3D) -> Transform3D:
 	var seats := passenger_seats()
 	return global_transform * Transform3D(Basis(), seats[mini(i, seats.size() - 1)])
 
+## How far its solid parts reach along it, front (least z) to back, from its
+## origin: drawbar, bucket and all.
+func ends() -> Vector2:
+	var out := Vector2(INF, -INF)
+	var home := global_transform.affine_inverse()
+	for node in find_children("*", "CollisionShape3D", true, false):
+		var cs := node as CollisionShape3D
+		if cs.shape == null or cs.disabled or cs.get_parent() is Area3D:
+			continue
+		var box := (home * cs.global_transform) * cs.shape.get_debug_mesh().get_aabb()
+		out = Vector2(minf(out.x, box.position.z), maxf(out.y, box.end.z))
+	return out if out.x < out.y else Vector2(-body_size.z, body_size.z) * 0.5
+
 ## How high above a pad to put the vehicle so it drops onto its wheels.
 func spawn_height() -> float:
 	var low := 0.0

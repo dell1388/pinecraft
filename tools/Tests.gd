@@ -157,6 +157,8 @@ func _run_all() -> void:
 	await _test(&"the hauler corners instead of sliding", test_hauler_grip)
 	await _test(&"a parked hauler stays put", test_hauler_parked)
 	await _test(&"a pad spawns one vehicle and replaces it", test_vehicle_pad)
+	await _test(&"every pad is big enough for its vehicle", test_pad_sizes)
+	await _test(&"pads in old saves grow and stay on the plot", test_pads_regrow)
 	await _test(&"every vehicle is for sale and has its own pad", test_vehicle_catalogue)
 	await _test(&"every vehicle settles, drives and carries", test_vehicle_fleet)
 	await _test(&"the dump truck tips its load out", test_dump_truck)
@@ -5247,6 +5249,55 @@ func test_hauler_parked() -> void:
 	await step(150)
 	check(before.distance_to(truck.global_position) > 5.0,
 		"the truck would not drive away after being parked")
+	done()
+
+func test_pad_sizes() -> void:
+	_setup()
+	plot.vehicle_host = world
+	for def: BuildingDef in GameData.buildings.values():
+		if def.kind != &"pad":
+			continue
+		for yaw in [0, 1]:
+			var pad := plot.place(def, Vector2i(-10, -10) * Plot.SUB, yaw, false) as VehiclePad
+			await step(1)
+			var v := pad.spawn() as Hauler
+			var home := pad.global_transform.affine_inverse()
+			var half := def.extent() * 0.5
+			var over := -INF
+			for node in v.find_children("*", "CollisionShape3D", true, false):
+				var cs := node as CollisionShape3D
+				if cs.shape == null or cs.disabled or cs.get_parent() is Area3D:
+					continue
+				var box := (home * cs.global_transform) * cs.shape.get_debug_mesh().get_aabb()
+				over = maxf(over, maxf(maxf(-box.position.x, box.end.x) - half.x, maxf(-box.position.z, box.end.z) - half.z))
+			check(over <= -0.15, "the %s comes within %.2f m of the edge of its pad" % [def.vehicle, -over])
+			pad.recall()
+			plot.clear_buildings()
+			await step(1)
+	done()
+
+func test_pads_regrow() -> void:
+	_setup()
+	plot.vehicle_host = world
+	var edge := int(plot.half_extent / Plot.SNAP)
+	for id: String in Plot.PADS_ONCE:
+		var was: Array = Plot.PADS_ONCE[id]
+		for yaw in [0, 1]:
+			var size := Plot.oriented_size(Vector3i(was[0], was[1], was[2]), Vector3i(0, yaw, 0))
+			# In the middle, and hard against the far corner.
+			for cell: Vector2i in [Vector2i(-8, -8), Vector2i(edge - size.x * Plot.SUB, edge - size.z * Plot.SUB)]:
+				plot.from_dict({"tier": 0, "grid": Plot.SNAP, "buildings": [{"id": id, "cell": [cell.x, cell.y], "rot": [0, yaw, 0]}]})
+				check_eq(plot.placed.size(), 1, "%s from an old save (turned %d, at %s)" % [id, yaw, cell])
+				if plot.placed.is_empty():
+					continue
+				var middle := Vector2(cell) + Vector2(size.x, size.z) * Plot.SUB * 0.5
+				var now := Plot.oriented_size((plot.placed[0].def as BuildingDef).size, Vector3i(0, yaw, 0))
+				var moved := (Vector2(plot.placed[0].cell) + Vector2(now.x, now.z) * Plot.SUB * 0.5).distance_to(middle) * Plot.SNAP
+				check(moved < (0.2 if cell.x == -8 else 1.5), "%s moved %.2f m when it grew" % [id, moved])
+				# Saved again and loaded, it stays where it is.
+				var at: Vector2i = plot.placed[0].cell
+				plot.from_dict(plot.to_dict())
+				check_eq(plot.placed[0].cell, at, "%s after saving again" % id)
 	done()
 
 func test_vehicle_pad() -> void:

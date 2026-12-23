@@ -660,6 +660,10 @@ func to_dict() -> Dictionary:
 		var tr: Vector3i = (rec.def as BuildingDef).trim
 		if base == null or tr != base.trim:
 			entry["trim"] = [tr.x, tr.y, tr.z]
+		if (rec.def as BuildingDef).kind == &"pad":
+			# As big as it is now, in case pads are made another size later.
+			var made: Vector3i = (rec.def as BuildingDef).size
+			entry["made"] = [made.x, made.y, made.z]
 		if (rec.def as BuildingDef).tier != 1:
 			entry["tier"] = (rec.def as BuildingDef).tier
 		if float(rec.get("lift", 0.0)) != 0.0:
@@ -669,6 +673,22 @@ func to_dict() -> Dictionary:
 			entry["state"] = node.call("to_dict")
 		items.append(entry)
 	return {"tier": tier, "grid": SNAP, "buildings": items}
+
+## The pads that were smaller before the vehicles were remodelled (v0.2.115),
+## for saves that do not say how big theirs were.
+const PADS_ONCE := {"vehicle_pad": [4, 1, 6], "pad_pickup": [4, 1, 6], "pad_dump_truck": [4, 1, 8], "pad_low_loader": [4, 1, 10]}
+
+## Where a building saved at one size goes at another: about the same middle,
+## moved in from the edge of the plot if it would now reach over it.
+func _regrown(cell: Vector2i, was: Vector3i, now: Vector3i, rot: Vector3i) -> Vector2i:
+	if was == now:
+		return cell
+	var a := oriented_size(was, rot)
+	var b := oriented_size(now, rot)
+	var lo := int(ceil(-(half_extent - CELL) / SNAP - 0.001))
+	var hi := int(floor(half_extent / SNAP + 0.001))
+	return Vector2i(clampi(cell.x - (b.x - a.x) * SUB / 2, lo, maxi(lo, hi - b.x * SUB)),
+		clampi(cell.y - (b.z - a.z) * SUB / 2, lo, maxi(lo, hi - b.z * SUB)))
 
 func from_dict(d: Dictionary) -> void:
 	clear_buildings()
@@ -691,6 +711,10 @@ func from_dict(d: Dictionary) -> void:
 			var sz: Array = entry.get("size", [def.size.x, def.size.y, def.size.z])
 			var tr: Array = entry.get("trim", [def.trim.x, def.trim.y, def.trim.z])
 			def = resized(def, Vector3i(int(sz[0]), int(sz[1]), int(sz[2])), Vector3i(int(tr[0]), int(tr[1]), int(tr[2])))
+		if def.kind == &"pad":
+			var made: Array = entry.get("made", PADS_ONCE.get(String(def.id), []))
+			if made.size() == 3:
+				cell = _regrown(cell, Vector3i(int(made[0]), int(made[1]), int(made[2])), def.size, orientation)
 		var node := place(def, cell, orientation, false, float(entry.get("lift", 0.0)))
 		if node != null and entry.has("state") and node.has_method("from_dict"):
 			# Deferred: the node's _ready must run before its state is restored.

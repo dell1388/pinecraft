@@ -790,7 +790,10 @@ dimensions:
 ## Vehicles
 
 Seven, each sold at the store as a crated pad of its own. Place the pad and it
-spawns that vehicle; use it again to recall and respawn it. They are all one
+spawns that vehicle; use it again to recall and respawn it. Every pad is
+big enough for the whole of its vehicle, which is stood in the middle of it; a
+pad from an older save grows about its middle and moves in from the plot's
+edge if it has to. They are all one
 class driven by `data/vehicles.json` - hull, wheels, springs, engine, bed and
 rig - so a new one is a row of data.
 

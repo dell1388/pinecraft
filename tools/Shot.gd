@@ -757,6 +757,24 @@ func shot_padpanel() -> void:
 		await get_tree().process_frame
 	await snap("padpanel")
 
+## The vehicles on their own pads, from above.
+func shot_pads() -> void:
+	Settings.set_value(&"moving_sun", false, false)
+	world.hud.visible = false
+	world.plot.clear_buildings()
+	var x := -20
+	for id in ["vehicle_pad", "pad_pickup", "pad_dump_truck", "pad_low_loader", "pad_loader", "pad_log_trailer"]:
+		var pad := world.plot.place(GameData.building(StringName(id)), Vector2i(x, -8) * Plot.SUB, 0, false) as VehiclePad
+		x += 6
+		await get_tree().process_frame
+		pad.spawn()
+	for i in 90:
+		await get_tree().physics_frame
+	var at := world.plot.global_position
+	world.player.global_position = at + Vector3(-3, 1, 14)
+	await look(at + Vector3(-3, 17, 15), at + Vector3(-3, 0, -3))
+	await snap("pads")
+
 func shot_ladder() -> void:
 	Settings.set_value(&"moving_sun", false, false)
 	var truck := Hauler.new()
