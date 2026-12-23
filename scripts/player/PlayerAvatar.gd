@@ -254,6 +254,8 @@ func _current_mode(delta: float) -> StringName:
 		return &"drive"
 	if _building():
 		return &"build"
+	if player.has_method(&"resting") and player.resting():
+		return &"rest"
 	if player.swimming():
 		_air = 0.0
 		return &"swim"
@@ -324,7 +326,8 @@ func _update_tool() -> void:
 func _update_visibility() -> void:
 	var cam: Variant = player.camera
 	var mine: bool = cam is Camera3D and (cam as Camera3D).current
-	var shadow_only: bool = mine and not player.third_person and _mode in [&"foot", &"air", &"swim"]
+	var shadow_only: bool = mine and ((not player.third_person and _mode in [&"foot", &"air", &"swim", &"rest"]) \
+		or (player is Player and (player as Player).cab_view()))
 	if shadow_only == _shadow_only:
 		return
 	_shadow_only = shadow_only
@@ -343,6 +346,8 @@ func _base_pose(delta: float) -> Dictionary:
 	match _mode:
 		&"drive", &"operate":
 			_seated(p, delta)
+		&"rest":
+			_resting(p)
 		&"swim":
 			_swimming(p)
 		&"air":
@@ -676,6 +681,16 @@ func _swimming(p: Dictionary) -> void:
 	_add(p, &"Leg_R", Vector3(0.35 * sin(a * 1.3 + PI), 0, 0))
 	_add(p, &"Head", Vector3(0.45, 0, 0))
 	p[&"root"] += Vector3(0, 0.05 * sin(_t * 3.0), 0)
+
+## Overheated: sat on the ground, legs out, head down, fanning himself.
+func _resting(p: Dictionary) -> void:
+	p[&"Leg_L"] = _rest[&"Leg_L"] + Vector3(1.5, 0, -0.18)
+	p[&"Leg_R"] = _rest[&"Leg_R"] + Vector3(1.5, 0, 0.18)
+	p[&"Arm_L"] = Vector3(-0.5, 0, -0.35)
+	p[&"Arm_R"] = Vector3(1.9 + 0.25 * sin(_t * 9.0), 0, -0.4)
+	_add(p, &"Torso", Vector3(0.12, 0, 0))
+	_add(p, &"Head", Vector3(-0.3, 0, 0))
+	p[&"root"] += Vector3(0, -(HIP_HEIGHT - THIGH), 0)
 
 func _seated(p: Dictionary, delta: float) -> void:
 	p[&"Leg_L"] = _rest[&"Leg_L"] + Vector3(1.45, 0, -0.12)

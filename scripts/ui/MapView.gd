@@ -94,7 +94,8 @@ func _draw() -> void:
 	for extra in [["Sell Yard", null if WorldMap.is_ostars() else world.get("depot"), Color(0.98, 0.80, 0.30)],
 			["Hardware Store", world.get("store"), Color(0.55, 0.78, 1.0)],
 			["Vehicle Dealer", world.get("dealer_store"), Color(0.45, 0.9, 0.95)],
-			["Machine Works", world.get("works_store"), Color(0.95, 0.6, 0.35)]]:
+			["Machine Works", world.get("works_store"), Color(0.95, 0.6, 0.35)],
+			["Grocery", world.get("grocery_store"), Color(0.95, 0.45, 0.4)]]:
 		if extra[1] != null:
 			fixed.append([extra[0], (extra[1] as Node3D).global_position, extra[2]])
 	var summit: Node3D = world.get("summit_store")

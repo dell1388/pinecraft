@@ -9,12 +9,13 @@ extends RefCounted
 
 signal changed()
 
-const PERSONAL: Array[StringName] = [&"carry", &"boots"]
+const PERSONAL: Array[StringName] = [&"carry", &"boots", &"sun_gear", &"warm_gear", &"canteen"]
 const HOTBAR_SLOTS := 9
 
 var tools: Array[StringName] = []
 var hotbar: Array[StringName] = []
 var levels: Dictionary = {}              ## personal track -> int
+var vitals := Vitals.new()               ## heat, cold, hunger, and their food
 
 func _init() -> void:
 	reset()
@@ -25,6 +26,7 @@ func reset() -> void:
 	hotbar.resize(HOTBAR_SLOTS)
 	hotbar.fill(&"")
 	levels.clear()
+	vitals.reset()
 	for track in PERSONAL:
 		levels[track] = 1
 	for id in GameData.start_tools:
@@ -117,7 +119,8 @@ func to_dict() -> Dictionary:
 	for k in levels:
 		lv[String(k)] = int(levels[k])
 	return {"tools": tools.map(func(t): return String(t)),
-		"hotbar": hotbar.map(func(t): return String(t)), "levels": lv}
+		"hotbar": hotbar.map(func(t): return String(t)), "levels": lv,
+		"survival": vitals.to_dict()}
 
 func from_dict(d: Dictionary) -> void:
 	reset()
@@ -130,6 +133,7 @@ func from_dict(d: Dictionary) -> void:
 		for i in HOTBAR_SLOTS:
 			var id := StringName(bar[i]) if i < bar.size() else &""
 			hotbar[i] = id if tools.has(id) else &""
+	vitals.from_dict(d.get("survival", {}))
 	var lv: Dictionary = d.get("levels", {})
 	for track in PERSONAL:
 		if lv.has(String(track)):

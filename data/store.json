@@ -154,6 +154,33 @@
               "target": "tnt_stick"
             }
           ]
+        },
+        {
+          "title": "OUTDOORS",
+          "color": [
+            0.2,
+            0.5,
+            0.62
+          ],
+          "box": [
+            0.9,
+            0.7,
+            0.7
+          ],
+          "products": [
+            {
+              "kind": "upgrade",
+              "target": "sun_gear"
+            },
+            {
+              "kind": "upgrade",
+              "target": "warm_gear"
+            },
+            {
+              "kind": "upgrade",
+              "target": "canteen"
+            }
+          ]
         }
       ]
     },
@@ -205,6 +232,36 @@
             {
               "kind": "unlock",
               "target": "pad_loader"
+            }
+          ]
+        },
+        {
+          "title": "ROUGH COUNTRY",
+          "color": [
+            0.72,
+            0.46,
+            0.18
+          ],
+          "box": [
+            1.0,
+            0.8,
+            0.7
+          ],
+          "products": [
+            {
+              "kind": "part",
+              "target": "dune_tires",
+              "level": 2
+            },
+            {
+              "kind": "part",
+              "target": "cooling",
+              "level": 2
+            },
+            {
+              "kind": "part",
+              "target": "snow_chains",
+              "level": 2
             }
           ]
         }
@@ -477,6 +534,66 @@
             {
               "kind": "unlock",
               "target": "topiary"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "grocery",
+      "name": "GROCERY",
+      "sections": [
+        {
+          "title": "FOOD",
+          "color": [
+            0.78,
+            0.3,
+            0.2
+          ],
+          "box": [
+            0.6,
+            0.45,
+            0.45
+          ],
+          "products": [
+            {
+              "kind": "food",
+              "target": "apple"
+            },
+            {
+              "kind": "food",
+              "target": "sandwich"
+            },
+            {
+              "kind": "food",
+              "target": "stew"
+            },
+            {
+              "kind": "food",
+              "target": "feast"
+            }
+          ]
+        },
+        {
+          "title": "DRINKS",
+          "color": [
+            0.2,
+            0.5,
+            0.75
+          ],
+          "box": [
+            0.5,
+            0.5,
+            0.4
+          ],
+          "products": [
+            {
+              "kind": "food",
+              "target": "water"
+            },
+            {
+              "kind": "food",
+              "target": "coffee"
             }
           ]
         }
