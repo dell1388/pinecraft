@@ -85,6 +85,9 @@ func _host_map() -> void:
 		await get_tree().create_timer(0.25).timeout
 		t += 0.25
 	_check(world.guests.size() == 1, "a guest joined (%d)" % world.guests.size())
+	# Everything that can be mended or built on this map is, while they are here.
+	for c in world.find_children("*", "Crossing", true, false):
+		WorldBuilt.add((c as Crossing).place, &"lumber_oak", 99.0)
 	# Stays in the water while the guest looks, until they leave.
 	t = 0.0
 	var depth := 0.0
@@ -107,6 +110,10 @@ func _see_map(client: NetClient) -> void:
 	if found != null:
 		var off := found.global_position.distance_to(lake)
 		_check(off < 6.0 and found.swimming(), "the host is seen swimming in the lake at %.0f m (%.1f m from it, %.1f m deep)" % [lake.y, off, found.water_depth()])
+	var works := world.find_children("*", "Crossing", true, false)
+	var left := works.filter(func(c): return not (c.done() and c._was_done))
+	_check(not works.is_empty() and left.is_empty(), "the %d bridges and dams the host finished are whole here%s" % [works.size(),
+		"" if left.is_empty() else ", but not " + ", ".join(left.map(func(c): return c.place))])
 
 func _host() -> void:
 	_check(Net.host(PORT) == "", "the host opened its port")

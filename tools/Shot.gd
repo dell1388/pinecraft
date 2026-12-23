@@ -2386,6 +2386,8 @@ func shot_stepsplaces() -> void:
 		await look(from, at + Vector3(0, 1.5, 0))
 		for i in 40:
 			await get_tree().process_frame
+		if args.has("cost"):
+			await _cost(name.replace(" ", ""))
 		await snap("p_" + name.replace(" ", "").replace("'", ""))
 
 ## Somebody stands at Slide Corner for a while: do rocks come down on it?
