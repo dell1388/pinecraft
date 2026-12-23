@@ -27,15 +27,15 @@ const ISLES: Array[Dictionary] = [
 	# The old south road, and its bridge down in the river.
 	{"name": "Collapsed Bridge", "kind": "abutments", "over": Vector2(60, 559), "across": Vector2(0.962, -0.272), "half": 24.0},
 	# Race tracks.
-	{"name": "Redsand Raceway", "kind": "track", "loop": true, "points": [Vector2(-330, 384), Vector2(-250, 380), Vector2(-206, 430),
+	{"name": "Redsand Raceway", "kind": "track", "race": true, "loop": true, "points": [Vector2(-330, 384), Vector2(-250, 380), Vector2(-206, 430),
 		Vector2(-222, 510), Vector2(-280, 560), Vector2(-360, 575), Vector2(-440, 565), Vector2(-520, 580), Vector2(-556, 525),
 		Vector2(-505, 480), Vector2(-430, 490), Vector2(-385, 440)]},
-	{"name": "Frostreach Ice Run", "kind": "track", "loop": true, "points": [Vector2(84, -1890), Vector2(110, -1970), Vector2(180, -2005),
+	{"name": "Frostreach Ice Run", "kind": "track", "race": true, "loop": true, "points": [Vector2(84, -1890), Vector2(110, -1970), Vector2(180, -2005),
 		Vector2(255, -1965), Vector2(285, -1880), Vector2(240, -1810), Vector2(275, -1730), Vector2(240, -1640), Vector2(160, -1640),
 		Vector2(140, -1720), Vector2(100, -1800)]},
-	{"name": "Greenwood Sprint", "kind": "track", "points": [Vector2(470, 610), Vector2(400, 690), Vector2(310, 750), Vector2(270, 850),
+	{"name": "Greenwood Sprint", "kind": "track", "race": true, "points": [Vector2(470, 610), Vector2(400, 690), Vector2(310, 750), Vector2(270, 850),
 		Vector2(340, 930), Vector2(450, 900), Vector2(560, 860), Vector2(650, 770), Vector2(760, 720), Vector2(850, 650)]},
-	{"name": "Spine Hillclimb", "kind": "climb", "style": "track", "route": [Vector2(560, -90), Vector2(520, -160), Vector2(640, -260), Vector2(800, -390)]},
+	{"name": "Spine Hillclimb", "kind": "climb", "race": true, "style": "track", "route": [Vector2(560, -90), Vector2(520, -160), Vector2(640, -260), Vector2(800, -390)]},
 	{"name": "Rockfall Road", "kind": "climb", "style": "dirt", "from": "Abandoned Mine Camp", "route": [Vector2(560, -480)], "to": "Cinder Ledge"},
 	# The old south road, up to its bridge from both sides, and the ways in.
 	{"name": "South Road West", "kind": "link", "to": "Collapsed Bridge West"},

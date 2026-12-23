@@ -622,6 +622,42 @@ Quotas follow how much country each species actually has, so a seed that grows
 little swamp gets a few willows rather than an empty field grinding away at a
 region that is not there.
 
+### The frontier
+
+Newer places, on the isles map only, each with ground of its own. `Frontier.gd`
+lists them, `Groundwork.gd` shapes the land for them after everything else, and
+`FrontierBuilder.gd` puts them up. Caves are planned on the land as it was before
+that, so the mines stay where they were.
+
+- **To come across:** Abandoned Mine Camp, Redsand Oasis, Ranger Station, Buried
+  Caravan, Summit Shrine, Smugglers' Dock, Star Crater Dig.
+- **Good wood behind hard ways in:** Raven's Table (lay 8 m³ of logs over the ravine),
+  Beaver Eyot (dam the brook with 6 m³ of logs or stone and the channel drops to a
+  ford), Old Root Island (a winding root path 4 m wide), Cinder Ledge (boulders come
+  down Rockfall Road while anyone is on it), The Needle's Eye (a rock arch 3.7 m high).
+- **To build:** those two, the Collapsed Bridge on the old south road (5 m³ of planks)
+  and the props in the Old Shaft at the mine camp (2 m³ of planks). Take the wood to the
+  stakes: [E] gives what you carry, and pieces of yours left on the ground there are
+  used too. It is saved under `world_built`.
+- Water above sea level is real water: you swim in it and it floods an engine.
+
+### Races
+
+Four tracks: Redsand Raceway and Frostreach Ice Run are circuits, one lap or five;
+Greenwood Sprint and Spine Hillclimb are one run from end to end.
+
+- Stop on the painted grid behind the line. Once everyone on it stands still there is a
+  count of three; leaving early is a false start. Anyone else on the grid races too.
+- Pass the checkpoints in order. Getting out for five seconds, straying 90 m off the
+  track, or four minutes without a checkpoint ends your race.
+- [E] on the small board changes one lap for five; [E] on the big one goes through the
+  best times.
+- Times rank by **bracket**: track, laps, vehicle and gearbox (as fitted at the start).
+  Your best lap in the bracket drives with you as a ghost, which nothing can touch.
+- Saved under `races`. In co-op the host keeps the times and does the timing, so a
+  guest's time includes the unevenness of their connection.
+- `scenes/race_probe.tscn` drives a real truck round every track with the ordinary keys.
+
 ## Mayhem
 
 * **TNT** is sold by the stick at the hardware store (EXPLOSIVES, $50 each,
@@ -1068,7 +1104,7 @@ scripts/ui/        UITheme, UIKit, GameHUD, Compass, Journal, MapView, KeyGuide,
 assets/fonts/      Rubik, Lilita One (SIL OFL)
 data/              items, recipes, buildings, upgrades, prices, quests, store, balance
 scripts/net/       Net (autoload), NetHost, NetClient, PlayerInput, Avatar
-tools/             Bench, Tests, SmokeWorld, Probe, NetProbe
+tools/             Bench, Tests, SmokeWorld, Probe, NetProbe, RaceProbe
 ```
 
 Everything numeric lives in `data/*.json`: items and their mass, size, colour,

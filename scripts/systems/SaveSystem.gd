@@ -88,6 +88,7 @@ static func save_game(plot: Plot, player: Node3D = null, path: String = "",
 		"player_state": PlayerState.to_dict(),
 		"plot": plot.to_dict(),
 		"world_built": WorldBuilt.to_dict(),
+		"races": RaceBook.to_dict(),
 		"survival": PlayerState.vitals.to_dict(),
 	}
 	if manager != null:
@@ -143,6 +144,7 @@ static func load_game(plot: Plot, player: Node3D = null, path: String = "",
 	PlayerState.vitals.from_dict(doc.get("survival", {}))
 	Economy.from_dict(doc.get("economy", {}))
 	WorldBuilt.from_dict(doc.get("world_built", {}))
+	RaceBook.from_dict(doc.get("races", {}))
 	if manager != null:
 		# Clear exactly what a save would have written before writing it back,
 		# or loading twice doubles the stockpile. That includes whatever is in

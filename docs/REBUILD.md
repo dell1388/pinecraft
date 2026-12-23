@@ -97,7 +97,11 @@ of 53 kg logs moved them up to 0.22 m.
   race starts. In a multiplayer race everyone may start together, and results are
   shown by bracket. **(proposed)**
 - Tracks: Redsand Raceway (desert circuit), Spine Hillclimb, Frostreach Ice Run,
-  Greenwood Sprint. **(proposed)**
+  Greenwood Sprint. **(proposed)** The last two are single runs, end to end, with
+  no five-lap race; whether that will do is a question for the owner.
+
+Built so far: the seven places and the collapsed bridge, five groves of valuable
+wood, the four tracks with their races, ghosts and boards.
 
 ## The look
 
@@ -129,6 +133,15 @@ style, its period or its shapes. **(owner)**
 
 Need something in another session's file? Keep the change small and tell that
 session. Put new code in new files where you can.
+
+## Rules learnt the hard way
+
+- Never keep a function (Callable, lambda) in a `static var`: it outlives its
+  script and corrupts memory at quit. A test checks for it.
+- Check `is_instance_valid(guest)` after every `await`: calling a method on a freed
+  player can take the whole game down, not only print an error.
+- `scenes/net_probe.tscn` is the co-op check. Run it more than once before trusting
+  a pass, on your own `--port` and `XDG_DATA_HOME`.
 
 ## Where the pieces meet
 

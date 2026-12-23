@@ -71,6 +71,10 @@ func _host() -> void:
 	var from := guest.global_position
 	# The bridge out on the south road is mended while they are here.
 	WorldBuilt.add("Collapsed Bridge", &"lumber_oak", 99.0)
+	# A time is set on a track, and its board turned to five laps.
+	var ring := world.races.track("Redsand Raceway")
+	ring.change_laps()
+	RaceBook.enter(RaceBook.bracket(ring.place_name, 5, "pickup", 1), "Host", 71.5)
 	# The guest walks forward for a while (it presses W at its end).
 	t = 0.0
 	while guest.global_position.distance_to(from) < 2.0 and t < 30.0:
@@ -152,6 +156,12 @@ func _host() -> void:
 		await get_tree().create_timer(0.25).timeout
 		t += 0.25
 	_check(guest.driving() and truck.driver == guest, "the guest got into the truck")
+	# As if they had set off on a race, with a best lap of their own to beat.
+	RaceBook.keep_lap(ring.key_for(truck), world.races.driver_name(guest), 40.0, [40.0], GhostCar.pose_of(truck.global_transform))
+	for i in 12:
+		if ring.racer_of(truck).is_empty():
+			ring._start(truck)
+		await get_tree().create_timer(0.25).timeout
 	var parked := truck.global_position
 	t = 0.0
 	while truck.global_position.distance_to(parked) < 4.0 and t < 30.0:
@@ -294,6 +304,9 @@ func _join() -> void:
 		if (c as Crossing).place == "Collapsed Bridge":
 			mended = c
 	_check(mended != null and mended.done() and mended._was_done, "the bridge the host mended is whole here")
+	var ring := world.races.track("Redsand Raceway")
+	_check(ring.laps == 5 and absf(RaceBook.best(RaceBook.bracket(ring.place_name, 5, "pickup", 1), "Host") - 71.5) < 0.01,
+		"the race board says here what it says on the host")
 	# Build a bin: the host puts it up, and here it is solid.
 	var def := GameData.building(&"storage")
 	client.send_build({"op": "place", "def": "storage", "tier": 1, "size": [def.size.x, def.size.y, def.size.z],
@@ -369,6 +382,14 @@ func _join() -> void:
 		await get_tree().create_timer(1.0).timeout
 		t += 1.0
 	_check(world.player.driving() and world.player.vehicle == truck, "this player is in the truck here too")
+	var racing := false
+	t = 0.0
+	while not (racing and not ring.my_ghost.is_empty()) and t < 5.0:
+		await get_tree().process_frame
+		t += get_process_delta_time()
+		racing = racing or not ring.racer_of(truck).is_empty()
+	_check(racing, "this player's race shows here")
+	_check(absf(float(ring.my_ghost.get("t", 0.0)) - 40.0) < 0.01, "their own best lap came over to race against")
 	var mine := PlayerState.vitals
 	_check(mine.fed < 0.55 and int(mine.pack.get(&"stew", 0)) == 2, "this player's hunger and food came over (%s)" % str(mine.to_dict()))
 	_check(int(truck.part_levels.get(&"dune_tires", 1)) == 2, "the truck's parts came over (%s)" % str(truck.part_levels))

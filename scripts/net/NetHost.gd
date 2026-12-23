@@ -28,6 +28,7 @@ var _poses: Dictionary = {}           ## id -> last pose sent
 var _sent_at: Dictionary = {}         ## id -> tick it was last sent
 var _carrier_sent: Dictionary = {}    ## id -> the carrier its last pose was relative to
 var _holder: Dictionary = {}          ## piece -> the player carrying it, this update
+var _race_sent: Dictionary = {}     ## peer -> [hash of the races, RaceBook version] last sent
 var _econ_hash: Dictionary = {}     ## peer -> hash of the last money and kit sent
 var _tick: int = 0
 var _acc: float = 0.0
@@ -91,6 +92,7 @@ func on_guest_left(peer: int) -> void:
 	_ready_peers.erase(peer)
 	_mail.erase(peer)
 	_econ_hash.erase(peer)
+	_race_sent.erase(peer)
 	world.call("remove_guest", peer)
 
 func on_guest_input(peer: int, state: Dictionary) -> void:
@@ -239,6 +241,24 @@ func _on_warped(peer: int, p: Player) -> void:
 		return
 	_post(peer, {"t": "warp", "s": p.net_warp_seq,
 		"x": [p.global_position.x, p.global_position.y, p.global_position.z]})
+
+## How the race tracks stand, to whoever has not heard it; the times with it
+## only when one has been set.
+func _send_races() -> void:
+	var races: Variant = world.get("races")
+	if races == null:
+		return
+	var s: Dictionary = (races as Races).state(func(v: Node) -> int: return int(_ids.get(_key_of(v, "v"), -1)))
+	var h := Races.signature(s)
+	for peer in _ready_peers:
+		var sent: Array = _race_sent.get(peer, [0, -1])
+		if sent[0] == h and sent[1] == RaceBook.version:
+			continue
+		var entry := {"t": "race", "s": s}
+		if sent[1] != RaceBook.version:
+			entry["times"] = RaceBook.times
+		_race_sent[peer] = [h, RaceBook.version]
+		_post(peer, entry)
 
 func _post(peer: int, entry: Dictionary) -> void:
 	if not _mail.has(peer):
@@ -508,6 +528,8 @@ func _physics_process(delta: float) -> void:
 				if not _mail.has(peer):
 					_mail[peer] = []
 				(_mail[peer] as Array).append(mine)
+	if check_state:
+		_send_races()
 	if _tick % VIEW_EVERY == 0:
 		for peer in _ready_peers:
 			var p := _guest(peer)
