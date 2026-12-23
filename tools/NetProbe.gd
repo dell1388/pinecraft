@@ -103,6 +103,26 @@ func _host() -> void:
 		await get_tree().create_timer(0.25).timeout
 		t += 0.25
 	_check(log_piece.state == LooseItem.State.HELD, "the guest picked up a log on the host")
+	# A big log between the two of them: each takes an end, and it comes up.
+	var host_player := world.player
+	var big := world.manager.spawn(&"wood_ironwood", Transform3D(LooseItem.lying_basis(PI * 0.5), guest.global_position + Vector3(0, 1.0, -2.0)),
+		0, Vector3.ZERO, Solid.cylinder(0.3, 0.3, 3.4), true)
+	_check(big.takes_two(), "the big log takes two (%.0f kg)" % big.mass)
+	var stood := host_player.global_transform
+	host_player.global_position = guest.global_position + Vector3(1.3, 0.3, 0)
+	await get_tree().create_timer(1.0).timeout
+	var lay := big.global_position.y
+	for pair in [[guest, -1.3], [host_player, 1.3]]:
+		var who: Player = pair[0]
+		who._hold_for_tests = true
+		_check(who._grab_drag_item(big, big.global_transform * Vector3(0, pair[1], 0)), "%s took an end of it" % ("the guest" if who == guest else "the host"))
+	await get_tree().create_timer(4.0).timeout
+	_check(big.holders.size() == 2 and big.global_position.y > lay + 0.4, "host and guest lifted it together (%.2f m)" % (big.global_position.y - lay))
+	for who: Player in [guest, host_player]:
+		who._release_dragged()
+		who._hold_for_tests = false
+	big.global_position += Vector3(0, 0, -12.0)
+	host_player.global_transform = stood
 	# A truck beside them: they get in, drive off, get out.
 	var truck := Hauler.new()
 	truck.setup(world.manager, 0, &"pickup")
@@ -296,6 +316,14 @@ func _join() -> void:
 		rmb.pressed = true
 		client.send_press(rmb)
 	_check(world.player.carried_count() == 1, "the log is on this player's rack (%d)" % world.player.carried_count())
+	# A big log carried with the host slows this player here too.
+	var slowest := 1.0
+	t = 0.0
+	while slowest > 0.95 and t < 15.0:
+		await get_tree().create_timer(0.25).timeout
+		t += 0.25
+		slowest = minf(slowest, world.player.drag_pace())
+	_check(slowest <= 0.95, "sharing a big log slows this player (%.2f)" % slowest)
 	# The host parks a truck by us: F to get in.
 	var truck: Hauler = null
 	t = 0.0

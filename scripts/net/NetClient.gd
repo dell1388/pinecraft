@@ -580,6 +580,7 @@ func _view(e: Dictionary) -> void:
 	p.last_prompt = String(e.get("prompt", ""))
 	p.selected_slot = int(e.get("slot", -1))
 	p.net_carry = e.get("carry", [0, 0.0])
+	p.net_pace = float(e.get("pace", 1.0))
 	var veh := int(e.get("veh", -1))
 	var pas := bool(e.get("pas", false))
 	if veh == _last_veh and pas == p.passenger:
