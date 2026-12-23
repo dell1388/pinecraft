@@ -1999,6 +1999,50 @@ func move_to(after: Transform3D) -> void:
 	for pair in riders:
 		(pair[0] as LooseItem).teleport(after * (pair[1] as Transform3D))
 
+# --- The food box ----------------------------------------------------------------
+
+static var FOOD_ROOM: int = int(Balance.num("survival.truck_food", 12.0))
+## Food kept behind the seat: food id -> how many. Trucks only.
+var larder: Dictionary = {}
+
+## How many meals its food box holds: none on a bike, a quad, a buggy or a trailer.
+func food_room() -> int:
+	return FOOD_ROOM if not is_trailer and String(spec.get("style", "truck")) == "truck" else 0
+
+## Food out of `pack` and into the box, as much as there is room for; with an
+## empty pack, everything back out. Returns what to say.
+func swap_food(pack: Dictionary) -> String:
+	if food_room() == 0:
+		return "nowhere to keep food on this"
+	if pack.is_empty():
+		if larder.is_empty():
+			return "no food in your pack, and none in the truck"
+		var out := Vitals.count(larder)
+		for id in larder:
+			pack[id] = int(larder[id])
+		larder.clear()
+		return "took %d food out of the truck" % out
+	var room := food_room() - Vitals.count(larder)
+	if room <= 0:
+		return "the truck's food box is full (%d)" % food_room()
+	var moved := 0
+	for id in pack.keys():
+		var n := mini(room - moved, int(pack[id]))
+		if n <= 0:
+			break
+		larder[id] = int(larder.get(id, 0)) + n
+		pack[id] = int(pack[id]) - n
+		if int(pack[id]) <= 0:
+			pack.erase(id)
+		moved += n
+	return "%d food put in the truck (%d of %d)" % [moved, Vitals.count(larder), food_room()]
+
+## A line for the prompt, when there is food to put in or take out.
+func food_prompt(pack: Dictionary) -> String:
+	if food_room() == 0 or (pack.is_empty() and larder.is_empty()):
+		return ""
+	return "\n[0] %s   ·   food box %d of %d" % ["take the food" if pack.is_empty() else "store your food", Vitals.count(larder), food_room()]
+
 ## The load is saved with the truck, relative to the bed, so it comes back
 ## lying where it was wherever the truck was left.
 func to_dict() -> Dictionary:
@@ -2016,10 +2060,11 @@ func to_dict() -> Dictionary:
 				t.basis.z.x, t.basis.z.y, t.basis.z.z]})
 	return {"vehicle": String(vehicle_id),
 		"position": [global_position.x, global_position.y, global_position.z],
-		"yaw": global_rotation.y, "cargo": entries,
+		"yaw": global_rotation.y, "cargo": entries, "food": Vitals.food_to_dict(larder),
 		"loader": [loader.lift, loader.tilt, loader.locked, String(loader.attachment)] if loader != null else []}
 
 func from_dict(d: Dictionary) -> void:
+	larder = Vitals.food_from_dict(d.get("food", {}))
 	var p: Array = d.get("position", [0, 2, 0])
 	var at := Vector3(p[0], p[1], p[2])
 	# Never back under the land: saved mid-bounce, or sunk, it comes back

@@ -266,6 +266,21 @@ func _host() -> void:
 		await get_tree().create_timer(0.25).timeout
 		t += 0.25
 	_check(not guest.driving() and not truck.passengers.has(guest), "the passenger got out")
+	# The guest starves: down where they stand, then back at base with food in them.
+	await get_tree().create_timer(1.0).timeout
+	guest.kit.vitals.fed = 0.0
+	guest.kit.vitals.starving = 0.9999
+	t = 0.0
+	while not guest.fainted() and t < 3.0:
+		await get_tree().create_timer(0.1).timeout
+		t += 0.1
+	_check(guest.fainted(), "the guest starved")
+	t = 0.0
+	while guest.fainted() and t < Player.FAINT_SECONDS + 3.0:
+		await get_tree().create_timer(0.1).timeout
+		t += 0.1
+	_check(not guest.fainted() and guest.kit.vitals.fed > 0.4 and Vector2(guest.global_position.x, guest.global_position.z - 12.0).length() < 6.0,
+		"the guest came round at base (%s)" % guest.global_position)
 	world._toggle_vehicle(world.player)
 	# Hold on until the guest has checked its side and gone.
 	t = 0.0
@@ -528,6 +543,17 @@ func _join() -> void:
 		await get_tree().create_timer(0.25).timeout
 		t += 0.25
 	_check(not world.player.driving() and not world.player.passenger, "out of the passenger seat")
+	var fell := false
+	var came_round := false
+	for i in 150:
+		await get_tree().create_timer(0.1).timeout
+		fell = fell or world.player.knocked()
+		var here := world.player.global_position
+		if fell and not world.player.knocked() and Vector2(here.x, here.z - 12.0).length() < 6.0 and PlayerState.vitals.fed > 0.4:
+			came_round = true
+			break
+	_check(fell, "starved, this player fell down here too")
+	_check(came_round, "and came round at base (%s, fed %.2f)" % [world.player.global_position, PlayerState.vitals.fed])
 	await get_tree().create_timer(1.0).timeout
 
 static func _key(code: Key) -> InputEventKey:

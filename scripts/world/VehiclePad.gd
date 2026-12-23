@@ -108,6 +108,8 @@ func spawn() -> Node3D:
 	if target == null:
 		return null
 	target.add_child(truck)
+	truck.larder = _food
+	_food = {}
 	if truck.loader != null:
 		truck.loader.set_attachment(attachment)
 	# The middle of the whole vehicle over the middle of the pad: a trailer's
@@ -121,6 +123,8 @@ func spawn() -> Node3D:
 	vehicle = truck
 	vehicle_spawned.emit(self, truck)
 	return truck
+
+var _food: Dictionary = {}
 
 ## Takes the current vehicle away, wherever it is. Its load is real, so it
 ## stays where it was and drops to the ground.
@@ -138,6 +142,9 @@ func recall() -> bool:
 		vehicle.set("driver", null)
 		p.global_position = vehicle.global_position + vehicle.global_transform.basis.x * out + Vector3(0, 1.0, 0)
 		p.velocity = Vector3.ZERO
+	# Food kept in it goes into the next one.
+	if vehicle is Hauler:
+		_food = (vehicle as Hauler).larder
 	vehicle.queue_free()
 	vehicle = null
 	return true
@@ -230,10 +237,13 @@ func to_dict() -> Dictionary:
 		"paint": [paint.r, paint.g, paint.b, paint.a], "fitted": fit, "off": off}
 	if has_vehicle() and vehicle.has_method("to_dict"):
 		d["vehicle"] = vehicle.call("to_dict")
+	elif not _food.is_empty():
+		d["food"] = Vitals.food_to_dict(_food)
 	return d
 
 func from_dict(d: Dictionary) -> void:
 	attachment = StringName(String(d.get("attachment", "bucket")))
+	_food = Vitals.food_from_dict(d.get("food", {}))
 	var c: Array = d.get("paint", [0, 0, 0, 0])
 	paint = Color(float(c[0]), float(c[1]), float(c[2]), float(c[3]))
 	fitted.clear()
