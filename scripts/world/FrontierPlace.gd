@@ -19,6 +19,8 @@ const ROOT := Color(0.40, 0.28, 0.18)
 ## Clear height and width under the Needle's Eye.
 const EYE_HEIGHT := 3.7
 const EYE_WIDTH := 5.0
+## The share of a sign's width clear between its posts.
+const SIGN_CLEAR := 0.77
 ## The root path: how wide, and how far it winds either side of straight.
 const ROOT_WIDTH := 4.0
 const ROOT_WIND := 5.5
@@ -101,15 +103,25 @@ func _sign(at: Transform3D, text: String, wide: float = 3.0) -> void:
 		l.text = text
 		l.font = UITheme.display_font()
 		l.font_size = 64
-		l.pixel_size = 0.0052
+		l.pixel_size = sign_pixel(text, wide)
 		l.outline_size = 0
 		l.modulate = Color(0.14, 0.09, 0.05)
-		l.width = wide / l.pixel_size * 0.92
+		l.width = wide / l.pixel_size * SIGN_CLEAR
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		l.double_sided = false
 		l.transform = at * Transform3D(Basis(Vector3.UP, 0.0 if face > 0.0 else PI), Vector3(0, 1.85, face * 0.09))
 		l.visibility_range_end = 90.0
 		add_child(l)
+
+## How big the letters can be for `text` to fit a sign this wide.
+static func sign_pixel(text: String, wide: float) -> float:
+	var pixel := 0.0052
+	while pixel > 0.002 and sign_size(text, wide, pixel).y > 0.98:
+		pixel -= 0.0002
+	return pixel
+
+static func sign_size(text: String, wide: float, pixel: float) -> Vector2:
+	return UITheme.display_font().get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, wide / pixel * SIGN_CLEAR, 64) * pixel
 
 ## Trodden ground: a patch lying on the land as it lies, the country's colour
 ## showing through more and more toward its edge. `line` (a list of points)
@@ -598,7 +610,7 @@ func _mine_camp() -> void:
 		_look_lawn_chair(_f(-4.5 + 1.1 * float(k), 7.5 + 0.4 * float(k % 2), 2.6 + 0.4 * float(k)), FADED_ORANGE if k != 1 else TEAL)
 	_look_cooler(_f(-5.6, 8.4, 0.5), RED)
 	_look_jerrycan(shed * _flat(2.4, 1.3), RED)
-	_sign(_f(8.5, 11.0, 0.35), "Lucky Strike No. 4. Closed 1974")
+	_sign(_f(8.5, 11.0, 0.35), "Lucky Strike No. 4.\nClosed 1974")
 	_bed_in(20.0, [Vector2(0, -7.0), Vector2(-11.0, -0.5), Vector2(10.5, -5.5)])
 	_add_cache(shed * Vector3(1.4, 0, -1.0), 0.7)
 

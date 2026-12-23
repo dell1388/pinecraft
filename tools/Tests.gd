@@ -9482,6 +9482,9 @@ func test_frontier_places() -> void:
 		check(tris < 40000, "place %d is %d triangles" % [look, tris])
 		p.queue_free()
 		await step(1)
+	for text in ["County road 9. Cross at your own risk", "Raven's Table. Ravine ahead", "Deep water: stop the brook upstream", "Redsand Oasis. Last water 40 miles", "University survey. Do not touch the rock"]:
+		var fits := FrontierPlace.sign_size(text, 3.0, FrontierPlace.sign_pixel(text, 3.0))
+		check(fits.y <= 1.0 and fits.x <= 3.0 * 0.79, "'%s' runs off its sign (%.2f by %.2f m)" % [text, fits.x, fits.y])
 	# Warm by the fire, and only by the fire.
 	var hut := FrontierPlace.new()
 	hut.setup_place(FrontierPlace.Look.RANGER, "Hut", land, camp, 90)

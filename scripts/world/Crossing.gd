@@ -369,7 +369,8 @@ func _stakes(world_at: Vector3) -> void:
 		g.box(Vector3(0.1, 0.9, 0.1), Transform3D(Basis(), c + Vector3(0, 0.45, 0)), STAKE)
 		g.box(Vector3(0.11, 0.2, 0.11), Transform3D(Basis(), c + Vector3(0, 0.82, 0)), Color(0.78, 0.22, 0.16))
 	# The notice on its post, which is what [E] is pressed on.
-	g.box(Vector3(0.16, 2.2, 0.16), Transform3D(Basis(), at + Vector3(0, 1.1, 0)), OLD_WOOD)
+	# (It stops under the board: through it, it would hide the words.)
+	g.box(Vector3(0.16, 1.3, 0.16), Transform3D(Basis(), at + Vector3(0, 0.65, 0)), OLD_WOOD)
 	g.box(Vector3(2.2, 1.0, 0.1), Transform3D(Basis(), at + Vector3(0, 1.75, 0)), STAKE.lightened(0.1))
 	add_child(g.instance("Stakes"))
 	var post := StaticBody3D.new()
@@ -386,10 +387,10 @@ func _stakes(world_at: Vector3) -> void:
 	for face in [1.0, -1.0]:
 		var l := Label3D.new()
 		l.font_size = 48
-		l.pixel_size = 0.0048
+		l.pixel_size = 0.0036
 		l.outline_size = 0
 		l.modulate = Color(0.13, 0.09, 0.05)
-		l.width = 430.0
+		l.width = 575.0
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		l.double_sided = false
 		l.position = at + Vector3(0, 1.75, face * 0.06)
