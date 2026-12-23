@@ -9,6 +9,10 @@ them, keep the numbers in `data/`, and expect them to change.
 
 - A first-person survival and base-building game. Good alone, much better with
   friends, or on a server where everyone has their own plot. **(owner)**
+- Players can switch to a first-person view. **(owner)** It is a switch, not a
+  replacement: the third-person view stays. On foot and driving, on one key.
+  **(proposed)**
+- A server holds at most 10 players. **(owner)** So up to 10 plots. **(proposed)**
 - Age of Empires III is the art style only, not how it plays. **(owner)**
 - Keep the driving feel, the map and its general ideas (the mines and so on).
   Add to the map, do not replace it. **(owner)**
@@ -42,7 +46,15 @@ them, keep the numbers in `data/`, and expect them to change.
 ## Items
 
 Weight you can feel, holding, throwing, stacking, two-player carry, and a winch
-and crane for big logs. **(owner)** Measured on the old code, for comparison:
+and crane for big logs. **(owner)**
+
+A big log takes a second player to help, or a winch, or a crane. One player alone
+by hand cannot haul it. **(owner)** The weight at which a log counts as big is one
+number in `balance.json`, and a lone player at least sees why it will not budge.
+**(proposed)** Whatever is set, a new player must be able to earn a first truck
+with a winch from smaller wood. **(proposed)**
+
+Measured on the old code, for comparison:
 
 | Piece | 90 degree turn settles in | Speed when let go mid-turn | Right-mouse throw |
 |---|---|---|---|
@@ -70,6 +82,13 @@ of 53 kg logs moved them up to 0.22 m.
   its engine. **(owner)**
 - Race tracks and time trials, against friends or your own best, one lap or
   five, with a ghost car of your best lap and leaderboards. **(owner)**
+- A separate bracket for each type of car, and within each type for each engine
+  level, going by the gearbox fitted (the `transmission` track, levels 1 to 4).
+  **(owner)** So a time only ever ranks against the same car with the same gearbox:
+  the key is track, laps, vehicle id and `part_levels.get(&"transmission", 1)`, for
+  leaderboards, best times and ghosts alike. The level is the one fitted when the
+  race starts. In a multiplayer race everyone may start together, and results are
+  shown by bracket. **(proposed)**
 - Tracks: Redsand Raceway (desert circuit), Spine Hillclimb, Frostreach Ice Run,
   Greenwood Sprint. **(proposed)**
 
@@ -78,6 +97,9 @@ of 53 kg logs moved them up to 0.22 m.
 Look 3, the golden frontier: every model completely redesigned, at roughly the
 detail of Age of Empires III. **(owner)** In practice:
 
+- Every car and every other asset is redesigned, at roughly the graphical fidelity
+  and the same kind of vibe as Age of Empires. **(owner)** New models throughout,
+  not the old ones recoloured or filtered.
 - Low golden sun, blue sky behind it, warm haze. Timber, brass, canvas, rubble
   stone, wrought iron. Textured surfaces with worn edges, not flat colours.
 - Trucks are 1930s haulers: round wings, spoked wheels, brass radiator, stake bed.
@@ -155,7 +177,5 @@ Item physics comes first because bridges, dams and two-player carry stand on it.
 
 ## Still open for the owner
 
-- How many players a server should hold, which decides how many plots there are.
-- Whether there is any danger apart from weather and land, such as animals.
-- How heavy big logs should feel: carried slowly by one, or two players, winch or
-  crane only.
+- Whether there is any danger apart from weather and land, such as animals or
+  raiders. The owner does not know yet: **hold off, build nothing for it.**

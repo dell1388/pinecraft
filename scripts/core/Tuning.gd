@@ -3,9 +3,11 @@ extends RefCounted
 
 ## Single place for the physics-budget knobs the stress test exercises.
 
-# Per-plot ceiling on simultaneously simulated loose items. When exceeded the
-# oldest item is recycled rather than freed, so there is no allocation spike.
-const LOOSE_ITEMS_PER_PLOT := 200
+# Per-plot ceiling on litter: loose pieces nobody owns, such as felled wood
+# left lying. A safety net well past ordinary play (a settled piece sleeps and
+# costs next to nothing), not a budget: past it the oldest piece off the
+# property is recycled. What the player owns never counts and never goes.
+const LOOSE_ITEMS_PER_PLOT := 1500
 
 # Hard clamps applied by LooseItemManager. Jolt has its own global ceiling
 # (500 m/s) which is far too high to keep tunnelling and jitter under control.
