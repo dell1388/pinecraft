@@ -262,6 +262,10 @@ func _look_deck(g: Greeble, laid: int, steps: int) -> void:
 			parts.append([base, base + out * stub, s == 0, s == 1])
 			_look_trestle(g, base + out * (stub - 1.0), side)
 			_look_trestle(g, base + out * (stub * 0.45), side)
+			# A long one stands on more legs than that.
+			for k in range(1, int((stub - 14.0) / 11.0) + 1):
+				if absf(float(k) * 11.0 - stub * 0.45) > 4.0:
+					_look_trestle(g, base + out * float(k) * 11.0, side)
 	var start := a + dir * stub
 	for k in laid:
 		var u := (float(k) + 0.5) / float(steps)

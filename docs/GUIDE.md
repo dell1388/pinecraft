@@ -285,7 +285,24 @@ land, run the script and copy the falls it prints into `ThreeSteps.FALLS`.
 - **Checks**: `scenes/shot.tscn -- --map=steps --shot=stepsreport` lists roads,
   bridges and works; `--shot=steps` takes pictures (`--only=03,05` for some);
   `RACE_MAP=steps` runs the race probe on its tracks.
-- **Still to come**: obstacles, towns, places to visit, and more life.
+- **Obstacles**, each with a longer way round: three broken bridges to mend
+  (Mill Isle Bridge and Top Falls Bridge with planks, Heron Causeway with
+  logs or planks), Slide Corner in the red canyon, where rocks come down on
+  the road, and The Stairs, a short way down beside the Low Falls.
+- **Good wood behind trouble**: Fallwood Table (a ravine to bridge), Otter Eyot
+  (a brook to dam), Bogroot Island (a narrow root path), Ashen Shelf (up the
+  volcano) and The Red Eye (a low rock arch).
+- **Towns** (`scripts/world/Settlement.gd`): Armsmeet, Northhead, Eastshore,
+  Westfarm and Southbank, with houses, a well, lamps and fields; and Low Falls
+  Station, the old power house. The buildings are shut.
+- **Traders** who pay extra: Stilt Market (gems, jewels), Dry Wells (lumber,
+  goods, jewels), Cold Shoulder Post (ore, metal). Also lookouts, a camp,
+  ruins, a shrine, a landing, a dig, the mine camp, the ranger station, the
+  oasis and the caravan.
+- All of it is in `ThreeSteps.WORKS` and the tables under it; `FrontierBuilder`
+  puts it up. `--shot=stepsplaces` takes its pictures, `--shot=stepscross`
+  drives a truck over each mended bridge, `--shot=stepsslide` watches the rocks.
+- **Still to come**: villagers, traffic, weather, and animals if wanted.
 
 ### Ostars
 

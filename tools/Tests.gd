@@ -85,6 +85,8 @@ func _run_all() -> void:
 	await _test(&"steps: the land, its lakes and its falls are where they were drawn", test_steps_land)
 	await _test(&"steps: raised water is water, over its own bed and nowhere else", test_steps_water)
 	await _test(&"steps: roads reach every shop and trader, tracks lie on open ground", test_steps_roads)
+	await _test(&"steps: every place has its ground, and every broken bridge a gap", test_steps_places)
+	await _test(&"steps: a town's houses stand on the ground, shut, off the way in", test_settlement)
 	await _test(&"ostars: ore by hardness, the best in the hardest country", test_ostars_ore)
 	await _test(&"traders: each has a model, a tool or a chair, and pivots", test_trader_models)
 	await _test(&"traders: each yard buys only its own goods", test_trader_yards)
@@ -8370,6 +8372,68 @@ func test_steps_water() -> void:
 		odd += int(high - low > Terrain.FALL_STEP or high > ThreeSteps.HIGH_LAKE + 0.1 or low <= 0.0)
 	check_eq(odd, 0, "pieces of water standing on end or off their level")
 	land.free()
+	done()
+
+func test_steps_places() -> void:
+	var kinds := {}
+	var o := ThreeSteps.new()
+	for w in ThreeSteps.WORKS:
+		check(not kinds.has(w.name), "two places are called %s" % w.name)
+		kinds[w.name] = w.kind
+	for table: Dictionary in [ThreeSteps.LOOKS, ThreeSteps.GROVES, ThreeSteps.POSTS, ThreeSteps.TOWNS, ThreeSteps.BROKEN]:
+		for name: String in table:
+			check(kinds.has(name), "%s has no ground" % name)
+	for name: String in ThreeSteps.GROVES:
+		for wood: String in ThreeSteps.GROVES[name].kinds:
+			check(World.SPECIES.any(func(k: Dictionary) -> bool: return k.name == wood), "%s grows no such tree as %s" % [name, wood])
+	for w in ThreeSteps.WORKS:
+		match String(w.kind):
+			"abutments":
+				var gap := (float(w.half) - float(ThreeSteps.BROKEN[w.name].stub)) * 2.0
+				check(gap >= 20.0 and gap <= 30.0, "%s has a gap of %.0f m" % [w.name, gap])
+				check(float(o.water[ThreeSteps._index(w.over.x, w.over.y)]) > o.heights[ThreeSteps._index(w.over.x, w.over.y)] \
+						or float(o.sample(w.over.x, w.over.y)[1]) < 0.0, "%s is over dry land" % w.name)
+				for end in ["West", "East"]:
+					check(ThreeSteps.WORKS.any(func(l: Dictionary) -> bool: return l.get("to", "") == "%s %s" % [w.name, end]),
+						"no road to the %s end of %s" % [end, w.name])
+			"site", "moat", "wall", "pool":
+				check(float(o.sample(w.around.x, w.around.y)[1]) > -1.0, "%s is looked for out at sea" % w.name)
+	done()
+
+func test_settlement() -> void:
+	_setup(false)
+	var land := _moated_patch()
+	world.add_child(land)
+	await step(2)
+	var camp: Dictionary = land.works_done.get("Camp", {})
+	if camp.is_empty():
+		check(false, "the ground was not made")
+		done()
+		return
+	var g := camp.duplicate()
+	g["reach"] = 34.0
+	for style: Settlement.Style in Settlement.Style.values():
+		var town := Settlement.new()
+		town.setup_town("Testham", land, g, {"style": style, "houses": 0 if style == Settlement.Style.POWER else 6, "farm": style == Settlement.Style.BARN})
+		town.position = g.at
+		world.add_child(town)
+		await step(2)
+		var tris := 0
+		for mi in town.find_children("*", "MeshInstance3D", true, false):
+			tris += (mi as MeshInstance3D).mesh.get_faces().size() / 3
+		check(tris > 300 and tris < 60000, "style %d is %d triangles" % [style, tris])
+		check_eq(town.doors.size(), town.houses, "houses in style %d" % style)
+		for door in town.doors:
+			var at := town.to_global(door)
+			check(absf(at.y - land.height_at(at.x, at.z)) < 1.2, "a door in style %d is %.1f m off the ground" % [style, at.y - land.height_at(at.x, at.z)])
+			# Clear of the road in, on +Z.
+			check(absf(door.x) > 6.0 or door.z < 0.0, "a house stands in the way in")
+			var inside := town.to_global(door * 1.15 + Vector3(0, 1.0, 0))
+			check(not _down(inside, 12.0, 0.0).is_empty(), "a house can be walked through")
+		if style == Settlement.Style.BARN:
+			check(town.rows > 10, "only %d rows in the fields" % town.rows)
+		town.queue_free()
+		await step(1)
 	done()
 
 func test_steps_roads() -> void:

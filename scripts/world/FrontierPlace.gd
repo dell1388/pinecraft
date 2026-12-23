@@ -645,7 +645,7 @@ func _oasis() -> void:
 			for j in 4:
 				_g.pipe(at * Vector3(_rng.randf_range(-0.4, 0.4), -0.2, _rng.randf_range(-0.4, 0.4)),
 					at * Vector3(_rng.randf_range(-0.6, 0.6), _rng.randf_range(0.9, 1.6), _rng.randf_range(-0.6, 0.6)), 0.035, Color(0.46, 0.60, 0.28), 4)
-	_sign(_f(-6.0, 26.0, 0.25), "Redsand Oasis. Last water 40 miles")
+	_sign(_f(-6.0, 26.0, 0.25), "%s. Last water 40 miles" % place_name)
 	_bed_in(31.0, [Vector2(-13.0, 15.0), Vector2(14.0, 14.5), Vector2(20.0, 8.0)])
 	_add_cache(Vector3(23.4, 0, 10.4), -1.1)
 	# Shade, water to drink from the air: cooler anywhere round the pool.
@@ -814,7 +814,7 @@ func _grove_heart() -> void:
 func _raven() -> void:
 	_grove_heart()
 	var outer := float(ground.outer)
-	_sign(_f(5.5, outer + 9.0, -0.2), "Raven's Table. Ravine ahead")
+	_sign(_f(5.5, outer + 9.0, -0.2), "%s. Ravine ahead" % place_name)
 	# A way up out of the ravine for whoever ends up in it: planks pegged to
 	# the wall, climbing round.
 	var deep := float(ground.bed) - global_position.y

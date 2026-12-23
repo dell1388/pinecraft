@@ -19,6 +19,9 @@ var path: Array = []
 ## Everybody there is, on the host: () -> Array[Player].
 var people: Callable = Callable()
 
+## How hard the rocks set off: more where a flat verge lies under the cliff.
+var push: float = 1.0
+
 var _rng := RandomNumberGenerator.new()
 var _wait: float = 2.0
 var _due: Dictionary = {}
@@ -84,7 +87,7 @@ func _let_go(at: Vector3, dir: Vector3) -> void:
 		Vector3(at.x, y, at.z)), 0, Vector3.ZERO, Solid.cube(size * size * size))
 	if rock == null:
 		return
-	rock.linear_velocity = dir * _rng.randf_range(5.0, 7.5) + Vector3(0, 0.5, 0)
+	rock.linear_velocity = dir * _rng.randf_range(5.0, 7.5) * push + Vector3(0, 0.5, 0)
 	rock.angular_velocity = Vector3.UP.cross(dir) * 9.0
 	_rocks.append([rock, 0.0, {}])
 	Sfx.play(&"crack", at)

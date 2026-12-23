@@ -68,6 +68,8 @@ CLIMB = [(1250,-930),(1400,-1030),(1290,-1160),(1480,-1230),(1390,-1380),(1580,-
 # The way through the red mesas, cut down between walls.
 REDCUT = [(1700,520),(1860,400),(2000,350),(2130,270),(2230,160),(2310,30),(2350,-80)]
 # Homely country, where the hills are drawn round and high enough to look over.
+# Where that is narrowest, and rocks come down (Slide Corner).
+NARROWS = [(2050,322),(2190,212)]
 KNOLLS = [((-330,-380),190,26),((290,-520),170,24),((-560,520),150,17),((-1010,-330),230,30),((1050,980),210,28),
     ((520,1500),220,30),((-60,1500),150,16),((1330,900),180,24),((330,190),120,13),((-1500,330),200,24)]
 
@@ -149,7 +151,9 @@ def main():
         w = .75 - .75 * smooth(1.05, 1.6, np.hypot((X - c[0]) / rx, (Z - c[1]) / rz)); h = h * (1 - w) + soft * w
         h = np.where(w > .5, np.maximum(h, .7), h)              # no pools across a track
     w = (1 - smooth(15, 90, dist(CLIMB))) * .75; h = h * (1 - w) + nd.gaussian_filter(h, 14) * w
-    cut = dist(REDCUT); h = np.where((h > 9) & (kind == DESERT), 9 + (h - 9) * smooth(17, 40 + 9 * noise(70, 96, 2), cut), h)
+    cut = dist(REDCUT); tight = smooth(110, 40, dist(NARROWS))
+    walls = np.maximum(h, 9 + 24 * tight * smooth(75, 50, cut))
+    h = np.where((h > 9) & (kind == DESERT), 9 + (walls - 9) * smooth(17 - 7 * tight, 40 + 9 * noise(70, 96, 2) * (1 - tight) - 11 * tight, cut), h)
     h = 1.3 + (h - 1.3) * smooth(0, 1, sea / 200)
     # --- water: the lakes, each lifted to its level, and the rivers between
     islands = mask(LAKE_ISLES)

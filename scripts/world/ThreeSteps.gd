@@ -85,16 +85,20 @@ const ROADS := [
 	[Vector2(-60, 200), Vector2(150, 420), Vector2(420, 480), Vector2(800, 560), Vector2(1200, 650), Vector2(1450, 640), Vector2(1700, 520), Vector2(1860, 400), Vector2(2000, 350), Vector2(2130, 270), Vector2(2230, 160), Vector2(2310, 30)],
 	# North through the pines to Northhead and Frostpan.
 	[Vector2(-350, 350), Vector2(-350, -150), Vector2(-450, -600), Vector2(-500, -1050), Vector2(-650, -1500), Vector2(-560, -1850)],
-	# Under the Top Falls, over the Watchman and down into the desert.
-	[Vector2(-450, -600), Vector2(-150, -850), Vector2(120, -1000), Vector2(560, -1000), Vector2(820, -900), Vector2(1000, -790), Vector2(1200, -770), Vector2(1370, -720), Vector2(1450, -590), Vector2(1460, -380), Vector2(1520, -220), Vector2(1720, 100), Vector2(1800, 270), Vector2(1900, 385)],
+	# Under the Top Falls, over the Watchman and down into the desert: two
+	# roads until somebody mends the bridge between them.
+	[Vector2(-450, -600), Vector2(-150, -850), Vector2(100, -985), Vector2(255, -968)],
+	[Vector2(430, -980), Vector2(560, -1000), Vector2(820, -900), Vector2(1000, -790), Vector2(1200, -770), Vector2(1370, -720), Vector2(1450, -590), Vector2(1460, -380), Vector2(1520, -220), Vector2(1720, 100), Vector2(1800, 270), Vector2(1900, 385)],
 	# Westfarm.
 	[Vector2(-700, 420), Vector2(-960, 60), Vector2(-1290, 10), Vector2(-1560, 100), Vector2(-1800, 300), Vector2(-2300, 650)],
 	# South from Eastshore to Ashmouth.
 	[Vector2(800, 560), Vector2(700, 1000), Vector2(780, 1350), Vector2(800, 1650)],
-	# Over the Middle Lake by Mill Isle.
-	[Vector2(150, -40), Vector2(300, -120), Vector2(700, -190), Vector2(1050, -130), Vector2(1500, -250)],
-	# Over the Low Lake by Heron Isle.
-	[Vector2(150, 420), Vector2(150, 750), Vector2(-150, 850), Vector2(-500, 1050), Vector2(-450, 1400), Vector2(-420, 1900)],
+	# Over the Middle Lake by Mill Isle, whose near bridge is down.
+	[Vector2(150, -40), Vector2(280, -130), Vector2(450, -227)],
+	[Vector2(700, -235), Vector2(1050, -130), Vector2(1500, -250)],
+	# Over the Low Lake by Heron Isle, whose far bridge is down.
+	[Vector2(150, 420), Vector2(150, 750), Vector2(-150, 850), Vector2(-500, 1040)],
+	[Vector2(-560, 1310), Vector2(-450, 1420), Vector2(-420, 1900)],
 ]
 
 ## Tracks, and places the ground is made ready for (see Groundwork).
@@ -114,7 +118,103 @@ const WORKS := [
 		"depth": 1.6},
 	{"name": "Ranger Station", "kind": "site", "around": Vector2(-900, -1250), "within": 120.0, "radius": 18.0, "spur": true},
 	{"name": "Buried Caravan", "kind": "site", "around": Vector2(2250, 560), "within": 120.0, "radius": 16.0},
+	{"name": "Watchman's Shrine", "kind": "site", "around": Vector2(1800, -1300), "within": 200.0, "radius": 12.0, "high": true},
+	{"name": "Cinder Dig", "kind": "site", "around": Vector2(1620, 1720), "within": 160.0, "radius": 14.0},
+	{"name": "Southbank Landing", "kind": "site", "around": Vector2(-150, 2300), "within": 190.0, "radius": 12.0, "shore": true},
+	# Good wood, each behind its own trouble.
+	{"name": "Fallwood Table", "kind": "moat", "around": Vector2(-800, -800), "within": 230.0, "inner": 34.0, "channel": 24.0,
+		"depth": 11.0, "bank": 0.25, "spur": true},
+	{"name": "Otter Eyot", "kind": "moat", "around": Vector2(-1540, -230), "within": 210.0, "inner": 30.0, "channel": 24.0,
+		"depth": 2.3, "bank": 0.4, "water": true, "feed": 60.0, "spur": true},
+	{"name": "Bogroot Island", "kind": "moat", "around": Vector2(-1250, 1400), "within": 240.0, "inner": 28.0, "channel": 54.0,
+		"depth": 3.2, "bank": 0.2, "water": true, "spur": true},
+	{"name": "Ashen Shelf", "kind": "site", "around": Vector2(960, 1820), "within": 140.0, "radius": 24.0, "high": true, "spur": true},
+	{"name": "The Red Eye", "kind": "wall", "around": Vector2(1750, 850), "within": 240.0, "inner": 32.0, "channel": 24.0,
+		"height": 20.0, "spur": true},
+	# Traders who pay over the odds, and things to come across.
+	{"name": "Stilt Market", "kind": "site", "around": Vector2(-1434, 1080), "within": 120.0, "radius": 15.0, "spur": true},
+	{"name": "Dry Wells", "kind": "site", "around": Vector2(1850, -80), "within": 170.0, "radius": 15.0, "spur": true},
+	{"name": "Cold Shoulder Post", "kind": "site", "around": Vector2(-800, -1850), "within": 170.0, "radius": 15.0, "spur": true},
+	{"name": "Watchman Lookout", "kind": "site", "around": Vector2(1000, -1150), "within": 170.0, "radius": 9.0, "high": true},
+	{"name": "Greywall Lookout", "kind": "site", "around": Vector2(-1850, -500), "within": 200.0, "radius": 9.0, "high": true},
+	{"name": "Pineland Camp", "kind": "site", "around": Vector2(-1300, -1250), "within": 200.0, "radius": 11.0},
+	{"name": "Sandworn Ruins", "kind": "site", "around": Vector2(2350, 350), "within": 170.0, "radius": 11.0},
+	{"name": "Low Falls Station", "kind": "site", "around": Vector2(420, 640), "within": 110.0, "radius": 13.0, "spur": true},
+	# The towns (see Settlement).
+	{"name": "Armsmeet", "kind": "site", "around": Vector2(-250, 480), "within": 130.0, "radius": 34.0, "spur": true},
+	{"name": "Northhead", "kind": "site", "around": Vector2(-430, -1290), "within": 170.0, "radius": 32.0, "spur": true},
+	{"name": "Eastshore", "kind": "site", "around": Vector2(1050, 720), "within": 170.0, "radius": 34.0, "spur": true},
+	{"name": "Westfarm", "kind": "site", "around": Vector2(-1650, 40), "within": 190.0, "radius": 34.0, "spur": true},
+	{"name": "Southbank", "kind": "site", "around": Vector2(-250, 2080), "within": 170.0, "radius": 32.0, "spur": true},
+	# Broken bridges, each with a road up to it from both sides; and the short
+	# steep way down beside the Low Falls.
+	{"name": "Mill Isle Bridge", "kind": "abutments", "over": Vector2(580, -227), "across": Vector2(1, 0), "half": 56.0},
+	{"name": "Top Falls Bridge", "kind": "abutments", "over": Vector2(342, -973), "across": Vector2(1, -0.07), "half": 24.0},
+	{"name": "Heron Causeway", "kind": "abutments", "over": Vector2(-567, 1168), "across": Vector2(0, 1), "half": 72.0},
+	{"name": "The Stairs", "kind": "track", "style": "dirt",
+		"points": [Vector2(258, 464), Vector2(276, 560), Vector2(268, 640), Vector2(236, 692), Vector2(214, 750), Vector2(184, 802), Vector2(120, 826), Vector2(52, 790)]},
+	{"name": "Mill Isle Lane West", "kind": "link", "to": "Mill Isle Bridge West"},
+	{"name": "Mill Isle Lane East", "kind": "link", "to": "Mill Isle Bridge East"},
+	{"name": "Top Falls Lane West", "kind": "link", "to": "Top Falls Bridge West"},
+	{"name": "Top Falls Lane East", "kind": "link", "to": "Top Falls Bridge East"},
+	{"name": "Heron Lane North", "kind": "link", "to": "Heron Causeway West"},
+	{"name": "Heron Lane South", "kind": "link", "to": "Heron Causeway East"},
 ]
+
+## What stands on those: which of FrontierPlace's looks each wears.
+const LOOKS := {
+	"Abandoned Mine Camp": FrontierPlace.Look.MINE_CAMP,
+	"Redsand Oasis": FrontierPlace.Look.OASIS,
+	"Ranger Station": FrontierPlace.Look.RANGER,
+	"Buried Caravan": FrontierPlace.Look.CARAVAN,
+	"Watchman's Shrine": FrontierPlace.Look.SHRINE,
+	"Southbank Landing": FrontierPlace.Look.DOCK,
+	"Cinder Dig": FrontierPlace.Look.DIG,
+	"Fallwood Table": FrontierPlace.Look.RAVEN,
+	"Otter Eyot": FrontierPlace.Look.BEAVER,
+	"Bogroot Island": FrontierPlace.Look.ROOTS,
+	"Ashen Shelf": FrontierPlace.Look.CINDER,
+	"The Red Eye": FrontierPlace.Look.NEEDLE,
+}
+
+const GROVES := {
+	"Fallwood Table": {"kinds": ["Redwood", "Ebony", "Cherry Blossom"], "quota": 14},
+	"Otter Eyot": {"kinds": ["Cherry Blossom", "Ebony", "Maple"], "quota": 14},
+	"Bogroot Island": {"kinds": ["Spirit Tree", "Spirit Tree", "Willow"], "quota": 12},
+	"Ashen Shelf": {"kinds": ["Emberbark"], "quota": 9},
+	"The Red Eye": {"kinds": ["Baobab", "Desert Ironwood", "Desert Ironwood"], "quota": 14},
+}
+
+## How much of each end of a broken bridge still stands, and what mends it.
+const BROKEN := {
+	"Mill Isle Bridge": {"stub": 44.0},
+	"Top Falls Bridge": {"stub": 12.0},
+	"Heron Causeway": {"stub": 60.0, "logs": true},
+}
+
+## Outposts: traders with what they pay extra for, and places to look into.
+const POSTS := {
+	"Stilt Market": {"kind": Outpost.Kind.TRADING_POST, "premium": {&"gem": 1.3, &"jewel": 1.5}},
+	"Dry Wells": {"kind": Outpost.Kind.TRADING_POST, "premium": {&"lumber": 1.45, &"goods": 1.3, &"jewel": 1.25}},
+	"Cold Shoulder Post": {"kind": Outpost.Kind.TRADING_POST, "premium": {&"ore": 1.35, &"metal": 1.45}},
+	"Watchman Lookout": {"kind": Outpost.Kind.LOOKOUT},
+	"Greywall Lookout": {"kind": Outpost.Kind.LOOKOUT},
+	"Pineland Camp": {"kind": Outpost.Kind.CAMP},
+	"Sandworn Ruins": {"kind": Outpost.Kind.RUINS},
+}
+
+const TOWNS := {
+	"Armsmeet": {"style": Settlement.Style.PLASTER, "houses": 7, "farm": true},
+	"Northhead": {"style": Settlement.Style.LOG, "houses": 6, "farm": false},
+	"Eastshore": {"style": Settlement.Style.BRICK, "houses": 7, "farm": true},
+	"Westfarm": {"style": Settlement.Style.BARN, "houses": 5, "farm": true},
+	"Southbank": {"style": Settlement.Style.PLASTER, "houses": 6, "farm": true},
+	"Low Falls Station": {"style": Settlement.Style.POWER, "houses": 0, "farm": false},
+}
+
+## Slide Corner, in the narrows of the red canyon: the steepest stretch of
+## road within reach of here.
+const SLIDE := {"name": "Slide Corner", "around": Vector2(2125, 268), "within": 60.0, "long": 130.0}
 
 ## Shops and traders: x, z and how much ground is levelled for each.
 const SITES := {

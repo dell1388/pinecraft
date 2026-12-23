@@ -458,7 +458,9 @@ func _abutments(w: Dictionary) -> void:
 		var p: Vector2 = mid + dir * s * (half + 7.0)
 		level = maxf(level, _mean(Vector3(p.x, 0, p.y), 6.0))
 		ends.append(p)
-	level = snappedf(clampf(level, 3.0, 14.0), 0.25)
+	# Over the water it crosses, however high that stands.
+	var water := maxf(0.0, t.lake_level(mid.x, mid.y))
+	level = snappedf(clampf(level, water + 3.0, water + 14.0), 0.25)
 	for k in 2:
 		var c := Vector3(ends[k].x, level, ends[k].y)
 		_level(c, 7.0)
