@@ -222,6 +222,8 @@ func _run_all() -> void:
 	await _test(&"shop stock stays on the shelf however busy the world gets", test_shop_stock_kept)
 	# --- Item physics (rebuild/items) ---
 	await _test(&"what the player owns is never deleted, however many pieces there are", test_owned_never_recycled)
+	# --- The look ---
+	await _test(&"look 3 vehicles fit their wheels, bed and tailgate", test_look_vehicles)
 	await _test(&"a full bed stays aboard when the driver jumps out at speed", test_full_bed_driver_jumps)
 	await _test(&"a full bed of loose pieces does not stop the truck or burst", test_full_bed_loose_at_speed)
 	await _test(&"a trailer's full bed stays aboard when the driver jumps out at speed", test_full_trailer_driver_jumps)
@@ -250,6 +252,7 @@ func _run_all() -> void:
 	await _test(&"desert heat boils an engine without advanced cooling", test_trail_heat)
 	await _test(&"deep water floods the engine, and it can back out", test_trail_flood)
 	await _test(&"snow is slick without chains", test_trail_chains)
+	await _test(&"an ice road is slippery and chains grip it", test_ice_road)
 	await _test(&"overheated, you sit down until you cool off", test_vitals_heat)
 	await _test(&"shade, water, hat and cloak keep you cool", test_vitals_cooling)
 	await _test(&"cold slows you, fire and jackets warm you", test_vitals_cold)
@@ -6275,7 +6278,8 @@ func test_trailer_train() -> void:
 	var truck := Hauler.new()
 	truck.setup(manager, 0, &"hauler")
 	world.add_child(truck)
-	truck.global_position = Vector3(0, truck.spawn_height(), -10.0)
+	# Far enough up that the last trailer's own starting place is clear.
+	truck.global_position = Vector3(0, truck.spawn_height(), -14.0)
 	var first := Hauler.new()
 	first.setup(manager, 0, &"trailer")
 	world.add_child(first)
@@ -8992,6 +8996,73 @@ func test_bjorns_tree() -> void:
 	check(tp.keeper.state == &"work", "Old Bjorn did not go back to work (%s)" % tp.keeper.state)
 	done()
 
+# --- The look ---------------------------------------------------------------
+
+## The new models are built from the same numbers as the colliders; this says
+## so if either one moves without the other being rebuilt.
+func test_look_vehicles() -> void:
+	_setup(false)
+	var seen := 0
+	for key: StringName in GameData.vehicles:
+		var id := String(key)
+		if not AssetLook.has(id):
+			continue
+		seen += 1
+		var v := Hauler.new()
+		v.setup(manager, 0, StringName(id))
+		world.add_child(v)
+		v.global_position = Vector3(float(seen) * 12.0, v.spawn_height(), 0)
+		await step(5)
+		var parts := AssetLook.parts(id)
+		check(parts.has("Body") and parts.has("Wheel"), "%s is missing its body or wheel" % id)
+		check(v._wheels.size() == v.wheel_offsets.size(), "%s has %d wheel models" % [id, v._wheels.size()])
+		var wheel: AABB = (parts["Wheel"] as Mesh).get_aabb()
+		check_near(wheel.size.x * 0.5, v.wheel_radius, 0.04, "%s wheel radius" % id)
+		check_near(wheel.size.y, v.wheel_width, 0.06, "%s wheel width" % id)
+		if v.bed_kind == &"sides":
+			check(v._tailgate_mesh != null, "%s has no tailgate" % id)
+			var gate: AABB = (parts["Tailgate"] as Mesh).get_aabb()
+			check_near(gate.size.y, v.wall_height, 0.08, "%s tailgate height" % id)
+		if v.bed_kind == &"tub":
+			var tub: AABB = (parts["Tub"] as Mesh).get_aabb()
+			check(v._tub_mesh != null and tub.size.z > v.bed_length and tub.size.x > v.bed_half_width * 2.0, "%s: the tub is smaller than its load" % id)
+		if v.has_ramps():
+			var ramp: AABB = (parts["Gate" if v.bed_kind == &"gate" else "Ramp"] as Mesh).get_aabb()
+			check(v.ramp_meshes.size() == v.ramp_xs().size(), "%s has %d ramps" % [id, v.ramp_meshes.size()])
+			check_near(ramp.end.z, v.ramp_length(), 0.12, "%s ramp length" % id)
+			check_near(ramp.size.x, v.ramp_width(), 0.15, "%s ramp width" % id)
+		if v.is_trailer:
+			check(v._stand_mesh != null, "%s has no leg to stand on" % id)
+		if v.loader != null:
+			check(v.loader._arms.size() == 1 and parts.has("Bucket"), "%s has no arms or bucket" % id)
+			# Its arms end where the bucket hangs.
+			var reach: AABB = (parts["Arms"] as Mesh).get_aabb()
+			check_near(-reach.position.z, v.loader.arm_length, 0.15, "%s arm length" % id)
+			check_near((parts["Bucket"] as Mesh).get_aabb().size.x, v.loader.width, 0.2, "%s bucket width" % id)
+		# The body sits on the ground it was drawn on, not in it.
+		var hull: AABB = (parts["Body"] as Mesh).get_aabb()
+		check(hull.position.y > -(v.wheel_radius - v._lowest_wheel_y() + Hauler.SAG), "%s's body reaches into the ground" % id)
+		if v.closed_cab():
+			# Behind the windscreen and in front of the bed, driver and camera both.
+			var eye := v.eye_point()
+			var hips := PlayerAvatar.seat_hips(v)
+			var cab := Hauler._vec(v.spec.cab.size)
+			var back := float(v.spec.cab.z) + cab.z * 0.5
+			check(eye.z < back and eye.z > back - 0.8, "%s: the eyes are not in the cab (z %.2f)" % [id, eye.z])
+			check(absf(hips.z - eye.z) < 0.2 and absf(hips.x - eye.x) < 0.1, "%s: the driver is not where the eyes are" % id)
+		var tris := 0
+		for part: String in parts:
+			var mesh := parts[part] as ArrayMesh
+			var n := v.wheel_offsets.size() if part == "Wheel" else 1
+			for i in mesh.get_surface_count():
+				tris += mesh.surface_get_array_index_len(i) / 3 * n
+				var name := mesh.surface_get_name(i)
+				check(AssetLook.material(name) != null and not name.is_empty(), "%s has a surface with no material name" % id)
+		check(tris <= 25000, "%s is %d triangles, over the 25k budget" % [id, tris])
+		v.queue_free()
+	check_eq(seen, GameData.vehicles.size(), "vehicles with a look 3 model")
+	done()
+
 # --- Survival and trucks --------------------------------------------------------
 
 ## Flat land that is whatever a test says it is.
@@ -9188,6 +9259,65 @@ func test_trail_chains() -> void:
 	truck.set_parts({})
 	await step(10)
 	check_near(truck.grip_scale(), plain, 0.0001, "bare mountain ground changed the grip")
+	_drop_land(land)
+	done()
+
+func test_ice_road() -> void:
+	_setup(false)
+	# Of the real tracks, the Ice Run and nothing else.
+	var icy := Frontier.ISLES.filter(func(w: Dictionary) -> bool: return String(w.get("style", "")) == "ice")
+	check(icy.size() == 1 and icy[0].name == "Frostreach Ice Run", "the ice roads are %s" % [icy.map(func(w: Dictionary) -> String: return w.name)])
+	var land := _fake_land(Terrain.Biome.SNOW)
+	land.road = true
+	var line := [Vector3(250, 0, 350), Vector3(250, 0, 150)]
+	land.road_paths.append({"path": line, "style": "dirt"})
+	var truck := _trail_truck(land)
+	var plain := truck.grip_scale()
+	await step(30)
+	check_near(truck.grip_scale(), plain, 0.0001, "a dirt road through snow is slick")
+	land.road_paths.clear()
+	land.road_paths.append({"path": line, "style": "ice"})
+	check(land.is_ice_road(254, 200) and not land.is_ice_road(262, 200) and not land.is_ice_road(250, 380),
+		"the ice is not where its road is")
+	await step(20)
+	check_near(truck.grip_scale(), plain * TruckTrail.ICE_ROAD_GRIP, 0.001, "the ice road is not slick")
+	truck.set_parts({&"snow_chains": 2})
+	await step(20)
+	check(truck.grip_scale() >= plain, "chains do not grip the ice road")
+	# The road laid there is one that boots slip on; other roads are not.
+	for style: String in ["ice", "track"]:
+		land.road_paths.clear()
+		land.road_paths.append({"path": line, "style": style})
+		var surface := RoadSurface.new()
+		surface.setup(land)
+		world.add_child(surface)
+		var body := surface.get_node_or_null("IceBody" if style == "ice" else "RoadBody")
+		check(body != null and body.has_meta(&"slippery") == (style == "ice"), "%s road underfoot is wrong" % style)
+		surface.free()
+	# A circuit's road closes on itself, with no gap where it began.
+	var ring: Array = []
+	for k in 41:
+		ring.append(Vector3(250 + cos(TAU * k / 40.0) * 45.0, 0, 250 + sin(TAU * k / 40.0) * 45.0))
+	ring[40] = ring[0]
+	land.road_paths.clear()
+	land.road_paths.append({"path": ring, "style": "ice"})
+	var round_it := RoadSurface.new()
+	round_it.setup(land)
+	world.add_child(round_it)
+	await step(2)
+	var missed := 0
+	var length := land._path_length(ring)
+	for k in 60:
+		var p := land._point_along(ring, fposmod(length - 3.0 + k * 0.1, length))
+		var out := Vector3(p.x - 250.0, 0, p.z - 250.0).normalized()
+		for off in [-4.5, 0.0, 4.5]:
+			var q: Vector3 = p + out * float(off)
+			var hit := world.get_world_3d().direct_space_state.intersect_ray(
+				PhysicsRayQueryParameters3D.create(q + Vector3(0, 5, 0), q - Vector3(0, 5, 0), Layers.WORLD))
+			if hit.is_empty() or not (hit.collider as Node).has_meta(&"slippery"):
+				missed += 1
+	check(missed == 0, "the ice has a gap where the circuit closes (%d of 180)" % missed)
+	round_it.free()
 	_drop_land(land)
 	done()
 

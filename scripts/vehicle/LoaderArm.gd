@@ -88,7 +88,13 @@ func _ready() -> void:
 	bucket.physics_material_override = pm
 	add_child(bucket)
 	_build_attachment()
-	for side in [-1.0, 1.0]:
+	# A look 3 loader's arms are one piece, cross tubes and all.
+	var arms := AssetLook.part(String(vehicle.vehicle_id), "Arms", vehicle.paint) if AssetLook.has(String(vehicle.vehicle_id)) else null
+	if arms != null:
+		arms.set_meta("side", 0.0)
+		add_child(arms)
+		_arms.append(arms)
+	for side in ([-1.0, 1.0] if arms == null else []):
 		var arm := MeshInstance3D.new()
 		var g := Greeble.new()
 		g.box(Vector3(0.18, 0.26, arm_length), Transform3D(Basis(), Vector3(0, 0, -arm_length * 0.5)), vehicle.paint.darkened(0.1))
@@ -185,6 +191,11 @@ func _dress_grapple() -> MeshInstance3D:
 	return g.instance("GrappleMesh")
 
 func _dress_bucket() -> MeshInstance3D:
+	var id := String(vehicle.vehicle_id)
+	if AssetLook.has(id):
+		var model := AssetLook.part(id, "Bucket", vehicle.paint)
+		model.name = "BucketMesh"
+		return model
 	var g := Greeble.new()
 	g.layer_step = VehicleModel.LAYER
 	var steel := Color(0.36, 0.37, 0.40)
@@ -209,7 +220,7 @@ func _dress_thumb() -> MeshInstance3D:
 	var hook := 0.5 if attachment == &"grapple" else 0.28
 	for i in tines:
 		var x := lerpf(-width * 0.38, width * 0.38, float(i) / float(tines - 1))
-		g.box(Vector3(0.1, 0.1, reach), Transform3D(Basis(), Vector3(x, 0, -reach * 0.5)), vehicle.paint.darkened(0.2))
+		g.box(Vector3(0.1, 0.1, reach), Transform3D(Basis(), Vector3(x, 0, -reach * 0.5)), steel)
 		g.box(Vector3(0.1, hook, 0.1), Transform3D(Basis(), Vector3(x, 0.05 - hook * 0.5, -reach)), steel)
 	return g.instance("ThumbMesh")
 

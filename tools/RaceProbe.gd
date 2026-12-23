@@ -15,6 +15,8 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	var kind := StringName(args[0]) if not args.is_empty() else &"pickup"
 	var bad := 0
+	if OS.has_environment("RACE_ICE"):
+		TruckTrail.ICE_ROAD_GRIP = float(OS.get_environment("RACE_ICE"))
 	for t in world.races.tracks:
 		if OS.has_environment("RACE_ONLY") and not t.place_name.contains(OS.get_environment("RACE_ONLY")):
 			continue
@@ -22,6 +24,8 @@ func _ready() -> void:
 		v.setup(world.manager, 0, kind)
 		v.terrain = world.terrain
 		world.add_child(v)
+		if OS.has_environment("RACE_CHAINS"):
+			v.set_parts({&"snow_chains": 2})
 		world.hauler = v
 		var steep := []
 		for k in range(0, int(t._length) - 10, 10):
@@ -43,6 +47,9 @@ func _ready() -> void:
 		var key := t.key_for(v)
 		var ticks := 0
 		var gate := 0
+		var slide := 0.0
+		var sideways := 0
+		var widest := 0.0
 		while started and not t.racers.is_empty() and ticks < 60 * 90:
 			# Aim up the road, slower into bends.
 			var best := INF
@@ -55,6 +62,11 @@ func _ready() -> void:
 					gate = k
 			d += gate
 			var speed := v.linear_velocity.length()
+			widest = maxf(widest, best)
+			if speed > 4.0:
+				var drift := v.linear_velocity.signed_angle_to(-v.global_transform.basis.z, Vector3.UP)
+				slide = maxf(slide, absf(drift))
+				sideways += 1 if absf(drift) > deg_to_rad(8.0) else 0
 			var aim := v.to_local(t.point_at(d + 8.0 + speed * 0.5))
 			var bend := absf(t.dir_at(d + 4.0).angle_to(t.dir_at(d + 14.0 + speed)))
 			var want := lerpf(24.0, 8.0, clampf(bend / 0.9, 0.0, 1.0))
@@ -86,6 +98,7 @@ func _ready() -> void:
 		bad += 0 if ok else 1
 		print("  [%s] %s: %.0f m, %d checkpoints, started %s, %s; ended %.0f m along%s" % ["ok  " if ok else "FAIL", t.place_name, t._length,
 			t.gates.size(), started, RaceBook.clock(time), d, "" if ok else " at %s" % v.global_position])
+		print("      slid %.0f degrees at most, sideways for %.1f s, %.1f m off the middle at most" % [rad_to_deg(slide), sideways / 60.0, widest])
 		for a in ["move_left", "move_right", "move_forward", "jump"]:
 			Input.action_release(a)
 		# Out the way a player gets out.

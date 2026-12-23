@@ -646,6 +646,10 @@ that, so the mines stay where they were.
 Four tracks: Redsand Raceway and Frostreach Ice Run are circuits, one lap or five;
 Greenwood Sprint and Spine Hillclimb are one run from end to end.
 
+The Ice Run is sheer ice: brake early and steer gently, or the truck slides. Snow chains
+grip it fully. It is slippery on foot too. The knob is `trail.ice_road_grip`; any road
+with `"style": "ice"` in `Frontier.gd` gets the same.
+
 - Stop on the painted grid behind the line. Once everyone on it stands still there is a
   count of three; leaving early is a false start. Anyone else on the grid races too.
 - Pass the checkpoints in order. Getting out for five seconds, straying 90 m off the

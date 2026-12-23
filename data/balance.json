@@ -86,7 +86,7 @@
   },
 
   "trail": {
-    "_about": "Trucks in rough country; none of it touches ordinary ground. sand_speed / sand_grip: top speed and grip off the road on sand without dune tires. bog_every_min / bog_every_max: seconds of driving on sand between getting stuck, bog_min / bog_max: how long it lasts. snow_grip / ice_grip: grip without snow chains. engine_comfort: climate the engine stands without advanced cooling. engine_heat_rate / engine_cool_rate: per second. engine_restart: how cool before it starts again. flood_dry: seconds out of the water before a flooded engine starts.",
+    "_about": "Trucks in rough country; none of it touches ordinary ground. sand_speed / sand_grip: top speed and grip off the road on sand without dune tires. bog_every_min / bog_every_max: seconds of driving on sand between getting stuck, bog_min / bog_max: how long it lasts. snow_grip / ice_grip: grip without snow chains. ice_road_grip: the same on a road of sheer ice, the Ice Run. engine_comfort: climate the engine stands without advanced cooling. engine_heat_rate / engine_cool_rate: per second. engine_restart: how cool before it starts again. flood_dry: seconds out of the water before a flooded engine starts.",
     "sand_speed": 0.45,
     "sand_grip": 0.8,
     "bog_every_min": 14.0,
@@ -95,6 +95,7 @@
     "bog_max": 2.0,
     "snow_grip": 0.6,
     "ice_grip": 0.4,
+    "ice_road_grip": 0.22,
     "engine_comfort": 0.35,
     "engine_heat_rate": 0.03,
     "engine_cool_rate": 0.04,

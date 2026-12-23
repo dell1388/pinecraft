@@ -30,7 +30,7 @@ const ISLES: Array[Dictionary] = [
 	{"name": "Redsand Raceway", "kind": "track", "race": true, "loop": true, "points": [Vector2(-330, 384), Vector2(-250, 380), Vector2(-206, 430),
 		Vector2(-222, 510), Vector2(-280, 560), Vector2(-360, 575), Vector2(-440, 565), Vector2(-520, 580), Vector2(-556, 525),
 		Vector2(-505, 480), Vector2(-430, 490), Vector2(-385, 440)]},
-	{"name": "Frostreach Ice Run", "kind": "track", "race": true, "loop": true, "points": [Vector2(84, -1890), Vector2(110, -1970), Vector2(180, -2005),
+	{"name": "Frostreach Ice Run", "kind": "track", "style": "ice", "race": true, "loop": true, "points": [Vector2(84, -1890), Vector2(110, -1970), Vector2(180, -2005),
 		Vector2(255, -1965), Vector2(285, -1880), Vector2(240, -1810), Vector2(275, -1730), Vector2(240, -1640), Vector2(160, -1640),
 		Vector2(140, -1720), Vector2(100, -1800)]},
 	{"name": "Greenwood Sprint", "kind": "track", "race": true, "points": [Vector2(470, 610), Vector2(400, 690), Vector2(310, 750), Vector2(270, 850),

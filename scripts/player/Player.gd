@@ -329,7 +329,7 @@ func _update_cab_camera() -> void:
 	rotation.y = truck.global_rotation.y + _cab_look.x
 	camera.global_transform = Transform3D(basis * Basis.from_euler(Vector3(_cab_look.y, _cab_look.x, 0.0)),
 		truck.global_transform * truck.eye_point(passenger))
-	if _dash == null and truck.closed_cab() and not passenger:
+	if _dash == null and truck.closed_cab() and not passenger and not AssetLook.has(String(truck.vehicle_id)):
 		_dash = SurvivalLooks.dash()
 		truck.add_child(_dash)
 		_dash.position = truck.eye_point()

@@ -7,9 +7,13 @@ extends Node3D
 ## frame, centred on it.
 
 var size: Vector3 = Vector3(0.9, 2.0, 0.6)
+## Whether it has rungs of its own to show.
+var drawn := true
 
 func _ready() -> void:
 	add_to_group(&"ladders")
+	if not drawn:
+		return
 	var g := Greeble.new()
 	var steel := Color(0.62, 0.63, 0.66)
 	var h := size.y - 0.3

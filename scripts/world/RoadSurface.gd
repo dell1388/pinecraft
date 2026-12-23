@@ -24,6 +24,7 @@ const TANGENT_REACH := 4.0
 
 var terrain: Terrain
 var _body: StaticBody3D
+var _ice_body: StaticBody3D
 static var _materials: Dictionary = {}
 ## Plain roads: just a band of a different colour on the land, no paint, no
 ## verges, no posts - the look of a block-built world.
@@ -32,7 +33,11 @@ const PLAIN_ROAD := Color(0.64, 0.66, 0.70)
 const PLAIN_DIRT := Color(0.76, 0.62, 0.46)
 ## A race track: raked earth, a shade darker than a dirt road and full width.
 const PLAIN_TRACK := Color(0.66, 0.48, 0.34)
+## A track of ice: pale blue and shiny, and slippery underfoot.
+const PLAIN_ICE := Color(0.62, 0.84, 0.97)
+const ICE_FRICTION := 0.25          ## for people's things; tyres have their own
 var _track: bool = false
+var _ice: bool = false
 
 func setup(p_terrain: Terrain) -> void:
 	terrain = p_terrain
@@ -50,7 +55,9 @@ func _build_road(path: Array, style: String, profile: PackedFloat32Array = Packe
 		return
 	var span := terrain._path_length(path)
 	var dirt := style == "dirt"
+	var closed := (path[0] as Vector3).distance_to(path[-1]) < 0.01
 	_track = style == "track"
+	_ice = style == "ice"
 	var half := HALF * (0.75 if dirt else 1.0)
 	var verge := SHOULDER if plain else VERGE
 	var verts := PackedVector3Array()
@@ -66,8 +73,9 @@ func _build_road(path: Array, style: String, profile: PackedFloat32Array = Packe
 		var p := terrain._point_along(path, along)
 		# The direction is taken over a few metres either way, so a tight bend
 		# turns the cross-sections smoothly rather than a step at a time.
-		var ahead := terrain._point_along(path, minf(span, along + TANGENT_REACH))
-		var behind := terrain._point_along(path, maxf(0.0, along - TANGENT_REACH))
+		# Round a circuit's join too, so its two ends meet squarely.
+		var ahead := terrain._point_along(path, fposmod(along + TANGENT_REACH, span) if closed else minf(span, along + TANGENT_REACH))
+		var behind := terrain._point_along(path, fposmod(along - TANGENT_REACH, span) if closed else maxf(0.0, along - TANGENT_REACH))
 		var tangent := Vector3(ahead.x - behind.x, 0.0, ahead.z - behind.z).normalized()
 		var side := Vector3(-tangent.z, 0.0, tangent.x)
 		var ground := terrain.height_at(p.x, p.z)
@@ -123,7 +131,8 @@ func _build_road(path: Array, style: String, profile: PackedFloat32Array = Packe
 			uvs = PackedVector2Array()
 			colors = PackedColorArray()
 			piece_start = along
-		along += STEP
+		# A circuit's last step is a short one, right up to where it began.
+		along = span if closed and along < span and along + STEP > span else along + STEP
 	_flush(verts, uvs, colors, dirt)
 	if not posts.is_empty():
 		add_child(posts.instance("RoadPosts", false))
@@ -136,7 +145,7 @@ func _quad_strip(verts: PackedVector3Array, uvs: PackedVector2Array, colors: Pac
 	var gravel := Color(0.52, 0.47, 0.40) if not dirt else Color(0.46, 0.38, 0.28)
 	if plain:
 		# One band, one colour, and a darker shoulder down each side.
-		var band := PLAIN_DIRT if dirt else (PLAIN_TRACK if _track else PLAIN_ROAD)
+		var band := PLAIN_ICE if _ice else (PLAIN_DIRT if dirt else (PLAIN_TRACK if _track else PLAIN_ROAD))
 		_quad(verts, uvs, colors, a[1], a[2], b[2], b[1], Vector2(0, v0), Vector2(1, v0), Vector2(1, v1),
 			Vector2(0, v1), band)
 		for k in [0, 2]:
@@ -189,25 +198,41 @@ func _flush(verts: PackedVector3Array, uvs: PackedVector2Array, colors: PackedCo
 	var mi := MeshInstance3D.new()
 	mi.name = "Road"
 	mi.mesh = mesh
-	mi.material_override = Textures.material("road", 6.0) if plain else material(dirt)
+	mi.material_override = ice_material() if _ice else (Textures.material("road", 6.0) if plain else material(dirt))
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
 	# Solid: what you drive and walk on is the road you see, not the ground a
 	# hand's width under it.
-	if _body == null:
-		_body = StaticBody3D.new()
-		_body.name = "RoadBody"
-		_body.collision_layer = Layers.WORLD
-		_body.collision_mask = 0
+	var body := _ice_body if _ice else _body
+	if body == null:
+		body = StaticBody3D.new()
+		body.name = "IceBody" if _ice else "RoadBody"
+		body.collision_layer = Layers.WORLD
+		body.collision_mask = 0
 		var pm := PhysicsMaterial.new()
-		pm.friction = 1.0
-		_body.physics_material_override = pm
-		add_child(_body)
+		pm.friction = ICE_FRICTION if _ice else 1.0
+		body.physics_material_override = pm
+		if _ice:
+			# Boots skid on it, as on frost wood.
+			body.set_meta(&"slippery", true)
+			_ice_body = body
+		else:
+			_body = body
+		add_child(body)
 	var cs := CollisionShape3D.new()
 	var shape := ConcavePolygonShape3D.new()
 	shape.set_faces(verts)
 	cs.shape = shape
-	_body.add_child(cs)
+	body.add_child(cs)
+
+## The plain road's own surface, with a shine to it.
+static func ice_material() -> StandardMaterial3D:
+	if not _materials.has("ice"):
+		var mat := Textures.material("road", 6.0).duplicate() as StandardMaterial3D
+		mat.roughness = 0.12
+		mat.metallic_specular = 0.8
+		_materials["ice"] = mat
+	return _materials["ice"]
 
 ## Asphalt with white edge lines and a dashed yellow centre, or a dirt track
 ## with two ruts; drawn once and shared.

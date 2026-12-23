@@ -91,7 +91,7 @@ var cache_path: String = ""
 ## Bumped whenever generation changes, so an old cache is not trusted.
 const GENERATOR_VERSION := 31
 ## The same for the newer places.
-const WORKS_VERSION := 11
+const WORKS_VERSION := 12
 
 var _cells: int = 0
 var _heights: PackedFloat32Array = PackedFloat32Array()
@@ -443,6 +443,21 @@ func is_road(x: float, z: float) -> bool:
 	if _road_mask.is_empty():
 		return false
 	return _road_mask[_index(int(round(_grid_coord(x))), int(round(_grid_coord(z))))] != 0
+
+## On a road of sheer ice (a frozen race track).
+func is_ice_road(x: float, z: float) -> bool:
+	for road in road_paths:
+		if String(road.get("style", "")) != "ice":
+			continue
+		if not road.has("bounds"):
+			var box := Rect2(road.path[0].x, road.path[0].z, 0.0, 0.0)
+			for p: Vector3 in road.path:
+				box = box.expand(Vector2(p.x, p.z))
+			road["bounds"] = box.grow(ROAD_HALF_WIDTH)
+		if (road.bounds as Rect2).has_point(Vector2(x, z)) \
+				and _distance_to_path(Vector3(x, 0.0, z), road.path).x <= ROAD_HALF_WIDTH:
+			return true
+	return false
 
 ## Every grid point standing in one of `biomes`: dry, off the roads and clear of
 ## the levelled build sites. This is how a species finds its own country instead
@@ -2836,6 +2851,8 @@ func _draw_roads(img: Image) -> void:
 	for road in road_paths:
 		var dirt := String(road.get("style", "")) == "dirt"
 		var color := Color(0.80, 0.66, 0.48) if dirt else Color(0.86, 0.85, 0.80)
+		if String(road.get("style", "")) == "ice":
+			color = Color(0.45, 0.72, 0.92)
 		var path: Array = road.path
 		var span := _path_length(path)
 		var along := 0.0

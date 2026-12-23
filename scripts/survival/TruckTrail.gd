@@ -12,6 +12,7 @@ static var BOG_EVERY := Vector2(Balance.num("trail.bog_every_min", 14.0), Balanc
 static var BOG_FOR := Vector2(Balance.num("trail.bog_min", 1.0), Balance.num("trail.bog_max", 2.0))
 static var SNOW_GRIP: float = Balance.num("trail.snow_grip", 0.6)
 static var ICE_GRIP: float = Balance.num("trail.ice_grip", 0.4)
+static var ICE_ROAD_GRIP: float = Balance.num("trail.ice_road_grip", 0.22)
 static var ENGINE_COMFORT: float = Balance.num("trail.engine_comfort", 0.35)
 static var ENGINE_HEAT_RATE: float = Balance.num("trail.engine_heat_rate", 0.03)
 static var ENGINE_COOL_RATE: float = Balance.num("trail.engine_cool_rate", 0.04)
@@ -27,7 +28,7 @@ const INTAKE := 0.65
 const SWALLOW := 0.4             ## seconds under before it takes water in
 
 var truck: Hauler
-var ground: StringName = &""     ## &"" firm, or &"sand", &"snow", &"ice", &"mountain"
+var ground: StringName = &""     ## &"" firm, or &"sand", &"snow", &"ice", &"ice_road", &"mountain"
 var speed: float = 1.0           ## on top speed
 var grip: float = 1.0            ## on tyre grip
 var heat: float = 0.0            ## engine: 0 cool .. 1 boiling over
@@ -81,9 +82,10 @@ func step(delta: float) -> void:
 		g = SAND_GRIP
 	elif ground == &"mountain":
 		g = truck.part_stat(&"snow_chains", "mountain_grip", 1.0)
-	elif ground == &"snow" or ground == &"ice":
+	elif ground == &"snow" or ground == &"ice" or ground == &"ice_road":
 		var chains := truck.part_stat(&"snow_chains", "snow_grip", 0.0)
-		g = chains if chains > 0.0 else (SNOW_GRIP if ground == &"snow" else ICE_GRIP)
+		var bare := SNOW_GRIP if ground == &"snow" else (ICE_GRIP if ground == &"ice" else ICE_ROAD_GRIP)
+		g = chains if chains > 0.0 else bare
 	if g != grip:
 		grip = g
 		truck._refresh_grip()
@@ -109,6 +111,8 @@ func _sense(running: bool) -> void:
 				ground = &"ice"
 			Terrain.Biome.MOUNTAIN:
 				ground = &"mountain"
+	elif truck.on_road() and absf(at.y - floor_y) < 4.0 and land.is_ice_road(at.x, at.z):
+		ground = &"ice_road"
 	# The water is where the land says it is, so a dammed stream is a dry one.
 	var intake := truck.global_transform * Vector3(0, maxf(0.0, INTAKE - (truck.spawn_height() - 0.3 - Hauler.SAG)), truck._front_z)
 	var deep := land.water_depth(intake.x, intake.z)
