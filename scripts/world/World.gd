@@ -643,6 +643,8 @@ func _build_terrain() -> void:
 		# Into the desert, and up into the Spine Mountains.
 		{"bridge": true, "route": _arterial(PI * 0.6, [Vector3(-150, 0, 330), Vector3(-640, 0, 680)])},
 	]
+	# The Ice Run is on a hillside: ice further out would strand trucks on it.
+	terrain.ice_field = Balance.num("trail.ice_field_isles_metres", 25.0)
 	for isle in ISLANDS:
 		terrain.islands.append(isle)
 	for region in REGIONS:
@@ -1820,7 +1822,30 @@ func _build_ostars_places() -> void:
 		tp.rotation.y = country.facing(float(at[0]), float(at[1]))
 		add_child(tp)
 		trade_posts.append(tp)
-	depot = trade_posts[0].yard
+	if country.SITES.has("yard"):
+		_build_wood_yard()
+	else:
+		depot = trade_posts[0].yard
+
+## The wood buyer by home, where Bjorn's yard is a day out (Three Steps). It is
+## the one the checklist and the compass call the sell yard.
+func _build_wood_yard() -> void:
+	var spec: Dictionary = country.WOOD_YARD
+	var at: Array = country.SITES.yard
+	depot = SellYard.new()
+	depot.name = "WoodYard"
+	depot.setup(manager, quests)
+	depot.accepts = spec.accepts
+	depot.keeper = spec.keeper
+	depot.sign_text = "WOOD YARD"
+	depot.npc = NpcFigure.new(NpcFigure.Role.SHOPKEEP, spec.keeper)
+	depot.npc.position = Vector3(0, 0, -depot.extents.z * 0.5 + 1.4)
+	depot.npc.rotation.y = PI
+	depot.position = terrain.place(Vector3(float(at[0]), 0.0, float(at[1])))
+	depot.rotation.y = atan2(spec.gate.x, spec.gate.y)
+	add_child(depot)
+	if Settings.flag(&"show_labels"):
+		Nameplate.landmark(depot, String(spec.name).to_upper(), 5.5)
 
 func _ostars_shop(node_name: String, id: StringName, key: String) -> Store:
 	var at: Array = country.SITES[key]
@@ -2078,6 +2103,9 @@ func points_of_interest() -> Array[Dictionary]:
 	for tp in trade_posts:
 		out.append({"name": tp.title().capitalize(), "kind": "trade", "pos": tp.global_position, "reach": 45.0,
 			"color": Color(0.98, 0.72, 0.35), "known": true})
+	if WorldMap.is_drawn() and country.SITES.has("yard") and depot != null:
+		out.append({"name": country.WOOD_YARD.name, "kind": "trade", "pos": depot.global_position, "reach": 30.0,
+			"color": Color(0.98, 0.80, 0.30), "known": true})
 	if WorldMap.is_drawn():
 		# The places on the owner's map: found by going there (each has its
 		# own reach - a forest is found at its edge, not its middle).

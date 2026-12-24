@@ -2119,6 +2119,10 @@ const STEPS_VIEWS := [
 	["24-pineland", 700, -2150, 60, 1350, -2000, 0],
 	["25-greywall", -1250, -250, 40, -2000, -800, 90],
 	["26-beaver-arm", 760, 300, 45, 930, -500, 0],
+	["27-wood-yard", 8, 138, 7, 44, 122, 1],
+	["28-yard-and-home", 85, 185, 26, 20, 60, 0],
+	["29-frostpan-side", -1700, -1880, 9, -1850, -1900, 0],
+	["30-frostpan-above", -1930, -1640, 230, -1930, -1900, 0],
 ]
 
 func shot_steps() -> void:
@@ -2893,3 +2897,75 @@ func shot_grades() -> void:
 				worst = g
 				where = a
 		print("GRADE %4d m from %d,%d: worst %d%% at %d,%d; %d m over 25%%" % [span, road.path[0].x, road.path[0].z, worst * 100.0, where.x, where.z, steep])
+
+## Round every frozen track: whether anywhere beside it grips better, and
+## whether a truck that slid off gets back. Then the wood yard by home: a truck
+## in off the road, and a log sold.
+func shot_icefield() -> void:
+	var land := world.terrain
+	# `--field=N` tries another width of ice (its grip, not its looks).
+	if args.has("field"):
+		land.ice_field = float(args["field"])
+		for road in land.road_paths:
+			road.erase("field")
+	var reach := float(args.get("reach", str(land.ice_field - 2.0)))
+	for t in world.races.tracks:
+		if land.ice_road_gap(t.point_at(0.0).x, t.point_at(0.0).z) > 5.0:
+			continue
+		var n := {"all": 0, "firm": 0, "lane": 0, "not ice": 0, "wet": 0}
+		var slopes: Array = []
+		var firm_at: Array = []
+		for d in range(0, int(t._length), 8):
+			var p := t.point_at(d)
+			var side := t.dir_at(d).cross(Vector3.UP)
+			for off in range(-int(reach), int(reach) + 1, 4):
+				var q := p + side * off
+				n.all += 1
+				if land.water_depth(q.x, q.z) > 0.0:
+					n.wet += 1
+				elif not land.is_sheer_ice(q.x, q.z):
+					n["lane" if land.is_road(q.x, q.z) else "firm"] += 1
+					if not land.is_road(q.x, q.z):
+						firm_at.append(q.round())
+				elif land.biome_at(q.x, q.z) != Terrain.Biome.ICE:
+					n["not ice"] += 1
+				slopes.append(1.0 - land.normal_at(q.x, q.z).y if land.has_method(&"normal_at") else absf(land.height_at(q.x + 3.0, q.z) - land.height_at(q.x - 3.0, q.z)) / 6.0)
+		slopes.sort()
+		print("ICEFIELD %s %s, slope middle %.2f, worst twentieth %.2f; firm at %s" % [t.place_name, n, slopes[slopes.size() / 2], slopes[slopes.size() * 19 / 20], firm_at.slice(0, 5)])
+		for k in 8:
+			var d := t._length * k / 8.0
+			for off: float in [-minf(reach, 70.0), minf(reach, 70.0)]:
+				var on := t.point_at(d)
+				var from := on + t.dir_at(d).cross(Vector3.UP) * off
+				if land.water_depth(from.x, from.z) > 0.0:
+					continue
+				from.y = land.height_at(from.x, from.z)
+				var way := [from, from.lerp(on, 0.5), on]
+				way[1].y = land.height_at(way[1].x, way[1].z)
+				var rig: Array = await _rig(&"pickup", [], from, ((on - from) * Vector3(1, 0, 1)).normalized())
+				var r: Dictionary = await _drive_line(rig[0], way, 6.0, 40.0, 25.0)
+				print("  back from %.0f m at %s: %s in %.0f s, grip %.2f" % [off, from.round(), "THROUGH" if r.through else "STOPPED at %s %s" % [r.at, r.why], r.time, rig[0].trail.grip if rig[0].get("trail") != null else NAN])
+				await _put_away(rig)
+	if world.country == null or not world.country.SITES.has("yard"):
+		return
+	var yard := world.depot
+	var heights: Array = [-9.0, 0.0, 9.0].map(func(x: float) -> float:
+		var c := yard.to_global(Vector3(x, 0, x))
+		return snappedf(land.height_at(c.x, c.z) - yard.global_position.y, 0.01))
+	print("YARD at %s, ground %s, %.0f m from the plot, %.0f m from a road" % [yard.global_position.round(), heights, yard.global_position.distance_to(world.plot.global_position), land.road_gap(yard.global_position)])
+	var way_in := [Vector3(6, 0, 86), Vector3(10, 0, 110), yard.to_global(Vector3(0, 0, 16)), yard.to_global(Vector3(0, 0, 1))]
+	for p in 4:
+		way_in[p].y = land.height_at(way_in[p].x, way_in[p].z)
+	for pulls: Array in [[], [&"trailer"]]:
+		var rig: Array = await _rig(&"pickup", pulls, way_in[0], ((way_in[1] - way_in[0]) * Vector3(1, 0, 1)).normalized())
+		var r: Dictionary = await _drive_line(rig[0], way_in, 5.0, 60.0, 8.0)
+		print("  yard with %s: %s in %.0f s" % [pulls, "THROUGH" if r.through else "STOPPED at %s %s" % [r.at, r.why], r.time])
+		await _put_away(rig)
+	for id: StringName in [&"wood_pine", &"lumber_pine", &"ore_iron"]:
+		var had := Economy.money
+		var shape := Solid.cylinder(0.24, 0.22, 3.4) if id == &"wood_pine" else Solid.chunk(0.3)
+		world.manager.spawn(id, Transform3D(LooseItem.lying_basis(0.4), yard.to_global(Vector3(0, 1.0, 1))), 0, Vector3.ZERO, shape, true)
+		for i in 60:
+			await get_tree().physics_frame
+		print("  selling %s: %s, money %+d" % [id, yard.sell_all(), Economy.money - had])
+	print("  on the map: ", world.points_of_interest().filter(func(p: Dictionary) -> bool: return p.kind == "trade").map(func(p: Dictionary) -> String: return p.name))

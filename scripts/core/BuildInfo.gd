@@ -6,5 +6,5 @@ extends RefCounted
 ## stamped). Change the first two numbers here by hand for a bigger release.
 ## Do not edit the lines below otherwise: the hook rewrites them.
 
-const NUMBER := "0.2.143"
-const RELEASED := "2026-12-23 21:18 EST"
+const NUMBER := "0.2.144"
+const RELEASED := "2026-12-24 02:00 EST"

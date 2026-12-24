@@ -224,6 +224,7 @@ const SLIDE := {"name": "Slide Corner", "around": Vector2(1692, -40), "within": 
 
 ## Shops and traders: x, z and how much ground is levelled for each.
 const SITES := {
+	"yard": [44.0, 122.0, 15.0],
 	"lumber": [800.0, -1800.0, 27.0],
 	"metal": [-1370.0, -900.0, 27.0],
 	"gems": [2090.0, -435.0, 27.0],
@@ -233,6 +234,11 @@ const SITES := {
 	"grocery": [-10.0, 372.0, 17.0],
 	"summit": [-1545.0, -1800.0, 18.0],
 }
+
+## The wood buyer by home, in the yard at SITES.yard: the way its gate looks,
+## which is at the road out of the plot.
+const WOOD_YARD := {"name": "Home Wood Yard", "keeper": "Shopkeep", "gate": Vector2(-0.848, 0.53),
+	"accepts": [&"wood", &"lumber", &"goods"]}
 
 ## Places found by going there: name, x, z, and how near counts.
 const PLACES := [

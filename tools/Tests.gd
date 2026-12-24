@@ -8541,6 +8541,9 @@ func test_steps_roads() -> void:
 	for road in ThreeSteps.roads():
 		lines.append(road.route if road is Dictionary else road)
 	check_eq(lines[0][0], Vector3(0, 0, 52), "no road from the plot")
+	# Wood can be sold a short walk from the plot.
+	var wood: Array = ThreeSteps.SITES.yard
+	check(Vector2(wood[0], wood[1]).length() < 200.0 and ThreeSteps.WOOD_YARD.accepts.has(&"wood"), "no wood buyer near home")
 	for key in ThreeSteps.SITES:
 		var at: Array = ThreeSteps.SITES[key]
 		check(float(o.sample(at[0], at[1])[1]) > maxf(0.0, o.water[ThreeSteps._index(at[0], at[1])]) + 0.5, "%s is in the water" % key)
@@ -9691,6 +9694,21 @@ func test_ice_road() -> void:
 	truck.set_parts({&"snow_chains": 2})
 	await step(20)
 	check(truck.grip_scale() >= plain, "chains do not grip the ice road")
+	# Beside the track is no better: the same ice as far as a racer may stray,
+	# with the snow beyond it and only another road through it firm.
+	truck.set_parts({})
+	check(Terrain.ICE_FIELD >= RaceTrack.LOST, "a racer can stray off the ice round the track")
+	for off: float in [7.0, 9.0, 12.0, 40.0, 85.0]:
+		check(land.is_sheer_ice(250 + off, 250) and land.is_sheer_ice(250 - off, 250), "no ice %.0f m beside the track" % off)
+	check(not land.is_sheer_ice(345, 250), "the ice has no end")
+	land.road_paths.append({"path": [Vector3(262, 0, 250), Vector3(400, 0, 250)], "style": "dirt"})
+	check(not land.is_sheer_ice(290, 250) and land.is_sheer_ice(290, 275), "the lane to the track is not firm")
+	land.road_paths.pop_back()
+	land.road = false
+	truck.global_position.x = 290.0
+	await step(20)
+	check_near(truck.grip_scale(), plain * TruckTrail.ICE_ROAD_GRIP, 0.001, "a truck grips beside the ice track")
+	land.road = true
 	# The road laid there is one that boots slip on; other roads are not.
 	for style: String in ["ice", "track"]:
 		land.road_paths.clear()

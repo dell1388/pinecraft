@@ -291,6 +291,9 @@ anything left out in the country is where the old land was.
   water's level at a place; use it, not 0, for anything about water.
 - **Five race tracks**: Lakeside Circuit (asphalt), Frostpan (ice), Redrock
   Rally and Bogtrotter (loops), and Watchman Climb (one way, uphill).
+- **Selling wood near home**: the Home Wood Yard, 130 m from the plot beside the
+  first road, buys wood, lumber and goods at the day's rate. Bjorn's lumber yard is
+  up in Pineland.
 - **Checks**: `scenes/shot.tscn -- --map=steps --shot=stepsreport` lists roads,
   bridges and works; `--shot=steps` takes pictures (`--only=03,05` for some);
   `RACE_MAP=steps` runs the race probe on its tracks.
@@ -715,7 +718,11 @@ Greenwood Sprint and Spine Hillclimb are one run from end to end.
 
 The Ice Run is sheer ice: brake early and steer gently, or the truck slides. Snow chains
 grip it fully. It is slippery on foot too. The knob is `trail.ice_road_grip`; any road
-with `"style": "ice"` in `Frontier.gd` gets the same.
+with `"style": "ice"` in `Frontier.gd` or `ThreeSteps.gd` gets the same. The ground
+round such a track is the same ice for 90 m (`trail.ice_field_metres`), as far as a racer
+may stray, so driving beside the track gains nothing (25 m on the first islands, whose
+track is on a hillside: `trail.ice_field_isles_metres`). Only the lane to it is firm.
+`--shot=icefield` checks all this.
 
 - Stop on the painted grid behind the line. Once everyone on it stands still there is a
   count of three; leaving early is a false start. Anyone else on the grid races too.

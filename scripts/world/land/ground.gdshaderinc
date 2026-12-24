@@ -30,6 +30,20 @@ vec4 country(vec2 p) {
 		mix(one_country(i + ivec2(0, 1)), one_country(i + ivec2(1, 1)), f.x), f.y);
 }
 
+// How much of the ground there is sheet ice, 0 to 1.
+float one_frozen(ivec2 at) {
+	return int(texelFetch(biomes, clamp(at, ivec2(0), ivec2(int(points) - 1)), 0).r * 255.0 + 0.5) == 6 ? 1.0 : 0.0;
+}
+
+float frozen(vec2 p) {
+	vec2 wander = vec2(textureLod(drift, p / 90.0, 0.0).r, textureLod(drift, p.yx / 90.0 + 0.4, 0.0).r) - 0.5;
+	vec2 g = (p + map_half) / cell + wander * 3.0;
+	ivec2 i = ivec2(floor(g));
+	vec2 f = smoothstep(0.0, 1.0, fract(g));
+	return mix(mix(one_frozen(i), one_frozen(i + ivec2(1, 0)), f.x),
+		mix(one_frozen(i + ivec2(0, 1)), one_frozen(i + ivec2(1, 1)), f.x), f.y);
+}
+
 // How far a spot has dried to gold, 0 to 1: long drifts across a meadow.
 float dryness(vec2 p) {
 	float wide = textureLod(drift, p / 170.0, 0.0).r;
