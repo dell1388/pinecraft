@@ -28,9 +28,9 @@ var _price_cache: Dictionary = {}
 var _cached_day: int = -1
 
 func _ready() -> void:
-	_day_length = float(GameData.price_config.get("day_length_seconds", 900.0))
-	_seed = int(GameData.price_config.get("seed", 20260921))
-	_trend_strength = float(GameData.price_config.get("trend_strength", 0.35))
+	_day_length = Balance.num("economy.day_length_seconds", 900.0)
+	_seed = int(Balance.num("economy.seed", 20260921))
+	_trend_strength = Balance.num("economy.trend_strength", 0.35)
 
 func _process(delta: float) -> void:
 	day_time += delta
@@ -133,10 +133,10 @@ func base_value(key: StringName) -> float:
 ## How far a market key's price swings week to week: cheap stuff is all over
 ## the place, the dear materials hardly move. Log-scaled between the two ends
 ## set in balance.json.
-static var VOL_CHEAP: float = Balance.num("economy.volatility_cheap", 0.6)
-static var VOL_DEAR: float = Balance.num("economy.volatility_dear", 0.06)
-static var CHEAP_VALUE: float = Balance.num("economy.cheap_value", 25.0)
-static var DEAR_VALUE: float = Balance.num("economy.dear_value", 8000.0)
+static var VOL_CHEAP: float = Balance.num("economy.volatility_cheap", 0.1)
+static var VOL_DEAR: float = Balance.num("economy.volatility_dear", 0.05)
+static var CHEAP_VALUE: float = Balance.num("economy.cheap_value", 15.0)
+static var DEAR_VALUE: float = Balance.num("economy.dear_value", 800.0)
 ## Every sale price times this.
 static var PRICE_SCALE: float = Balance.num("economy.price_multiplier", 1.0)
 
@@ -163,7 +163,48 @@ func _rebuild_prices() -> void:
 func price_multiplier(item_id: StringName) -> float:
 	if _cached_day != day:
 		_rebuild_prices()
-	return float(_price_cache.get(market_key(item_id), 1.0)) * EventEffects.price(item_id)
+	return float(_price_cache.get(market_key(item_id), 1.0)) * EventEffects.price(item_id) * demand(item_id)
+
+# --- Selling a lot of one thing ----------------------------------------------
+
+## Every full load of a material sold takes this much off its price, down to
+## the floor, and it climbs back over the minutes given (see economy.json).
+static var GLUT: float = Balance.num("economy.glut_per_load", 0.05)
+static var GLUT_FLOOR: float = Balance.num("economy.glut_floor", 0.5)
+static var GLUT_SECONDS: float = Balance.num("economy.glut_recovery_minutes", 30.0) * 60.0
+static var LOAD_M3: float = Balance.num("economy.load_m3", 1.0)
+static var LOAD_GEM_KG: float = Balance.num("economy.load_gem_kg", 50.0)
+
+## market key -> [how far down it was, 0 to 1; when, on the game's clock].
+## Kept as a moment rather than a running number, so it only changes on a sale.
+var _glut: Dictionary = {}
+
+func clock() -> float:
+	return float(day - 1) * _day_length + day_time
+
+func _glut_now(key: StringName) -> float:
+	var g: Array = _glut.get(String(key), [])
+	if g.size() < 2:
+		return 0.0
+	var healed := maxf(0.0, clock() - float(g[1])) / maxf(1.0, GLUT_SECONDS) * (1.0 - GLUT_FLOOR)
+	return maxf(0.0, float(g[0]) - healed)
+
+## What the buyers still want of a material: 1 in full, down to the floor.
+func demand(item_id: StringName) -> float:
+	return 1.0 - _glut_now(market_key(item_id)) if not _glut.is_empty() else 1.0
+
+## How much of a full load this is.
+static func load_share(def: ItemDef, dims: Dictionary) -> float:
+	if def == null:
+		return 0.0
+	return def.gem_kg(dims) / maxf(0.001, LOAD_GEM_KG) if def.is_gem() else Solid.volume(dims) / maxf(0.001, LOAD_M3)
+
+## One sale, over: `loads` is market key -> how many loads' worth of it went.
+## Paid at the old price; the next one feels it. One sale is one load at most.
+func note_sale(loads: Dictionary) -> void:
+	for key in loads:
+		var down := _glut_now(StringName(key)) + GLUT * minf(1.0, float(loads[key]))
+		_glut[String(key)] = [snappedf(minf(1.0 - GLUT_FLOOR, down), 0.0001), snappedf(clock(), 0.1)]
 
 ## Price of one piece at today's rate. Variable items (wood, lumber, billets)
 ## are priced by volume, so milling a trunk into boards is worth exactly what
@@ -173,13 +214,20 @@ func price_of(item_id: StringName, dims: Dictionary = {}) -> int:
 	if def == null:
 		return 0
 	var d := dims if not dims.is_empty() else def.default_dims()
+	if Solid.bought(d):
+		# Out of a shop: worth less than was paid whatever is done to it and
+		# whatever the market does, so there is nothing in buying to sell.
+		return maxi(1, int(def.base_value_of(def.default_dims()) * Solid.volume(d) / maxf(0.0001, Solid.volume(def.default_dims())) \
+			* ItemDef.BOUGHT_RESALE * PRICE_SCALE))
 	return maxi(1, int(round(def.base_value_of(d) * size_bonus(def, d) * price_multiplier(item_id) * PRICE_SCALE)))
+
+static var PIECE_BONUS: float = Balance.num("economy.big_piece_bonus", 0.25)
+static var PIECE_DOUBLINGS: float = Balance.num("economy.big_piece_doublings", 3.0)
 
 ## Big pieces sell for more per cubic metre: +25% for each doubling past the
 ## item's usual size, up to +75%. Smaller pieces pay the plain rate.
-## Gemstones go further: their price runs with the square of their volume at
-## every size - twice the stone, four times the price - so one big stone is
-## worth far more than the same stone in pieces.
+## Gemstones are by weight: the bonus grows evenly from nothing to +50% at
+## 100 kg and stops there (the numbers are in economy.json).
 static func size_bonus(def: ItemDef, dims: Dictionary) -> float:
 	if def.fixed_value > 0:
 		return 1.0
@@ -187,11 +235,11 @@ static func size_bonus(def: ItemDef, dims: Dictionary) -> float:
 	if usual <= 0.0:
 		return 1.0
 	var ratio := Solid.volume(dims) / usual
-	if def.category == &"gem" or def.category == &"jewel":
-		return ratio
+	if def.is_gem():
+		return 1.0 + ItemDef.GEM_BONUS * clampf(def.gem_kg(dims) / maxf(0.001, ItemDef.GEM_BONUS_KG), 0.0, 1.0)
 	if ratio <= 1.0:
 		return 1.0
-	return 1.0 + 0.25 * minf(log(ratio) / log(2.0), 3.0)
+	return 1.0 + PIECE_BONUS * minf(log(ratio) / log(2.0), PIECE_DOUBLINGS)
 
 ## Rate per cubic metre, for the market board.
 func rate_of(item_id: StringName) -> float:
@@ -250,8 +298,37 @@ func credit(who: String, amount: int) -> void:
 	if who != "" and amount > 0:
 		brought[who] = int(brought.get(who, 0)) + amount
 
+# --- Money made under the old prices -----------------------------------------
+
+## Which price list a save was made under. Saves from before it was written
+## down are 1: one big gem could make millions then.
+const PRICES := 2
+## A purse this small was made much as it would be now: nothing to ask.
+const ASK_OVER := 2000
+## A purse filled under the old prices, still to be decided about. Nothing is
+## ever taken from it without the player saying so (Journal, Market).
+var old_money: bool = false
+
+## What a purse from the old prices comes to at the new ones: small sums stay
+## as they are, big ones shrink the way the prices did, never past the price
+## of the biggest thing but one there is to buy.
+static func at_new_prices(was: int) -> int:
+	if was <= 500:
+		return was
+	return mini(54000, maxi(500, int(round(70.0 * pow(float(was) / 150.0, 0.747) / 100.0)) * 100))
+
+func rebalance() -> int:
+	if old_money:
+		old_money = false
+		money = mini(money, at_new_prices(money))
+		money_changed.emit(money, 0)
+	return money
+
+func keep_old_money() -> void:
+	old_money = false
+
 func to_dict() -> Dictionary:
-	return {"money": money, "day": day, "day_time": day_time,
+	return {"prices": PRICES, "old_money": old_money, "glut": _glut.duplicate(true), "money": money, "day": day, "day_time": day_time,
 		"total_earned": total_earned, "items_sold": items_sold, "brought": brought.duplicate(),
 		"lent": lent.duplicate(true)}
 
@@ -260,6 +337,7 @@ func to_dict() -> Dictionary:
 func apply_remote(d: Dictionary) -> void:
 	var old_money := money
 	var old_day := day
+	_glut = (d.get("glut", _glut) as Dictionary).duplicate(true)
 	money = int(d.get("money", money))
 	day = int(d.get("day", day))
 	day_time = float(d.get("day_time", day_time))
@@ -279,6 +357,8 @@ func apply_remote(d: Dictionary) -> void:
 
 func from_dict(d: Dictionary) -> void:
 	money = int(d.get("money", 0))
+	old_money = bool(d.get("old_money", d.has("total_earned") and int(d.get("prices", 1)) < PRICES and money > ASK_OVER))
+	_glut = (d.get("glut", {}) as Dictionary).duplicate(true)
 	day = int(d.get("day", 1))
 	day_time = float(d.get("day_time", 0.0))
 	total_earned = int(d.get("total_earned", 0))

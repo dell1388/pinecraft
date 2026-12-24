@@ -7,7 +7,7 @@ extends Node3D
 ## stacked on the bay floor if not. Built and run by a TradePost.
 
 ## Buying costs this much over what the same piece sells for today.
-const MARKUP := 1.5
+static var MARKUP: float = Balance.num("economy.counter_markup", 1.5)
 ## How many of each the order sheet offers at a time.
 const AMOUNTS := [1, 5, 10, 25]
 
@@ -31,7 +31,8 @@ func interact(p: Node) -> String:
 
 ## One piece of `item_id`, at the shop's price today.
 func price_of(item_id: StringName) -> int:
-	return maxi(1, int(ceil(float(Economy.price_of(item_id)) * MARKUP)))
+	# Never cheap because the market is flooded: the shop has its own supply.
+	return maxi(1, int(ceil(float(Economy.price_of(item_id)) / maxf(0.01, Economy.demand(item_id)) * MARKUP)))
 
 ## The order sheet's rows: {item, name, price, color}.
 func catalogue() -> Array:

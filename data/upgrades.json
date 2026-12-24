@@ -6,35 +6,30 @@
       "levels": [
         {
           "level": 1,
-          "cost": 0,
           "label": "Bare Hands",
           "capacity_m3": 0.18,
           "lift_kg": 1000.0
         },
         {
           "level": 2,
-          "cost": 130,
           "label": "Shoulder Strap",
           "capacity_m3": 0.45,
           "lift_kg": 1000.0
         },
         {
           "level": 3,
-          "cost": 780,
           "label": "Hauling Frame",
           "capacity_m3": 0.95,
           "lift_kg": 1000.0
         },
         {
           "level": 4,
-          "cost": 4400,
           "label": "Log Harness",
           "capacity_m3": 1.8,
           "lift_kg": 1000.0
         },
         {
           "level": 5,
-          "cost": 38000,
           "label": "Cargo Exo-Rig",
           "capacity_m3": 3.2,
           "lift_kg": 1000.0
@@ -49,28 +44,24 @@
       "levels": [
         {
           "level": 1,
-          "cost": 0,
           "walk": 5.5,
           "sprint": 8.5,
           "label": "Worn Boots"
         },
         {
           "level": 2,
-          "cost": 330,
           "walk": 6.5,
           "sprint": 10.5,
           "label": "Trail Boots"
         },
         {
           "level": 3,
-          "cost": 2100,
           "walk": 7.5,
           "sprint": 13.0,
           "label": "Spring Boots"
         },
         {
           "level": 4,
-          "cost": 19000,
           "walk": 8.5,
           "sprint": 16.0,
           "label": "Turbo Treads"
@@ -83,25 +74,21 @@
       "levels": [
         {
           "level": 1,
-          "cost": 0,
           "label": "Stock Gearbox",
           "overdrive": 0
         },
         {
           "level": 2,
-          "cost": 2400,
           "label": "Close-Ratio Box",
           "overdrive": 1
         },
         {
           "level": 3,
-          "cost": 12500,
           "label": "Overdrive Box",
           "overdrive": 2
         },
         {
           "level": 4,
-          "cost": 62000,
           "label": "Six-Speed Road Box",
           "overdrive": 3
         }
@@ -113,25 +100,21 @@
       "levels": [
         {
           "level": 1,
-          "cost": 0,
           "label": "Road Tyres",
           "grip": 1.0
         },
         {
           "level": 2,
-          "cost": 1600,
           "label": "All-Terrain Tyres",
           "grip": 1.12
         },
         {
           "level": 3,
-          "cost": 8000,
           "label": "Mud Terrain Tyres",
           "grip": 1.25
         },
         {
           "level": 4,
-          "cost": 38000,
           "label": "Lugged Tyres",
           "grip": 1.4
         }
@@ -143,19 +126,16 @@
       "levels": [
         {
           "level": 1,
-          "cost": 0,
           "label": "Bare Head",
           "cool": 0.0
         },
         {
           "level": 2,
-          "cost": 90,
           "label": "Sun Hat",
           "cool": 0.3
         },
         {
           "level": 3,
-          "cost": 650,
           "label": "Hat and Desert Cloak",
           "cool": 0.65
         }
@@ -167,19 +147,16 @@
       "levels": [
         {
           "level": 1,
-          "cost": 0,
           "label": "Work Shirt",
           "warm": 0.0
         },
         {
           "level": 2,
-          "cost": 450,
           "label": "Warm Jacket",
           "warm": 0.6
         },
         {
           "level": 3,
-          "cost": 3800,
           "label": "Fur-Lined Parka",
           "warm": 0.9
         }
@@ -191,19 +168,16 @@
       "levels": [
         {
           "level": 1,
-          "cost": 0,
           "label": "No Canteen",
           "sips": 0
         },
         {
           "level": 2,
-          "cost": 60,
           "label": "Canteen",
           "sips": 3
         },
         {
           "level": 3,
-          "cost": 900,
           "label": "Big Water Skin",
           "sips": 8
         }
@@ -215,13 +189,11 @@
       "levels": [
         {
           "level": 1,
-          "cost": 0,
           "label": "No Dune Tires",
           "sand": 0
         },
         {
           "level": 2,
-          "cost": 2600,
           "label": "Dune Tires",
           "sand": 1
         }
@@ -233,13 +205,11 @@
       "levels": [
         {
           "level": 1,
-          "cost": 0,
           "label": "Stock Radiator",
           "cool": 0.0
         },
         {
           "level": 2,
-          "cost": 3200,
           "label": "Advanced Cooling",
           "cool": 0.8
         }
@@ -251,14 +221,12 @@
       "levels": [
         {
           "level": 1,
-          "cost": 0,
           "label": "No Chains",
           "snow_grip": 0,
           "mountain_grip": 1.0
         },
         {
           "level": 2,
-          "cost": 2400,
           "label": "Snow Chains",
           "snow_grip": 1.15,
           "mountain_grip": 1.25
@@ -271,21 +239,18 @@
       "levels": [
         {
           "level": 1,
-          "cost": 0,
           "hole_scale": 0.7,
           "rate_scale": 1.0,
           "label": "Bench Planker"
         },
         {
           "level": 2,
-          "cost": 5500,
           "hole_scale": 1.0,
           "rate_scale": 1.4,
           "label": "Mill Planker"
         },
         {
           "level": 3,
-          "cost": 27600,
           "hole_scale": 1.35,
           "rate_scale": 1.85,
           "label": "Headrig Planker"
@@ -298,21 +263,18 @@
       "levels": [
         {
           "level": 1,
-          "cost": 0,
           "hole_scale": 0.7,
           "rate_scale": 1.0,
           "label": "Drum Sander"
         },
         {
           "level": 2,
-          "cost": 4000,
           "hole_scale": 1.0,
           "rate_scale": 1.4,
           "label": "Wide-Belt Sander"
         },
         {
           "level": 3,
-          "cost": 19800,
           "hole_scale": 1.35,
           "rate_scale": 1.85,
           "label": "Twin-Head Sander"
@@ -325,7 +287,6 @@
       "levels": [
         {
           "level": 1,
-          "cost": 0,
           "hole_scale": 1.0,
           "rate_scale": 1.0,
           "label": "Jaw Crusher"
@@ -338,21 +299,18 @@
       "levels": [
         {
           "level": 1,
-          "cost": 0,
           "hole_scale": 0.5,
           "rate_scale": 1.0,
           "label": "Bloomery"
         },
         {
           "level": 2,
-          "cost": 12500,
           "hole_scale": 0.8,
           "rate_scale": 1.4,
           "label": "Cupola"
         },
         {
           "level": 3,
-          "cost": 62400,
           "hole_scale": 1.2,
           "rate_scale": 1.85,
           "label": "Induction Smelter"
@@ -365,21 +323,18 @@
       "levels": [
         {
           "level": 1,
-          "cost": 0,
           "hole_scale": 0.5,
           "rate_scale": 1.0,
           "label": "Bench Refiner"
         },
         {
           "level": 2,
-          "cost": 41300,
           "hole_scale": 0.8,
           "rate_scale": 1.4,
           "label": "Electrolytic Refiner"
         },
         {
           "level": 3,
-          "cost": 206700,
           "hole_scale": 1.2,
           "rate_scale": 1.85,
           "label": "Zone Refiner"
@@ -392,21 +347,18 @@
       "levels": [
         {
           "level": 1,
-          "cost": 0,
           "hole_scale": 1.0,
           "rate_scale": 1.0,
           "label": "Hand Bench"
         },
         {
           "level": 2,
-          "cost": 51500,
           "hole_scale": 1.45,
           "rate_scale": 1.4,
           "label": "Power Bench"
         },
         {
           "level": 3,
-          "cost": 257400,
           "hole_scale": 2.0,
           "rate_scale": 1.9,
           "label": "Assembly Line"
@@ -419,21 +371,18 @@
       "levels": [
         {
           "level": 1,
-          "cost": 0,
-          "hole_scale": 0.5,
+          "hole_scale": 0.85,
           "rate_scale": 1.0,
           "label": "Tumbler"
         },
         {
           "level": 2,
-          "cost": 14800,
-          "hole_scale": 1.1,
+          "hole_scale": 1.25,
           "rate_scale": 1.4,
           "label": "Vibratory Polisher"
         },
         {
           "level": 3,
-          "cost": 74100,
           "hole_scale": 2.0,
           "rate_scale": 1.85,
           "label": "Diamond Lap"
@@ -446,21 +395,18 @@
       "levels": [
         {
           "level": 1,
-          "cost": 0,
-          "hole_scale": 0.5,
+          "hole_scale": 0.85,
           "rate_scale": 1.0,
           "label": "Lapidary Wheel"
         },
         {
           "level": 2,
-          "cost": 24200,
-          "hole_scale": 1.1,
+          "hole_scale": 1.25,
           "rate_scale": 1.4,
           "label": "Faceting Rig"
         },
         {
           "level": 3,
-          "cost": 120900,
           "hole_scale": 2.0,
           "rate_scale": 1.85,
           "label": "Laser Cutter"
@@ -471,32 +417,27 @@
   "plot_expansions": [
     {
       "tier": 0,
-      "cost": 0,
       "half_extent": 22.0,
       "item_cap": 1500
     },
     {
       "tier": 1,
-      "cost": 25000,
       "half_extent": 30.0,
       "item_cap": 1700
     },
     {
       "tier": 2,
-      "cost": 80000,
       "half_extent": 38.0,
       "item_cap": 1900
     },
     {
       "tier": 3,
-      "cost": 300000,
       "half_extent": 48.0,
       "item_cap": 2200
     }
   ],
   "vehicle": {
     "id": "hauler",
-    "display_name": "Flatbed Hauler",
-    "cost": 11000
+    "display_name": "Flatbed Hauler"
   }
 }

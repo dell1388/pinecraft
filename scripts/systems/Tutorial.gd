@@ -111,7 +111,8 @@ func _met(id: StringName) -> bool:
 		&"build":
 			return build_system != null and build_system.active
 		&"place":
-			return plot != null and not plot.placed.is_empty()
+			# The truck's pad was here already.
+			return plot != null and plot.placed.any(func(rec: Dictionary) -> bool: return (rec.def as BuildingDef).kind != &"pad")
 	return false
 
 ## Marks every step up to the furthest one that is met.

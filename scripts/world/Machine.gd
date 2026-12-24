@@ -26,6 +26,7 @@ var plot_id: int = 0
 
 var queue: Array[Dictionary] = []      ## mill/smelt jobs: {output_id, volume}
 var stock: Dictionary = {}             ## assemble mode: category -> cubic metres
+var shop_stock: Dictionary = {}        ## how much of that was bought over a counter
 var fed_by: String = ""            ## who put in the last piece
 var job: Dictionary = {}               ## current job being worked
 var progress: float = 0.0
@@ -458,8 +459,11 @@ func accept_item(item: LooseItem) -> bool:
 		stock[item.category] = float(stock.get(item.category, 0.0)) + v
 		# Made of many pieces, the goods belong to whoever put in the last.
 		fed_by = item.claim
+		# Made with anything out of a shop, goods are shop goods.
+		if Solid.bought(item.dims):
+			shop_stock[item.category] = float(shop_stock.get(item.category, 0.0)) + v
 	else:
-		queue.append({"output_id": machine_def.output_for(item.item_id), "volume": v, "claim": item.claim})
+		queue.append({"output_id": machine_def.output_for(item.item_id), "volume": v, "claim": item.claim, "bought": Solid.bought(item.dims)})
 	manager.despawn(item)
 	state_changed.emit(self)
 	return true
@@ -505,14 +509,20 @@ func _start_job() -> void:
 		if recipe == null:
 			return
 		recipe.consume_from(stock)
-		job = {"recipe": recipe.id, "output_id": recipe.output, "volume": 0.0, "claim": fed_by,
+		var from_shop := false
+		for c in recipe.inputs:
+			var some := minf(float(shop_stock.get(StringName(c), 0.0)), float(recipe.inputs[c]))
+			if some > 0.0001:
+				from_shop = true
+				shop_stock[StringName(c)] = float(shop_stock[StringName(c)]) - some
+		job = {"recipe": recipe.id, "output_id": recipe.output, "volume": 0.0, "claim": fed_by, "bought": from_shop,
 			"duration": recipe.seconds}
 	else:
 		if queue.is_empty():
 			return
 		var next: Dictionary = queue.pop_front()
 		var duration: float = maxf(0.4, float(next.volume) / maxf(0.001, rate_m3_per_second))
-		job = {"output_id": next.output_id, "volume": float(next.volume), "duration": duration, "claim": next.get("claim", "")}
+		job = {"output_id": next.output_id, "volume": float(next.volume), "duration": duration, "claim": next.get("claim", ""), "bought": bool(next.get("bought", false))}
 	progress = 0.0
 	state_changed.emit(self)
 
@@ -520,6 +530,7 @@ func _finish_job() -> void:
 	var output_id: StringName = job.output_id
 	var volume: float = float(job.volume)
 	var whose := String(job.get("claim", ""))
+	var from_shop := bool(job.get("bought", false))
 	job = {}
 	progress = 0.0
 
@@ -537,6 +548,8 @@ func _finish_job() -> void:
 	var origin := _outlet_point.global_transform
 	var forward := -origin.basis.z
 	for i in pieces.size():
+		if from_shop:
+			pieces[i]["bought"] = true
 		var xform := Transform3D(
 			LooseItem.lying_basis(origin.basis.get_euler().y),
 			origin.origin + Vector3(0, float(i) * 0.05, 0) + forward * float(i) * 0.12)
@@ -579,18 +592,24 @@ func status_line() -> String:
 func to_dict() -> Dictionary:
 	var jobs: Array = []
 	for j in queue:
-		jobs.append({"output_id": String(j.output_id), "volume": float(j.volume), "claim": j.get("claim", "")})
+		jobs.append({"output_id": String(j.output_id), "volume": float(j.volume), "claim": j.get("claim", ""), "bought": bool(j.get("bought", false))})
 	var st := {}
 	for c in stock:
 		st[String(c)] = float(stock[c])
-	return {"queue": jobs, "stock": st, "fed_by": fed_by, "total_produced": total_produced,
+	var shop := {}
+	for c in shop_stock:
+		shop[String(c)] = float(shop_stock[c])
+	return {"queue": jobs, "stock": st, "shop_stock": shop, "fed_by": fed_by, "total_produced": total_produced,
 		"volume_in": volume_in, "volume_out": volume_out}
 
 func from_dict(d: Dictionary) -> void:
 	queue.clear()
 	for j in d.get("queue", []):
 		queue.append({"output_id": StringName(j.get("output_id", "")), "volume": float(j.get("volume", 0.0)),
-			"claim": String(j.get("claim", ""))})
+			"claim": String(j.get("claim", "")), "bought": bool(j.get("bought", false))})
+	shop_stock.clear()
+	for c in d.get("shop_stock", {}):
+		shop_stock[StringName(c)] = float(d["shop_stock"][c])
 	fed_by = String(d.get("fed_by", ""))
 	stock.clear()
 	for c in d.get("stock", {}):

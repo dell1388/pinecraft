@@ -397,6 +397,7 @@ func _unload() -> void:
 		if def == null:
 			continue
 		var dims := def.default_dims()
+		dims["bought"] = true
 		var xform := _slot(truck, dims, _dropped)
 		var item := manager.spawn(id, xform, 0, Vector3.ZERO, dims, true)
 		if item != null:

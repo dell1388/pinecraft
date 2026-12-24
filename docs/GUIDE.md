@@ -209,8 +209,8 @@ its cell grid and a hazard-striped edge.
 6. **Sell** at the yard - there is no selling from the plot, so the wood has to
    make the trip. Drop material inside the fence, walk up to the shopkeep
    and ask; everything of yours in the yard is bought at once at the day's rate,
-   with whatever is still in your arms going over the counter with it. Standing
-   orders pay a bonus on top for a volume of a named material.
+   with whatever is still in your arms going over the counter with it. Each full
+   load takes 5% off that material's price for a while (see *Money*).
 7. **Buy** at the store, which is a shop you walk into, laid out in sections -
    Tools, Vehicles, Conveyors, Machinery, Gear and Doodads - each a bay with a
    big sign and a stepped shelf. Every box has a picture of what is inside
@@ -736,9 +736,33 @@ track is on a hillside: `trail.ice_field_isles_metres`). Only the lane to it is 
   guest's time includes the unevenness of their connection.
 - `scenes/race_probe.tscn` drives a real truck round every track with the ordinary keys.
 
+## Money
+
+Everything here is a number in `data/economy.json`; `tools/Tests.gd` drives a
+trip at each of its five stages against the real prices.
+
+* **You start** with $60, a rusty axe and a worn-out pickup on its pad.
+* **Orders** (journal, Orders). Every morning each town puts up two; take up to
+  three. What you sell that fits counts towards one order, once, and a full one
+  pays its bonus on top of the sale. A trader's premium and the order's bonus
+  together stop at 60%. In co-op an order belongs to whoever took it.
+* **Shop goods** are marked: they sell for half their plain value, fill no order
+  and earn no premium, whatever is made of them.
+* **Selling a lot** of a material takes 5% off its price a load, down to half;
+  it climbs back over half an hour.
+* **The pump** by each buyer's gate sells fuel, tires and repairs: 15-25% of a
+  trip. A worn truck grips and pulls a little less, and one out of fuel crawls,
+  but nothing strands you. A hard knock cracks a whole gemstone (50 kg and up)
+  in the back, and takes up to half its value.
+* **Big purchases** also take planks and metal bars, set down by the store or
+  left in a truck there.
+* **Older saves** keep their money. The save is copied to
+  `saves/before_new_prices` first, and the journal's Market tab offers to bring
+  the purse down to today's prices.
+
 ## Mayhem
 
-* **TNT** is sold by the stick at the hardware store (EXPLOSIVES, $50 each,
+* **TNT** is sold by the stick at the hardware store (EXPLOSIVES, $20 each,
   always back on the shelf). Open the box, **[E]** on the stick lights a
   four-second fuse, then pick it up and throw it. A blast (`scripts/world/Blast.gd`)
   throws players a long way (38 m/s at its heart), blows loose things about,
@@ -827,32 +851,36 @@ dimensions:
 * **The gem cutter** facets a rough stone into one jewel, a squat eight-sided
   crown holding half its volume. **The sander** polishes stone rather than
   sanding it. Jewels glitter.
-* **Every material has three values**, set in one table (`materials` in
-  `data/items.json`) as dollars per cubic metre of the *raw* material: raw, as
-  found; after the first step (sanded log, smelted bar, polished stone); and
-  final, after the whole path (sanded plank, refined bar, cut jewel). The item
-  rates and each material's own finish bonuses are worked back from it at
-  load, allowing for what each machine keeps of the volume, so the table is
-  exactly what the yard pays. Most things gain; some do not:
+* **Every wood and metal has three values**, set in `data/economy.json`
+  (`materials`) as dollars per cubic metre of the *raw* material: as found;
+  after the first step (sanded log, smelted bar); and after the whole path
+  (sanded plank, refined bar). The item rates are worked back from it at load,
+  allowing for what each machine keeps of the volume, so the table is exactly
+  what the yard pays before the size bonus (at most +75% for a very big
+  piece). Some of them:
 
-  | Material | Raw | First step | Final | |
-  | --- | --- | --- | --- | --- |
-  | Pine | 22 | 28 | 48 | steady |
-  | Baobab | 40 | 64 | 52 | spongy - sell it sanded |
-  | Redwood | 50 | 56 | 140 | sanding does little, planks are the prize |
-  | Spiritwood | 230 | 180 | 620 | sanding scuffs the glow |
-  | Mahogany | 260 | 380 | 900 | |
-  | Copper | 820 | 1,300 | 1,350 | refining adds almost nothing |
-  | Magnetite | 700 | 650 | 1,500 | smelting kills the magnetism |
-  | Tungsten | 1,400 | 1,500 | 5,200 | barely worth smelting - until refined |
-  | Bismuth | 2,200 | 1,300 | 1,700 | the crystals are worth more than the metal |
-  | Starmetal | 6,000 | 11,000 | 16,000 | |
-  | Obsidian | 600 | 1,100 | 800 | brittle - sell it polished |
-  | Jade | 900 | 2,400 | 2,500 | all the value is in the polish |
-  | Diamond | 5,000 | 5,000 | 22,000 | polish does nothing, the cut is everything |
+  | Material | Raw | First step | Final |
+  | --- | --- | --- | --- |
+  | Pine | 70 | 87 | 130 |
+  | Baobab | 120 | 330 | 160 |
+  | Redwood | 130 | 140 | 280 |
+  | Cherry | 180 | 250 | 350 |
+  | Frost | 215 | 215 | 450 |
+  | Spirit | 410 | 350 | 860 |
+  | Mahogany | 450 | 610 | 1000 |
+  | Tin | 110 | 140 | 170 |
+  | Iron | 160 | 220 | 280 |
+  | Magnetite | 220 | 290 | 410 |
+  | Tungsten | 290 | 310 | 800 |
+  | Starmetal | 700 | 840 | 1200 |
 
-  The whole table - 36 materials - is in the journal's **Market** tab as a
-  price guide, with the change at each step in green or red.
+  The whole table is in the journal's **Market** tab as a price guide.
+* **Gemstones go by weight**: kilos x the stone's price x (1 + a bonus that
+  grows evenly to 50% at 100 kg and stops). At $20 a kilo, 10 kg is $210, 50 kg
+  $1,250, 100 kg $3,000 and 500 kg $15,000. Rough is half that; cut and
+  polished are the same, and doing it twice adds nothing. A kilo: quartz $4, obsidian $7, amethyst $9, jade $9, turquoise $15, sapphire $18, emerald $20, ruby $20, lapis $22, black opal $26, diamond $28.
+  500 kg is the most any stone can be sold or worked at - split a bigger one
+  with a hammer. The cutter and polisher take 50, 150 and 500 kg by tier.
 * **The workbench** works the other way round - it consumes *volume by
   category* (0.12 m3 of any lumber plus a little metal makes a crate), so any
   offcut length is usable.
@@ -862,9 +890,8 @@ dimensions:
   sanded mahogany, mahogany lumber - shares the week's rise or fall, so a good
   week for mahogany is good whatever state you sell it in; the market board
   has one row per material. How far a material swings depends on what it is
-  worth: cheap woods are all over the place (up to about +/-60% by default),
-  the dear metals and stones hardly move (a few percent). The two ends and
-  where they fall are in balance.json (`economy.*`).
+  worth: about +/-10% for the cheap woods, 5% for the dear metals and stones. The two
+  ends and where they fall are in economy.json (`economy.*`).
 * Bucking, splitting, storing, loading and unloading all conserve volume too,
   and the test suite asserts it to four decimal places at every step. Branches
   still on a trunk count: they are paid for with it at the yard, go into a bin
@@ -882,13 +909,13 @@ rig - so a new one is a row of data.
 
 | vehicle | unlock | top speed | load | rig |
 | --- | --- | --- | --- | --- |
-| Quad Bike | $1,200 | 20 m/s | 0.6 m³ rack | - |
-| Pickup | $2,500 | 27 m/s | 2.5 m³ | winch 2.5 t |
-| Dune Buggy | $3,500 | 32 m/s | none | winch 1 t |
-| Flatbed Hauler | $5,000 | 22 m/s | 8 m³ | winch 4 t, crane 1.2 t |
-| Log Truck | $12,000 | 19 m/s | 18 m³ stake bed, open back | winch 8 t, crane 2.5 t |
-| Dump Truck | $15,000 | 18 m/s | 14 m³ tub that tips | winch 6 t |
-| Crane Truck | $20,000 | 18 m/s | 10 m³ | winch 12 t, crane 6 t, 22 m reach |
+| Quad Bike | $900 | 20 m/s | 0.6 m³ rack | - |
+| Pickup | $1,200 | 27 m/s | 2.5 m³ | winch 2.5 t |
+| Dune Buggy | $6,000 | 32 m/s | none | winch 1 t |
+| Flatbed Hauler | $12,000 | 22 m/s | 8 m³ | winch 4 t, crane 1.2 t |
+| Log Truck | $24,000 | 19 m/s | 18 m³ stake bed, open back | winch 8 t, crane 2.5 t |
+| Dump Truck | $36,000 | 18 m/s | 14 m³ tub that tips | winch 6 t |
+| Crane Truck | $54,000 | 18 m/s | 10 m³ | winch 12 t, crane 6 t, 22 m reach |
 
 The big three run tandem rear axles, and their rearmost axle steers a little
 the other way (`rear_steer`), which with the trucks' wider steering lock
@@ -1206,14 +1233,15 @@ scripts/vehicle/   Hauler (every vehicle), VehicleModel (dressing), VehicleRig (
 scripts/ui/        UITheme, UIKit, GameHUD, Compass, Journal, MapView, KeyGuide,
                    MainMenu, PauseMenu, SettingsPanel, StressHUD
 assets/fonts/      Rubik, Lilita One (SIL OFL)
-data/              items, recipes, buildings, upgrades, prices, quests, store, balance
+data/              items, recipes, buildings, upgrades, store, balance, economy (every price)
 scripts/net/       Net (autoload), NetHost, NetClient, PlayerInput, Avatar
 tools/             Bench, Tests, SmokeWorld, Probe, NetProbe, RaceProbe
 ```
 
 Everything numeric lives in `data/*.json`: items and their mass, size, colour,
 base value and volatility; recipes; building costs, footprints and unlocks;
-upgrade tracks; plot expansion tiers; standing orders; what the store stocks.
+upgrade tracks; plot expansion tiers; what the store stocks. **Every amount of
+money is in `data/economy.json`** and nowhere else.
 `GameData` cross-validates every reference at load, so a typo in a data file
 fails loudly instead of silently doing nothing. Prices are never written twice:
 a boxed axe on a shelf costs whatever the next level of the axe track costs, a
@@ -1227,8 +1255,7 @@ cracking; every vehicle's engine, top speed, grip and steering, the gears'
 pull, road and bridge speed bonuses, winch pull and speed, the recovery
 cooldown, how still a parked vehicle is held; crane speed, fine control and
 lifting power; loader speeds; machine speed; the build grid and how much
-material a plan takes; sale prices, the market week and how far cheap and dear
-materials swing; grove size and the home woods; spawn clearance round vehicles
+material a plan takes; grove size and the home woods; spawn clearance round vehicles
 and the kill plane. Each section has an `_about` line saying what its numbers
 mean. Change a value and restart; anything missing falls back to the tuned
 default, and a test fails if the file names a value nothing reads. (Your own

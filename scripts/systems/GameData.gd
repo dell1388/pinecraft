@@ -18,8 +18,8 @@ var vehicles: Dictionary = {}
 ## Hand tools, id -> Dictionary, and the ones a new player starts with.
 var tools: Dictionary = {}
 var start_tools: Array[StringName] = []
-var price_config: Dictionary = {}
-var quest_config: Dictionary = {}
+## economy.json: every price, cost and reward in the game.
+var money: Dictionary = {}
 var store_config: Dictionary = {}
 ## What the grocery sells to eat and drink, id -> Dictionary.
 var foods: Dictionary = {}
@@ -53,10 +53,17 @@ func load_all() -> void:
 	upgrade_tracks.clear()
 	plot_expansions.clear()
 	foods.clear()
+	money = _read("economy.json")
 	for entry in _read("food.json").get("foods", []):
+		entry["cost"] = _cost("food_costs", String(entry["id"]), entry)
 		foods[StringName(entry["id"])] = entry
 
 	for entry in _read("items.json").get("items", []):
+		var goods: Dictionary = money.get("goods", {})
+		if goods.has(entry["id"]):
+			entry["value"] = goods[entry["id"]]
+		if (money.get("goods_costs", {}) as Dictionary).has(entry["id"]):
+			entry["cost"] = money.goods_costs[entry["id"]]
 		var def := ItemDef.from_dict(entry)
 		items[def.id] = def
 
@@ -69,6 +76,7 @@ func load_all() -> void:
 
 	var b_data := _read("buildings.json")
 	for entry in b_data.get("buildings", []):
+		entry["cost"] = _cost("building_costs", String(entry["id"]), entry)
 		var b := BuildingDef.from_dict(entry)
 		buildings[b.id] = b
 	for entry in b_data.get("machines", []):
@@ -77,14 +85,24 @@ func load_all() -> void:
 
 	var u_data := _read("upgrades.json")
 	for track in u_data.get("tracks", []):
+		var prices: Array = (money.get("upgrade_costs", {}) as Dictionary).get(track["id"], [])
+		var steps: Array = track.get("levels", [])
+		if prices.size() != steps.size():
+			load_errors.append("economy.json upgrade_costs: '%s' has %d prices for %d levels" % [track["id"], prices.size(), steps.size()])
+		for i in mini(prices.size(), steps.size()):
+			steps[i]["cost"] = int(prices[i])
 		upgrade_tracks[StringName(track["id"])] = track
 	plot_expansions = u_data.get("plot_expansions", [])
+	var land: Array = money.get("land_costs", [])
+	for i in mini(land.size(), plot_expansions.size()):
+		plot_expansions[i]["cost"] = int(land[i])
 	vehicle_def = u_data.get("vehicle", {})
 
 	tools.clear()
 	start_tools.clear()
 	var t_data := _read("tools.json")
 	for entry in t_data.get("tools", []):
+		entry["cost"] = _cost("tool_costs", String(entry["id"]), entry)
 		tools[StringName(entry["id"])] = entry
 	for id in t_data.get("start", []):
 		start_tools.append(StringName(id))
@@ -94,11 +112,27 @@ func load_all() -> void:
 		vehicles[StringName(entry["id"])] = entry
 
 	_apply_materials(_read("items.json").get("materials", []))
-	price_config = _read("prices.json")
-	quest_config = _read("quests.json")
+	var by_m3: Dictionary = money.get("goods_per_m3", {})
+	for id: String in by_m3:
+		if items.has(StringName(id)):
+			(items[StringName(id)] as ItemDef).value_per_m3 = float(by_m3[id])
 	store_config = _read("store.json")
 	_make_boxes()
 	_validate()
+
+## A thing's price from economy.json. Something new that has not been priced
+## there yet may carry its own.
+func _cost(section: String, id: String, entry: Dictionary) -> int:
+	var table: Dictionary = money.get(section, {})
+	if not table.has(id) and not entry.has("cost"):
+		load_errors.append("economy.json %s: '%s' has no price" % [section, id])
+	return int(table.get(id, entry.get("cost", 0)))
+
+## The building material a big purchase needs besides its price: category ->
+## m3, for a product ("pad_crane_truck", "furnace:3", "land:2").
+func materials_needed(id: StringName, tier: int = 1) -> Dictionary:
+	var table: Dictionary = money.get("materials_needed", {})
+	return table.get("%s:%d" % [id, tier] if tier > 1 else String(id), {})
 
 func _read(file_name: String) -> Dictionary:
 	var path := DATA_DIR + file_name
@@ -136,6 +170,22 @@ func _apply_materials(table: Array) -> void:
 		if raw_def == null or final_def == null:
 			load_errors.append("material '%s' names an unknown item" % id)
 			continue
+		if String(entry.get("path", "")) == "gem":
+			# By weight: polished or cut, a stone is worth the same.
+			var kg := float((money.get("gem_per_kg", {}) as Dictionary).get(String(id), 1.0))
+			raw_def.gem_per_kg = kg
+			final_def.gem_per_kg = kg
+			entry["pre"] = kg * raw_def.density
+			entry["final"] = entry["pre"]
+			entry["raw"] = float(entry["pre"]) * ItemDef.RAW_GEM
+		else:
+			var stages: Array = (money.get("materials", {}) as Dictionary).get(String(id), [])
+			if stages.size() != 3:
+				load_errors.append("economy.json materials: '%s' needs three prices" % id)
+				stages = [1.0, 1.0, 1.0]
+			entry["raw"] = float(stages[0])
+			entry["pre"] = float(stages[1])
+			entry["final"] = float(stages[2])
 		var raw := float(entry.get("raw", 1.0))
 		var pre := float(entry.get("pre", raw))
 		var fin := float(entry.get("final", pre))
@@ -405,10 +455,10 @@ func _make_boxes() -> void:
 		items[def.id] = def
 
 func quest_pool() -> Array:
-	return quest_config.get("quests", [])
+	return money.get("order_pool", [])
 
 func quest_slots() -> int:
-	return int(quest_config.get("active_slots", 3))
+	return int(Balance.num("orders.most_active", 3.0))
 
 func upgrade_levels(track_id: StringName) -> Array:
 	var track: Dictionary = upgrade_tracks.get(track_id, {})

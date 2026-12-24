@@ -1,7 +1,8 @@
 class_name Balance
 extends RefCounted
 
-## The game's balance knobs, read from res://data/balance.json - one file to
+## The game's balance knobs. Two files: res://data/economy.json for anything
+## to do with money, res://data/balance.json for how the game feels - what to
 ## open when something is too slow, too strong, too cheap or too far.
 ##
 ## Each value is looked up by "section.name" with the default the code was
@@ -9,6 +10,7 @@ extends RefCounted
 ## anything. Values are read once, when the game starts.
 
 const PATH := "res://data/balance.json"
+const MONEY_PATH := "res://data/economy.json"
 
 static var _values: Dictionary = {}
 static var _loaded: bool = false
@@ -26,11 +28,15 @@ static func _load() -> void:
 		return
 	_loaded = true
 	_values.clear()
-	if not FileAccess.file_exists(PATH):
+	_read(PATH)
+	_read(MONEY_PATH)
+
+static func _read(path: String) -> void:
+	if not FileAccess.file_exists(path):
 		return
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(PATH))
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if not parsed is Dictionary:
-		push_error("Balance: %s is not valid JSON" % PATH)
+		push_error("Balance: %s is not valid JSON" % path)
 		return
 	for section in parsed:
 		var group: Variant = parsed[section]

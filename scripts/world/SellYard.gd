@@ -53,7 +53,7 @@ func takes(item: LooseItem) -> bool:
 	if item == null or not is_instance_valid(item):
 		return false
 	var def := GameData.item(item.item_id)
-	if def != null and not def.sellable:
+	if def != null and (not def.sellable or def.too_big(item.dims)):
 		return false
 	return accepts.is_empty() or (def != null and accepts.has(def.category))
 
@@ -79,7 +79,7 @@ func stock() -> Array[LooseItem]:
 func stock_value() -> int:
 	var total := 0.0
 	for item in stock():
-		total += float(Economy.price_of(item.item_id, item.dims)) * maxf(1.0, premium_for(item.item_id))
+		total += float(Economy.price_of(item.item_id, item.dims)) * (1.0 + _over(item))
 	return int(total)
 
 ## What this buyer pays over the day's rate for an item, as a multiplier.
@@ -90,6 +90,11 @@ func premium_for(item_id: StringName) -> float:
 	if def != null and premium.has(def.category):
 		return float(premium[def.category])
 	return 1.0
+
+## The share over the day's rate paid for this very piece: nothing extra for
+## what came out of a shop, and never past the cap on bonuses.
+func _over(item: LooseItem) -> float:
+	return 0.0 if Solid.bought(item.dims) else clampf(premium_for(item.item_id) - 1.0, 0.0, QuestLog.CAP)
 
 ## "lumber and metal", for the prompt.
 func premium_text() -> String:
@@ -118,7 +123,10 @@ func sell_all(carried: Array[LooseItem] = [], seller: String = "") -> Dictionary
 	var bonus := 0
 	var extra := 0
 	var shares := {}
+	var loads := {}
 	for item in items:
+		var over := _over(item)
+		var who := item.claim if item.claim != "" else seller
 		var had := total + bonus + extra
 		# Branches still on a trunk are wood too, and are paid for with it.
 		var pieces: Array[Dictionary] = [item.dims]
@@ -127,16 +135,19 @@ func sell_all(carried: Array[LooseItem] = [], seller: String = "") -> Dictionary
 		for dims in pieces:
 			var paid := Economy.sell(item.item_id, dims)
 			total += paid
-			var mult := premium_for(item.item_id)
-			if mult > 1.0:
-				extra += int(round(float(paid) * (mult - 1.0)))
-			if quests != null:
-				bonus += quests.deliver(item.item_id, item.category, Solid.volume(dims))
-		var who := item.claim if item.claim != "" else seller
+			if over > 0.0:
+				extra += int(round(float(paid) * over))
+			if not Solid.bought(item.dims):
+				var key := String(Economy.market_key(item.item_id))
+				loads[key] = float(loads.get(key, 0.0)) + Economy.load_share(GameData.item(item.item_id), dims)
+				if quests != null:
+					bonus += quests.deliver(item.item_id, item.category, Solid.volume(dims), float(paid), over, who)
 		shares[who] = int(shares.get(who, 0)) + total + bonus + extra - had
 		manager.despawn(item)
 	for who: String in shares:
 		Economy.credit(who, shares[who])
+	# The whole sale is paid at the price it began at; then the price gives.
+	Economy.note_sale(loads)
 	if extra > 0:
 		Economy.add_money(extra)
 		bonus += extra
@@ -196,6 +207,12 @@ func _build() -> void:
 		for sx in [-half_x, half_x]:
 			_post(Vector3(sx, 0, z2), post_mat)
 		z2 += step
+
+	# Fuel and repairs by the gate, off to one side of the way in.
+	var pump := FuelPump.new()
+	pump.name = "Pump"
+	pump.position = Vector3(half_x - 0.9, 0.12, half_z - 0.9)
+	add_child(pump)
 
 	_keep = Node3D.new()
 	_keep.position = Vector3(0, 0, -half_z + 1.4)
@@ -319,6 +336,14 @@ func status_line() -> String:
 	var wants := "" if premium.is_empty() else "  (pays %s)" % premium_text()
 	if not accepts.is_empty():
 		wants += "  (buys %s)" % ", ".join(accepts.map(func(c): return String(c)))
+	var big := 0
+	if manager != null:
+		for item in manager.owned_items(global_position, extents.length()):
+			var def := GameData.item(item.item_id)
+			if def != null and def.too_big(item.dims) and contains(item.global_position):
+				big += 1
+	if big > 0:
+		wants += "\n%d stone(s) over %d kg: too big for anybody. Split them with a hammer" % [big, int(ItemDef.GEM_MAX_KG)]
 	if items.is_empty():
 		return "%s: bring material into the yard and I will buy it%s" % [keeper, wants]
 	return "%s: [E] sell %d piece(s) in the yard for about $%d%s" % [
