@@ -1,5 +1,5 @@
 # The whole fleet after the owner's reference sheet, at the sizes the game uses. Ground at z=0, y = the game's z, -y = front.
-# Trucks all wear the approved Comanche cab (comanche6.py). blender -b --factory-startup -P fleet.py -- <outdir> <name> <view,view> <width> <samples>
+# The pickup and the stake truck wear the approved Comanche cab (comanche6.py); the three heavy ones a taller one with its face (heavycab). blender -b --factory-startup -P fleet.py -- <outdir> <name> <view,view> <width> <samples>
 import os
 HERE=os.path.dirname(os.path.abspath(__file__)); c6=open(HERE+'/comanche6.py').read().rpartition("LIN={"); exec(c6[0].replace("c=V((-.38,-.66,1.19))","c=V((.38,-.66,1.19))"))
 GAME=globals().get('GAME',False) # set by export.py: parts that move in the game are left at rest or out
@@ -46,6 +46,80 @@ def slats(y0,y1,hw,z,rows,m,post,ny,nx,gate='Tailgate',t=.035):
         for h,b in rows: bxm((0,y+e*t/2,z+h),(2*hw+2*t,t,b),wx,.008)
         for i in range(nx): bxm((-hw+.06+(2*hw-.12)*i/(nx-1),y+e*(t+.028),z+H_/2-.04),(.085,.055,H_+.16),pz,.012)
     NODE[0]='Body'
+# The three heavy trucks' cab: a proper medium-duty truck with the Comanche's face. Tall and upright, a short high
+# bonnet between square fenders, steps up to the door. Made at the crane bobtail's size, nose at y=0 and the axle at .80;
+# HEAVY says how big each truck wears it, where its front axle is, and its wheel.
+HEAVY=dict(log_truck=(1.,-2.2,.5),dump_truck=(1.04,-2.95,.55),crane_truck=(1.18,-3.7,.64)); HW=1.14; HROOF=2.64
+HSEAT=dict(hips=(.46,2.38,1.52),wheel=(.46,1.88,1.85),rim=(.25,1.88,1.85),rim_top=(.46,1.96,2.05),eye=(.46,2.46,2.20),smoke=(-1.05,1.25,2.80))
+def hplace(who,q): s,Fz,r=HEAVY[who]; return(q[0]*s,Fz+(q[1]-.80)*s,r+(q[2]-.5)*s)
+def heavycab(beacons=(),carrier=False):
+    """carrier: the mobile crane's, low enough for the boom to lie over it, and blunter and thicker everywhere."""
+    W=HW; R=2.50 if carrier else HROOF; b=1.80; f0,f1=1.34,1.56; bk=3.10; az=.5; a=.64
+    def lean(v): # the cab draws in a little above the belt, and the roof is crowned
+        x,y,z=v; u=x/W; s=1-.075*max(0,z-b); return V((x*s,y,z+.030*(1-min(1,u*u))*max(0,min(1,(z-R+.19)/.12))))
+    WARP[0]=lean; yf=lambda z:f0+(f1-f0)*(z-b)/(R-b); yb=lambda z:bk-.05*max(0,(z-b))/(R-b)
+    o=prism(rpoly([(f0,.96),(f0,b),(f1,R-.03),(f1+.12,R),(yb(R)-.10,R),(yb(R),R-.10),(bk,b),(bk,.96)],[.02,.02,.04,.05,.06,.05,.02,.03],3),-W,W); z0,z1=b+.05,R-.17; d0,d1=1.46,2.56; t=.07
+    cs=[prism([(yf(1.1)+.16,1.12),(yf(b)+.10,b-.04),(yf(z1+.05)+t,z1+.05),(yb(z1+.05)-t,z1+.05),(bk-t,1.12)],-W+t,W-t),prism(rpoly([(yf(z0)+.15,z0-.05),(yf(z1)+.13,z1),(d1-.07,z1),(d1-.07,z0-.05)],.03,3),-2,2)]
+    for y,w,q,lo in((yf,.09,.16,0),(yb,.24,.12,.06)): cs.append(prism([(y(z0+lo)-q,z0+lo),(y(z1)-q,z1),(y(z1)+q,z1),(y(z0+lo)+q,z0+lo)],-W+w,W-w))
+    for s in(-1,1):
+        cs+=[bx((s*W,y,(1.02+z1)/2+.02),(.03,.012,z1-1.0)) for y in(d0,d1)]+[bx((s*W,(d0+d1)/2,1.03),(.03,d1-d0,.012)),bx((s*W,2.2,1.60),(.024,1.9,.018))]
+        cs.append(prism([(d1+.09,z0+.02),(d1+.09,z1-.02),(bk-.17,z1-.02),(bk-.14,z0+.02)],*sorted((s*(W-.13),s*(W+.1)))))
+    cut(o,cs); fin(o,'body',.10,ang=30); i=.03
+    fin(prism([(yf(b)+i,b),(yf(z1+.03)+i,z1+.03),(yb(z1+.03)-i,z1+.03),(bk-i,b)],-W+i,W-i),'glass',.2)
+    for s in(-1,1):
+        fin(prism([(d1+.07,z0),(d1+.07,z1),(bk-.13,z1),(bk-.10,z0)],*sorted((s*(W-.10),s*(W-.075)))),'dark')
+        for k in range(8): zz=z0+.05+(z1-z0-.10)*k/7; B('black',(s*(W-.035),(d1+bk)/2-.02,zz),(.05,bk-d1-.26,.030),bev=.004) # the slotted pillar
+        B('black',(s*(W-.03),1.86,(z0+z1)/2-.02),(.03,.022,z1-z0+.05),bev=.004); B('black',(s*(W+.014),d1-.16,1.68),(.035,.18,.045),bev=.010); B('black',(s*(W+.008),2.20,1.42),(.024,1.66,.07),bev=.008)
+        T([(s*(W+.02),d1+.045,1.30),(s*(W+.07),d1+.045,1.34),(s*(W+.07),d1+.045,1.98),(s*(W-.01),d1+.045,2.02)],.016,'steel',8)
+        T([(s*(W-.02),1.50,2.36),(s*(W+.24),1.42,2.36),(s*(W+.24),1.42,1.80),(s*(W-.0),1.46,1.76)],.014,'black',6,.05); bxm((s*(W+.24),1.40,2.10),(.20,.07,.42),'black',.02); bxm((s*(W+.24),1.438,2.10),(.165,.008,.37),'steel',.003)
+    for x in(-.80,.08): T([(x,yf(z0)-.03,z0),(x+.62,yf(z0+.10)-.02,z0+.10)],.010,'dark',6)
+    B('black',(0,yf(b)-.03,b-.005),(1.80,.07,.035),bev=.01); B('black',(0,1.62,1.70),(1.98,.34,.18),bev=.04)
+    B('seat',(0,2.36,1.33),(1.90,.54,.20),bev=.05); B('seat',(0,2.70,1.66),(1.90,.16,.62),bev=.05); c=V((.46,1.88,1.85)); T([c+V((math.cos(q)*.21,math.sin(q)*.09,math.sin(q)*.195)) for q in[2*pi*k/28 for k in range(28)]],.016,'dark',8,0,True); T([c,(.46,1.66,1.72)],.022,'dark',6)
+    WARP[0]=ID; bxm((0,2.25,1.08),(1.96,1.6,.07),'dark')
+    for x in(-.62,-.22,0,.22,.62): bxm((x,1.70,R+.045-.022*abs(x)),(.11,.06,.045),'amb',.012)
+    for x in beacons: F(lathe([(.085,0),(.085,.035),(.07,.04)],(x,2.25,R+.018),(0,0,1),20),'black'); F(lathe([(.066,.035),(.064,.14),(.045,.17),(0,.18)],(x,2.25,R+.018),(0,0,1),20),'amb')
+    # Bonnet: high and square, wider toward the cab, with the raised middle of the pickup's.
+    up=.10 if carrier else 0; hw=.22 if carrier else 0
+    girder([(.02,1.50+hw,.86,1.58+up),(.09,1.54+hw,.86,1.655+up),(f0+.03,1.84+hw*.6,.86,1.785+up*.2)],'body',.022); girder([(.12,.92+hw,1.60,1.682+up),(f0-.02,1.18+hw,1.70,1.808+up*.2)],'body',.016)
+    for s in(-1,1):
+        for k in range(5): bxm((s*(.838+.012*k+hw*.45),.78+.085*k,1.53),(.02,.05,.13),'black',.004)
+        F(tube([(s*.70,.62,1.635),(s*.74,.68,1.635)],.02,6),'black')
+    # Fenders, squared off like the pickup's arches.
+    for s in(-1,1):
+        o=prism(rpoly([(.02,.80),(.0,1.32),(.10,1.40),(1.34,1.43),(1.45,1.36),(1.45,.80)],[.01,.03,.04,.05,.05,.01],3),*sorted((s*.70,s*W))); t_=trap(.80,az,a); t_[0]=(t_[0][0],-.5); t_[-1]=(t_[-1][0],-.5)
+        cut(o,[prism(rpoly(t_,[0,.04,.05,.05,.04,0],3),*sorted((s*.60,s*1.5)))]); fin(o,'body',0,ang=20,bev=.014); flare('body',s,W,.80,az,a,out=.06,w=.06,foot=.17); bxm((s*.69,.80,.98),(.03,1.38,.50),'dark')
+    # The face: ten tall slots, square lamps, corner markers.
+    bxm((0,.012,1.24+up/2),(1.24,.05,.64+up),'dark'); bxm((0,-.012,1.575+up),(1.30,.05,.045),'steel',.010); bxm((0,-.012,.905),(1.30,.05,.045),'body',.010)
+    for k in range(11): bxm((-.60+.12*k,-.016,1.24+up/2),(.042+up*.12,.05,.63+up),'grid',.010)
+    for s in(-1,1):
+        bxm((s*.875,-.010,1.17),(.44,.05,.31),'black',.012); bxm((s*.875,-.030,1.215),(.40,.03,.20),'steel',.012); bxm((s*.875,-.040,1.215),(.37,.03,.17),'lamp',.014); bxm((s*.875,-.030,1.068),(.40,.03,.07),'amb',.008); bxm((s*(W+.002),.10,1.19),(.03,.13,.24),'amb',.010)
+    # A heavy square bumper, tow eyes, and a valance behind it.
+    if carrier: carrierfront()
+    else:
+        F(prism(rpoly([(-.24,.50),(-.27,.55),(-.27,.80),(-.24,.84),(-.12,.84),(-.12,.50)],.012,2),-.86,.86),'black',.015)
+        for s in(-1,1): F(obj('be',[(s*.86,-.27,.50),(s*1.19,-.12,.52),(s*1.19,.10,.52),(s*.86,-.12,.50),(s*.86,-.27,.84),(s*1.19,-.12,.82),(s*1.19,.10,.82),(s*.86,-.12,.84)],[(0,1,2,3),(4,5,6,7),(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7)]),'black',.012); bxm((s*.42,.05,.70),(.10,.40,.18),'iron'); T([(s*.42,-.29,.60),(s*.42,-.36,.60),(s*.42,-.36,.70),(s*.42,-.29,.70)],.020,'iron',6)
+    carrier or bxm((0,-.276,.67),(1.20,.014,.07),'grid',.004); bxm((0,.10,.84),(1.36,.18,.10),'dark',.01)
+    # Steps, tanks, and the stack up beside the windscreen.
+    for s in(-1,1):
+        for z in(.52,.79): bxm((s*1.03,1.90,z),(.26,.78,.045),'grid',.010); bxm((s*1.155,1.90,z-.02),(.02,.78,.07),'black',.006)
+        [bxm((s*.97,y,.72),(.05,.05,.50),'black') for y in(1.55,2.25)]
+        F(cyl((s*.87,2.36,.70),(s*.87,3.04,.70),.265,24),'steel'); [F(cyl((s*.87,y,.70),(s*.87,y+.05,.70),.275,24),'black') for y in(2.48,2.86)]; F(cyl((s*.95,2.62,.92),(s*.95,2.62,1.0),.04,10),'black')
+    for e in((-1,1) if carrier else (-1,)):
+        k=-.16 if carrier else 0; g=1.25 if carrier else 1
+        F(cyl((e*1.05,1.25,1.40),(e*1.05,1.25,1.52),.055*g,14),'iron'); F(cyl((e*1.05,1.25,1.50),(e*1.05,1.25,2.14+k),.085*g,16),'steel'); F(cyl((e*1.05,1.25,2.12+k),(e*1.05,1.25,2.66+k),.048*g,14),'iron'); T([(e*1.05,1.25,2.62+k),(e*1.05,1.25,2.72+k),(e*1.05,1.33,2.80+k)],.048*g,'iron',8); bxm((e*1.01,1.31,2.0),(.05,.14,.04),'black')
+    bxm((0,.9,.66),(.9,1.3,.36),'dark',.03); [bxm((e*.45,1.5,.68),(.09,3.1,.18),'iron') for e in(-1,1)]; axle(.80,.5,.80)
+def carrierfront():
+    """A bumper as deep as a kerb stone, with its lamps let in, big hooks, a thick brow over the glass and heavy arches."""
+    vs=[(x,y,z) for z in(.44,.92) for x,y in((-1.20,.12),(-1.20,-.16),(-.94,-.36),(.94,-.36),(1.20,-.16),(1.20,.12))]; F(obj('cb',vs,[(5,4,3,2,1,0),(6,7,8,9,10,11)]+[(q,(q+1)%6,6+(q+1)%6,6+q) for q in range(6)]),'black',.022)
+    bxm((0,-.372,.90),(1.90,.05,.07),'iron',.012); bxm((0,-.368,.52),(1.80,.03,.10),'iron',.01); bxm((0,-.372,.71),(.62,.03,.20),'grid',.01)
+    for e in(-1,1):
+        for x in(.50,.74): bxm((e*x,-.366,.71),(.20,.03,.20),'steel',.012); bxm((e*x,-.378,.71),(.165,.02,.165),'lamp',.012)
+        T([(e*.36,-.36,.60),(e*.36,-.47,.60),(e*.36,-.47,.76),(e*.36,-.36,.76)],.034,'iron',8); bxm((e*1.07,.02,.95),(.26,.24,.03),'grid',.006)
+        F(prism(rpoly([(.02,1.36),(.10,1.46),(1.36,1.49),(1.48,1.40),(1.48,1.32),(.02,1.28)],.02,2),*sorted((e*.76,e*1.21))),'body',.016)
+    F(prism(rpoly([(1.30,2.30),(1.26,2.38),(1.52,2.50),(1.62,2.50),(1.62,2.42)],.01,2),-1.04,1.04),'black',.010)
+def heavy(who,w=None,**k):
+    s,Fz,r=HEAVY[who]; grp(lambda:heavycab(**k),s,Fz-.80*s,r-.5*s)
+    for e in(-1,1): wheel3((e*.90*s,Fz,r),e,r,w or .30*s)
 # ------------------------------------------------------------------ trucks
 def v_hauler():
     mats('AC4526'); pm('lampgrey','B9BDB8',0,.3,0,.2); front_end(1.2,-2.34,.46); y0,y1,hw,z=.08,3.06,1.15,1.28; chassis(-1.6,3.15,.86,.5,.18); axle(1.75,.46,1.0); dual(1.04,1.75,.46,.27)
@@ -65,7 +139,7 @@ def hook(p,L,s=1.):
     p=V(p); F(cyl(p,p-V((0,0,L)),.010*s,6),'dark'); q=p-V((0,0,L)); F(lathe([(0,.02),(.07,0),(.085,-.10),(.05,-.20),(0,-.22)],q,(0,0,1),16),'iron') if s<1.5 else [bxm(q-V((0,0,.12*s)),(.10*s,.16*s,.24*s),'body',.02),bxm(q-V((0,0,.12*s)),(.14*s,.05*s,.26*s),'iron',.01)]
     q=q-V((0,0,.24*s)); T([q+V((0,.0,.02)),*[q+V((0,.075*s*math.sin(t),-.075*s+.075*s*math.cos(t))) for t in(.3,.9,1.6,2.3,3.0,3.7,4.3)]],[.018*s]*1 and .018*s,'steel',8)
 def v_service():
-    mats(YEL); pm('lampgrey','B9BDB8',0,.3,0,.2); front_end(1.25,-2.2,.5,beacons=(-.48,.48)); chassis(-1.4,3.1,.92,.5,.18); y0,y1,hw=.22,3.1,1.18; R_=(1.35,2.4); r=.5
+    mats(YEL); pm('lampgrey','B9BDB8',0,.3,0,.2); heavy('log_truck',beacons=(-.55,.55)); chassis(-1.4,3.1,.92,.5,.18); y0,y1,hw=.22,3.1,1.18; R_=(1.35,2.4); r=.5
     for e in(-1,1):
         o=bx((e*.95,(y0+y1)/2,1.38),(.46,y1-y0,1.26)); t=[(R_[0]-.72,.3),(R_[0]-.60,1.02),(R_[0]-.36,1.20),(R_[1]+.36,1.20),(R_[1]+.60,1.02),(R_[1]+.72,.3)]; cs=[prism(t,*sorted((e*.5,e*1.4)))]
         X=e*1.18
@@ -93,7 +167,7 @@ def tub(y0,y1,hw,z,h,m='body',ribs=5,gate=True,shield=0.,lean=0.,t=.05):
     NODE[0]='Body'
 def tubpaint(): q=graph('tubin'); n=q.nz(3.2,9,.72,(1,.5,1)); c=hexc(YEL); q.put(col=q.mix(q.r(n,.34,.64),tuple(x*.55 for x in c),(.13,.075,.045)),rough=.8,metal=.1,n=q.bump(n,.15,.01))
 def v_dump():
-    mats(YEL); tubpaint(); pm('lampgrey','B9BDB8',0,.3,0,.2); front_end(1.3,-2.95,.55,beacons=(-.40,)); chassis(-2.1,3.95,1.05,.5,.22); tub(-.33,3.87,1.2,1.47,1.3,ribs=6,shield=1.15)
+    mats(YEL); tubpaint(); pm('lampgrey','B9BDB8',0,.3,0,.2); heavy('dump_truck'); chassis(-2.1,3.95,1.05,.5,.22); tub(-.33,3.87,1.2,1.47,1.3,ribs=6,shield=1.15)
     for y in(1.75,2.95): axle(y,.55,1.0,.5); dual(1.14,y,.55,.30)
     [bxm((e*.5,1.8,1.27),(.12,4.1,.17),'iron',.01) for e in(-1,1)]; F(cyl((0,.2,1.0),(0,1.4,1.35),.10,16),'steel'); flaps(1.04,3.62,.5,1.3,.62); tailbar(3.98,1.02,1.0)
     for e in(-1,1): bxm((e*.88,.35,1.0),(.46,1.0,.38),'black',.03); [bxm((e*.88,.35+.3*k,1.0),(.48,.04,.40),'steel',.004) for k in(-1,1)]
@@ -102,22 +176,28 @@ def leg(x,y,z,e,out=.55):
     if GAME: bxm((e*x,y,z),(.30,.30,.30),'black',.015); return # the legs are parts of the crane there
     bxm((e*(x+out/2-.2),y,z),(out+.5,.20,.22),'iron',.012); X=e*(x+out); F(cyl((X,y,z-.35),(X,y,z+.48),.12,18),'body'); F(cyl((X,y,z-.36),(X,y,z-.30),.13,18),'iron'); F(cyl((X,y,.06),(X,y,z-.3),.07,16),'steel'); bxm((X,y,.04),(.42,.42,.07),'iron',.012)
 def v_crane():
-    mats(YEL); pm('lampgrey','B9BDB8',0,.3,0,.2); front_end(1.4,-3.7,.64,w=.40,strips=True); chassis(-2.6,4.9,1.28,.55,.3); top=1.66
-    bxm((0,1.98,top-.05),(2.6,5.95,.10),'black',.015); bxm((0,1.98,top-.17),(2.5,5.9,.14),'iron',.01); bxm((0,1.98,top+.004),(2.4,5.7,.012),'grid')
+    mats(YEL); pm('lampgrey','B9BDB8',0,.3,0,.2); heavy('crane_truck',w=.40,carrier=True); chassis(-2.6,4.9,1.24,.55,.44); top=1.66
+    bxm((0,2.02,top-.07),(2.76,5.84,.14),'body',.02); bxm((0,2.02,top-.20),(2.6,5.8,.16),'iron',.01); bxm((0,2.02,top+.004),(2.44,5.6,.012),'grid')
+    for y in(-.70,4.66): bxm((0,y,1.28),(2.74,.44,.46),'body',.03); [bxm((e*1.375,y,1.28),(.03,.36,.38),'black',.01) for e in(-1,1)] # the boxes the legs run out of
     for y in(-.25,1.1,2.45,3.8): axle(y,.64,1.0,.4); [wheel3((e*1.16,y,.64),e,.64,.40) for e in(-1,1)]
-    fender(.92,1.40,-.98,4.55,1.10,1.50,'black',k=.16); NODE[0]='Legs'; [leg(1.35,y,1.30,e) for y in(-.86,4.78) for e in(-1,1)]; NODE[0]='Body'
-    [bxm((e*1.0,4.96,1.42),(.35,.04,.12),'red',.01) for e in(-1,1)]; bxm((0,-.82,2.35),(.22,.22,1.35),'black',.015); bxm((0,-.82,3.05),(1.0,.30,.10),'black',.01); [bxm((e*.48,-.82,3.18),(.08,.28,.30),'black',.01) for e in(-1,1)]; tailbar(5.0,1.05,.9)
+    fender(.92,1.42,-.92,4.50,1.10,1.52,'body',t=.07,k=.16); NODE[0]='Legs'; [leg(1.35,y,1.30,e) for y in(-.86,4.78) for e in(-1,1)]; NODE[0]='Body'
+    [bxm((e*1.0,4.96,1.42),(.35,.04,.12),'red',.01) for e in(-1,1)]; tailbar(5.0,1.05,.9)
     house(0,1.2,1.66)
 def house(x,y,z,luff=.42,L=9.5):
     """Turntable, operator's cab, engine box, boom."""
-    NODE[0]='House'; F(lathe([(0,0),(1.05,0),(1.05,.16),(.92,.18),(.92,.34),(0,.34)],(x,y,z),(0,0,1),40),'iron'); bxm((0,y+.75,z+.46),(2.2,3.7,.26),'body',.02); Pz=z+2.1; p=V((0,y,Pz))
-    for e in(-1,1): F(prism(rpoly([(y-.55,z+.55),(y-.22,Pz+.22),(y+.28,Pz+.22),(y+1.0,z+.55)],.06,3),*sorted((e*.36,e*.46))),'body',.01)
-    F(cyl((-.52,y,Pz),(.52,y,Pz),.12,20),'iron')
+    NODE[0]='House'; F(lathe([(0,0),(1.05,0),(1.05,.16),(.92,.18),(.92,.34),(0,.34)],(x,y,z),(0,0,1),40),'iron'); bxm((0,y+.30,z+.46),(2.3,2.8,.30),'body',.02); Pz=z+2.1; p=V((0,y,Pz))
+    for e in(-1,1): F(prism(rpoly([(y-.55,z+.55),(y-.22,Pz+.22),(y+.28,Pz+.22),(y+1.0,z+.55)],.06,3),*sorted((e*.40,e*.56))),'body',.015); F(lathe([(.24,0),(.24,.05),(.16,.07),(0,.07)],(e*.56,y,Pz),(e,0,0),20),'iron')
+    F(cyl((-.60,y,Pz),(.60,y,Pz),.14,20),'iron')
     # operator's cab on the driver's side
     cx,w=.98,.84; pr=[(y-1.15,z+.58),(y-1.15,z+1.05),(y-.82,z+2.12),(y+.35,z+2.12),(y+.42,z+.58)]; o=prism(rpoly(pr,[.03,.03,.08,.06,.03],3),cx-w/2,cx+w/2); cs=[prism([(y-1.05,z+.7),(y-1.05,z+1.08),(y-.76,z+2.04),(y+.28,z+2.04),(y+.34,z+.7)],cx-w/2+.06,cx+w/2-.06),prism([(y-1.3,z+1.10),(y-1.0,z+2.0),(y-.5,z+2.0),(y-.5,z+1.10)],cx-w/2+.09,cx+w/2-.09)]
     cs+=[prism(rpoly([(y-1.0,z+1.12),(y-.75,z+1.98),(y-.42,z+1.98),(y-.42,z+1.12)],.03,2),cx-1,cx+1),prism(rpoly([(y-.34,z+1.12),(y-.34,z+1.98),(y+.22,z+1.98),(y+.26,z+1.12)],.03,2),cx-1,cx+1),bx((cx+w/2,y-.38,z+1.35),(.02,.010,1.45))]; cut(o,cs); F(o,'body',0,ang=25)
     F(prism([(y-1.10,z+1.02),(y-.79,z+2.06),(y+.31,z+2.06),(y+.37,z+1.02)],cx-w/2+.025,cx+w/2-.025),'glass'); bxm((cx,y-.05,z+1.0),(.5,.5,.5),'seat',.05); bxm((cx,y-.25,z+2.14),(.5,.5,.05),'black',.015); bxm((cx+w/2+.01,y-.28,z+1.02),(.02,.14,.03),'black')
-    bxm((-.62,y+.9,z+1.05),(.95,2.4,.92),'body',.03); [bxm((-1.10,y+.35+.13*i,z+1.12),(.02,.05,.55),'black') for i in range(9)]; bxm((0,y+2.35,z+1.05),(2.3,.75,1.15),'body',.03); bxm((0,y+2.75,z+1.05),(2.0,.08,.9),'iron',.02); F(cyl((-.3,y+1.35,z+1.5),(.3,y+1.35,z+1.5),.24,24),'iron'); F(cyl((-.6,y+1.8,z+1.5),(-.6,y+1.8,z+2.25),.06,14),'black')
+    bxm((-.82,y+.10,z+1.10),(.90,2.0,.96),'body',.03); [bxm((-1.28,y-.55+.13*q,z+1.14),(.02,.05,.60),'black') for q in range(9)]; bxm((-.82,y+.10,z+1.60),(.62,1.5,.05),'grid',.01)
+    def slab(r0,z0,z1,m,hw=1.34,y0=.98,bev=.03):
+        a0=math.asin(hw/r0); pl=[(hw,y0),*[(r0*math.sin(a0*(1-q/5)),r0*math.cos(a0*(1-q/5))) for q in range(11)],(-hw,y0)]; n=len(pl); F(obj('cw',[(px,y+py,zz) for zz in(z0,z1) for px,py in pl],[tuple(range(n)),tuple(range(2*n-1,n-1,-1))]+[(q,(q+1)%n,n+(q+1)%n,n+q) for q in range(n)]),m,bev,ang=28)
+    slab(2.02,z+.34,z+.74,'iron'); slab(2.10,z+.76,z+1.20,'iron'); slab(2.10,z+1.22,z+1.66,'body'); slab(1.98,z+1.67,z+1.74,'black',1.24,1.06,.01)
+    for e in(-1,1): F(cyl((e*.9,y+1.35,z+1.70),(e*.9,y+1.35,z+1.86),.07,12),'iron'); T([(e*.9-.09,y+1.35,z+1.84),(e*.9-.09,y+1.35,z+1.98),(e*.9+.09,y+1.35,z+1.98),(e*.9+.09,y+1.35,z+1.84)],.025,'iron',6)
+    F(cyl((-.36,y+1.15,z+1.5),(.36,y+1.15,z+1.5),.27,24),'iron'); F(cyl((-1.05,y+.75,z+1.5),(-1.05,y+.75,z+2.25),.07,14),'black')
     if GAME: NODE[0]='Body'; return
     NODE[0]='Boom'; d=V((0,-math.cos(luff),math.sin(luff))); n=V((0,math.sin(luff),math.cos(luff)))
     def seg(a,b,w0,h0,m):
@@ -140,8 +220,8 @@ def ram(y1,r,m='black',tw=0.):
         F(cyl((x,.06,0),(x,y1,0),r,18),m); [F(cyl((x,q,0),(x,q+.07,0),r*1.18,18),'iron') for q in(.05,y1-.07)]; F(cyl((x-r*.8,0,0),(x+r*.8,0,0),r*.95,14),'iron'); T([(x,.2,r*1.05),(x,y1-.1,r*1.05)],r*.16,'steel',6)
 def rod(r,tw=0.): [F(cyl((x,0,0),(x,1.,0),r,14),'steel') for x in((-tw,tw) if tw else (0,))]
 def foot_and_beam(s=1.):
-    NODE[0]='Outrigger'; bxm((-.35*s,0,0),(.95*s,.22*s,.22*s),'iron',.012); F(cyl((.15*s,0,-.32*s),(.15*s,0,.52*s),.115*s,18),'body'); [F(cyl((.15*s,0,q*s),(.15*s,0,(q+.06)*s),.135*s,18),'iron') for q in(-.34,.46)]; bxm((.15*s,0,.56*s),(.12*s,.12*s,.06*s),'black')
-    NODE[0]='Foot'; F(cyl((0,0,0),(0,0,.75*s),.070*s,14),'steel'); F(lathe([(.0,.12),(.10,.12),(.14,.04),(0,.04)],(0,0,0),(0,0,1),14),'iron'); bxm((0,0,.02),(.44*s,.44*s,.05),'iron',.012); [bxm((0,e*.12*s,.06),(.36*s,.03,.06),'iron') for e in(-1,1)]
+    NODE[0]='Outrigger'; bxm((-.35*s,0,0),(.95*s,.28*s,.28*s),'iron',.012); F(cyl((.15*s,0,-.32*s),(.15*s,0,.52*s),.150*s,18),'body'); [F(cyl((.15*s,0,q*s),(.15*s,0,(q+.06)*s),.175*s,18),'iron') for q in(-.34,.46)]; bxm((.15*s,0,.56*s),(.12*s,.12*s,.06*s),'black')
+    NODE[0]='Foot'; F(cyl((0,0,0),(0,0,.75*s),.095*s,14),'steel'); F(lathe([(.0,.12),(.10,.12),(.14,.04),(0,.04)],(0,0,0),(0,0,1),14),'iron'); bxm((0,0,.02),(.60*s,.60*s,.05),'iron',.012); [bxm((0,e*.12*s,.06),(.36*s,.03,.06),'iron') for e in(-1,1)]
 def grapple():
     """Yellow block with its rope wheels, a rotator, and two pairs of curved tines."""
     NODE[0]='Block'
@@ -187,14 +267,14 @@ def v_forks():
     clamp('Clamp',D*1.25,.50,1.); clamp('Thumb',D*.95,.28,.7); NODE[0]='Body'
 def v_boom():
     """The mobile crane's telescope: a yellow outer box and five dark ones inside it."""
-    mats(YEL); NODE[0]='Outer'; Y1=8.4; W,H=.62,.78
-    girder([(-.95,.50,-.22,.24),(-.35,.60,-.36,.38),(.6,W,-.40,.40),(Y1-.1,W,-.39,.39)],'body',.03)
-    for q in(1.9,3.7,5.5,7.2): girder([(q-.05,W+.05,-.42,.42),(q+.05,W+.05,-.42,.42)],'body',.012)
-    girder([(Y1-.28,W+.13,-.47,.47),(Y1,W+.13,-.47,.47)],'body',.02); girder([(Y1-.02,W+.02,-.42,.42),(Y1+.04,W+.02,-.42,.42)],'black',.01)
-    for e in(-1,1): F(prism(rpoly([(2.0,-.36),(2.45,-.62),(3.25,-.62),(3.9,-.36)],.06,2),*sorted((e*.23,e*.31))),'body',.01); F(prism([(2.3,-.10),(2.3,.10),(6.9,.10),(6.9,-.10)],*sorted((e*W/2,e*(W/2+.008)))),'black'); T([(e*.22,.1,.44),(e*.22,Y1-.4,.44)],.016,'black',5)
-    pin(2.85,-.50,.74,.09); pin(0,0,.80,.15); [bxm((0,q,.43),(.52,.08,.05),'iron') for q in(.5,2.8,4.6,6.4)]; sheave(0,Y1-.12,.56,.11,.07); bxm((0,Y1-.12,.50),(.16,.10,.12),'iron')
+    mats(YEL); NODE[0]='Outer'; Y1=8.4; W=.70
+    girder([(-.95,.56,-.24,.30),(-.35,.66,-.36,.46),(.6,W,-.40,.50),(Y1-.1,W,-.39,.48)],'body',.03)
+    for q in(1.9,3.7,5.5,7.2): girder([(q-.07,W+.07,-.42,.53),(q+.07,W+.07,-.42,.53)],'body',.012)
+    girder([(Y1-.34,W+.15,-.47,.57),(Y1,W+.15,-.47,.57)],'body',.02); girder([(Y1-.02,W+.02,-.42,.50),(Y1+.04,W+.02,-.42,.50)],'black',.01)
+    for e in(-1,1): F(prism(rpoly([(2.0,-.36),(2.45,-.62),(3.25,-.62),(3.9,-.36)],.06,2),*sorted((e*.23,e*.31))),'body',.01); F(prism([(2.3,-.10),(2.3,.10),(6.9,.10),(6.9,-.10)],*sorted((e*W/2,e*(W/2+.008)))),'black'); T([(e*.22,.1,.55),(e*.22,Y1-.4,.55)],.016,'black',5)
+    pin(2.85,-.50,.74,.09); pin(0,0,.80,.15); [bxm((0,q,.53),(.52,.08,.05),'iron') for q in(.5,2.8,4.6,6.4)]; sheave(0,Y1-.12,.66,.11,.07); bxm((0,Y1-.12,.60),(.16,.10,.12),'iron')
     for k in range(5):
-        w,h=.54-.065*k,.68-.075*k; NODE[0]=f'Slide{k+1}'; girder([(-9.15,w,-h/2,h/2),(0,w,-h/2,h/2)],'black',.02); girder([(-.13,w+.05,-h/2-.03,h/2+.03),(0,w+.05,-h/2-.03,h/2+.03)],'body',.012)
+        w,h=.60-.070*k,.74-.080*k; NODE[0]=f'Slide{k+1}'; girder([(-9.15,w,-h/2,h/2),(0,w,-h/2,h/2)],'black',.02); girder([(-.13,w+.05,-h/2-.03,h/2+.03),(0,w+.05,-h/2-.03,h/2+.03)],'body',.012)
     NODE[0]='Tip'
     girder([(-.42,.34,-.24,.24),(-.10,.40,-.30,.27),(.02,.40,-.30,.27)],'body',.02)
     for e in(-1,1): F(prism(rpoly([(-.25,.26),(.02,.44),(.30,.36),(.42,.10),(.30,-.30),(.02,-.40),(-.25,-.28)],.05,2),*sorted((e*.20,e*.25))),'body',.012); F(lathe([(.10,0),(.10,.02),(0,.02)],(e*.25,.14,.12),(e,0,0),14),'iron'); F(lathe([(.10,0),(.10,.02),(0,.02)],(e*.25,.0,-.14),(e,0,0),14),'iron')
@@ -328,12 +408,12 @@ def v_buggy():
         for s in(-1,1): T([a(s*.80,0),a(s*.80,1)],.036,'body',4); T([(s*.50,-2.33,.50),(s*.50,-2.52,.62),(s*.50,-2.52,1.0),(s*.42,-2.50,1.06)],.026,'black',12,.06)
         T([(-.45,-2.51,1.05),(.45,-2.51,1.05)],.026,'black'); T([(-.5,-2.52,.84),(.5,-2.52,.84)],.020,'black'); F(cyl((-.2,-2.47,.70),(.2,-2.47,.70),.055,18),'steel'); T([a(-.80,1),a(.80,1)],.038,'body',4); T([a(-.80,.03),a(.80,.03)],.038,'body',4); q=[a(-.78,.05),a(.78,.05),a(.78,.97),a(-.78,.97)]; F(obj('gl',q,[(0,1,2,3)]),'glass'); [T([a(x,.09)+V((0,-.03,0)),a(x+.36,.22)+V((0,-.03,0))],.008,'dark',6) for x in(-.44,.10)]
         k=.034; zt=1.80
-        for s in(-1,1): T([(s*.74,-.78,1.76),(s*.72,-.66,zt),(s*.72,.10,zt+.02),(s*.74,.32,zt-.04),(s*.80,1.12,1.18)],k,'body',12,.08); T([(s*.82,.14,1.10),(s*.72,.14,zt)],k,'body',12); T([(s*.77,.16,1.30),(s*.77,.68,1.50)],.022,'body',10)
+        for s in(-1,1): T([(s*.74,-.78,1.76),(s*.72,-.66,zt),(s*.72,.10,zt+.02),(s*.74,.32,zt-.04),(s*.80,1.12,1.18)],k,'body',12,.08); T([(s*.87,.14,1.10),(s*.72,.14,zt)],k,'body',12); T([(s*.77,.16,1.30),(s*.77,.68,1.50)],.022,'body',10)
         for y,z in((-.64,zt),(.14,zt+.02)): T([(-.72,y,z),(.72,y,z)],k,'body',12)
         T([(-.72,.12,zt),(.0,.14,1.20)],.024,'body',10); T([(.72,.12,zt),(.0,.14,1.20)],.024,'body',10)
         for x in(-.38,.38): F(bx((x,-.28,.73),(.50,.50,.16)),'seat',.06); F(bx((x,-.02,1.08),(.48,.13,.72),('X',-.14)),'seat',.06); F(bx((x,.03,1.50),(.27,.10,.15),('X',-.14)),'seat',.04)
         bxm((0,-.86,1.09),(1.52,.20,.14),'black',.03); c=V((.38,-.62,1.20)); T([c+V((math.cos(a_)*.18,math.sin(a_)*.08,math.sin(a_)*.16)) for a_ in[2*pi*i/28 for i in range(28)]],.014,'dark',8,0,True)
-        for s in(-1,1): bxm((s*.98,-.86,1.30),(.14,.08,.17),'black',.03); T([(s*.82,-.86,1.24),(s*.95,-.86,1.26)],.016,'black'); bxm((s*(W-.10),1.31,1.0),(.12,.03,.18),'red',.012); bxm((s*(W+.005),.0,1.0),(.025,.13,.03),'black',.01)
+        for s in(-1,1): bxm((s*.98,-.86,1.30),(.14,.08,.17),'black',.03); T([(s*.87,-.86,1.24),(s*.95,-.86,1.26)],.016,'black'); bxm((s*(W-.10),1.31,1.0),(.12,.03,.18),'red',.012); bxm((s*(W+.005),.0,1.0),(.025,.13,.03),'black',.01)
         bxm((0,1.42,.66),(1.62,.14,.17),'black',.03); rails(-2.1,1.35,.5,.42,.11)
     grp(body_,1.02,.55,.04)
     for e in(-1,1):

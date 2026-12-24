@@ -429,6 +429,9 @@ func _ready() -> void:
 	# Low: makes rollovers very unlikely.
 	center_of_mass = Vector3(0, float(spec.get("com_y", -0.45)), 0)
 	_build()
+	# How hard it is to tip and turn, when its row says; else from its shapes.
+	if spec.has("inertia"):
+		inertia = _vec(spec.inertia)
 	# The wheels go on once the truck is where it is going: a pad puts it in
 	# place just after adding it.
 	_build_wheels.call_deferred()

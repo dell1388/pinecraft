@@ -168,6 +168,12 @@ style, its period or its shapes. **(owner)**
   stake truck, log_truck = service crane truck, dump_truck = heavy dump truck, loader =
   wheel loader, crane_truck = mobile crane, trailer = high-cage, mower_trailer = stake
   utility, log_trailer = timber, dump_trailer = towed dump, low_loader = flatbed.
+- The three biggest trucks (log_truck, dump_truck, crane_truck) wear a proper heavy-truck
+  cab instead of the pickup's scaled up: tall, upright and short-bonneted, with the
+  Comanche's face. **(owner)** The mobile crane is heavier still: deep bumper, thick
+  boom, stacked counterweights, big legs. **(owner)** It is `heavycab` in `fleet.py`.
+  Their `inertia` in `vehicles.json` is what it was with the old cabs, so they lean and
+  turn as before **(proposed)**.
 - The trucks grew bonnets, so they are longer than on `main` at 4dcebec: hauler 6.4 m
   (was 5.0), log_truck 6.3 (5.4), dump_truck 7.9 (6.4), pickup 5.4 (4.4). Mass,
   engine, grip and top speed are unchanged.

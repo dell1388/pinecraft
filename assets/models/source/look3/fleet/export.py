@@ -133,7 +133,8 @@ def export(v):
                 idx.append(row[::-1])
             m.add(mat,vp,vn,vu,idx,np.array(vc))
     os.makedirs(ROOT+'/assets/models/look3',exist_ok=True); kit.glb(f"{ROOT}/assets/models/look3/{v['id']}.glb",out); at=lambda *p:[round(float(c),3) for c in body(np.array([p],float))[0]]
-    F0=dict(pickup=(1,-1.64,.385),hauler=(1.2,-2.34,.46),log_truck=(1.25,-2.2,.5),dump_truck=(1.3,-2.95,.55),crane_truck=(1.4,-3.7,.64)).get(v['id']); mk={}
+    F0=dict(pickup=(1,-1.64,.385),hauler=(1.2,-2.34,.46)).get(v['id']); mk={}
+    if v['id'] in HEAVY: mk.update({k:at(*hplace(v['id'],q)) for k,q in HSEAT.items()})
     if F0: s,a,r=F0; mk['eye']=at(.38*s,a+1.54*s,(1.47-.385)*s+r)
     if v['id']=='loader': mk['eye']=at(0,.42,2.82)
     # The driver: the pivot of his hips, then what he holds - a wheel (its middle, its right edge and its top) or
@@ -144,7 +145,7 @@ def export(v):
     if v['id']=='buggy': g=lambda x,y,z:at(1.02*x,1.02*y+.55,1.02*z+.04); mk.update(hips=g(.38,-.20,.90),wheel=g(.38,-.62,1.20),rim=g(.21,-.62,1.20),rim_top=g(.38,-.54,1.36))
     if v['id']=='quad': mk.update(hips=at(0,.18,1.00),bar=at(-.34,-.16,1.205),peg=at(-.36,-.10,.50))
     if v['id']=='dirtbike': mk.update(hips=at(0,.10,1.11),bar=at(-.35,-.23,1.17),peg=at(-.18,.10,.46))
-    sm=dict(pickup=(.72,2.91,.43),hauler=(-.5,-.02,2.17),log_truck=(.7,3.2,.75),dump_truck=(.8,4.0,.95),crane_truck=(.9,5.0,1.0),loader=(.45,1.52,2.95),buggy=(.5,1.95,.6),quad=(.2,1.05,.5),dirtbike=(.135,.90,.83)).get(v['id'])
+    sm=dict(pickup=(.72,2.91,.43),hauler=(-.5,-.02,2.17),loader=(.45,1.52,2.95),buggy=(.5,1.95,.6),quad=(.2,1.05,.5),dirtbike=(.135,.90,.83)).get(v['id'])
     if sm: mk['smoke']=at(*sm)
     if ARMS: return
     import fcntl

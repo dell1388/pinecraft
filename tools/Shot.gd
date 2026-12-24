@@ -2058,6 +2058,9 @@ func shot_fleet() -> void:
 		for i in 40:
 			await get_tree().physics_frame
 		var f := v.global_transform
+		var far := v.body_size.z * 0.85
+		await _draw_now("look_" + id, f * Vector3(-far * 0.62, 2.6, -far), f * Vector3(0, 0.6, -v.body_size.z * 0.08))
+		await _draw_now("side_" + id, f * Vector3(-far * 1.4, 1.4, 0), f * Vector3(0, 0.7, 0))
 		var seat := f * v.eye_point()
 		await _draw_now("drive_" + id, seat + f.basis * Vector3(-1.9, 0.35, -1.5), seat + f.basis * Vector3(0, -0.3, -0.1))
 		# The game's own first-person view.
@@ -2070,6 +2073,10 @@ func shot_fleet() -> void:
 
 ## Draws at once, from `from` toward `to`, or from the player's own camera.
 func _draw_now(name: String, from := Vector3.INF, to := Vector3.ZERO) -> void:
+	# The window losing the focus pauses the game: not in a picture.
+	if get_tree().paused:
+		world.pause_menu.visible = false
+		get_tree().paused = false
 	var cam: Camera3D = null
 	if from != Vector3.INF:
 		cam = Camera3D.new()
