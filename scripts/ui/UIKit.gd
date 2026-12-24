@@ -75,7 +75,7 @@ static func is_key_text(inner: String) -> bool:
 			continue
 		if p in KEY_NAMES:
 			continue
-		if p.begins_with("KP ") or (p.length() == 1 and "[];',./-=`\\".contains(p)):
+		if p.begins_with("KP ") or (p.length() == 1 and "[];',./-=`~\\".contains(p)):
 			continue
 		return false
 	return true

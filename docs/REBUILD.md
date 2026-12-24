@@ -59,6 +59,19 @@ number in `balance.json`, and a lone player at least sees why it will not budge.
 **(proposed)** Whatever is set, a new player must be able to earn a first truck
 with a winch from smaller wood. **(proposed)**
 
+**Rows and straps (phase 2).** A log, board or crate held over a bed or by a pile
+shows a golden outline where it will lie, and letting go sets it down there;
+holding [Ctrl], or throwing it, leaves it to fall. `StackSpot` finds the place by
+letting the piece's own shape down at each likely row. A load rides still on an
+even road, but not strapped down a hard knock or a steep lean shakes it loose.
+Holding [~] for a second straps it (`Straps`): then it stays through getting out,
+hitching, tipping over and saving, until it is undone, and cannot be unloaded or
+sold. A truck's save has `strapped`; a guest's `view` has `hold` and `spot`, and a
+vehicle's state has `straps`. The guest's game moves what is in hand itself
+(`HandPredict`) and the host decides where it ends up. All the numbers are in
+`handling` in `balance.json`. `scenes/handling_probe.tscn` drives loads over rough
+ground. **(proposed: that loads can spill at all, and the one second)**
+
 Measured on the old code, for comparison:
 
 | Piece | 90 degree turn settles in | Speed when let go mid-turn | Right-mouse throw |

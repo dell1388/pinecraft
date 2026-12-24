@@ -174,6 +174,7 @@ func _process(delta: float) -> void:
 	if (_dash != null or _cab_look != Vector2.ZERO) and not cab_view():
 		_drop_dash()
 	survival.ease_view(delta)
+	_show_outline()
 	# In the crusher's wheels, the view shakes.
 	if grinding():
 		camera.h_offset = randf_range(-1.0, 1.0) * 0.06 * _shake
@@ -1232,6 +1233,12 @@ func _owner_of(collider: Object) -> Node:
 	return null
 
 func _update_prompt() -> void:
+	_find_prompt()
+	var note := strapping.note()
+	if note != "":
+		last_prompt = note
+
+func _find_prompt() -> void:
 	if build_system != null and build_system.active:
 		last_prompt = build_system.status_line()
 		var over := build_system.plan_hover_text()
@@ -1303,8 +1310,9 @@ func _update_prompt() -> void:
 	elif target is Hauler:
 		var h := target as Hauler
 		if h.has_bed():
-			last_prompt = "[F] drive the %s   ·   [E] load\ncargo %d (%s)" % [
-				h.display_name.to_lower(), h.cargo_count(), h.cargo_summary()]
+			last_prompt = "[F] drive the %s   ·   [E] load%s\ncargo %d (%s)%s" % [h.display_name.to_lower(),
+				"" if h.cargo_count() == 0 else ("   ·   hold [~] undo the straps" if h.straps.on else "   ·   hold [~] strap it down"),
+				h.cargo_count(), h.cargo_summary(), "   ·   strapped down" if h.straps.on else ""]
 		else:
 			last_prompt = "[F] drive the %s" % h.display_name.to_lower()
 		last_prompt += h.food_prompt(kit_of().vitals.pack)
@@ -1636,7 +1644,9 @@ func drag_pace() -> float:
 		return 1.0
 	return HandGrip.pace(dragged.mass / maxi(1, dragged.holders.size()))
 
-func _release_dragged() -> void:
+## `place`: set it down in the row it is over, if there is one.
+func _release_dragged(place: bool = false) -> void:
+	snap_spot = {}
 	if dragged == null:
 		return
 	if is_instance_valid(dragged) and dragged.state == LooseItem.State.CARRIED:
@@ -1644,8 +1654,53 @@ func _release_dragged() -> void:
 		if dragged.holders.is_empty():
 			# Let go of on the move it carries on, but it is not a throw.
 			dragged.linear_velocity = HandGrip.let_go(dragged.linear_velocity, velocity, dragged.mass, throw_limit())
+			var spot := StackSpot.for_hand(dragged, manager) if place and not input.held(&"lower") else {}
 			dragged.set_state(LooseItem.State.FREE)
+			if not spot.is_empty():
+				_set_down(dragged, spot)
 	dragged = null
+
+## Where the piece in hand would lie if it were let go of now (StackSpot), and
+## how long until that is looked at again.
+var snap_spot: Dictionary = {}
+var _snap_wait: float = 0.0
+const SNAP_LOOK := 0.1
+
+func _set_down(item: LooseItem, spot: Dictionary) -> void:
+	var truck := spot.truck as Hauler
+	if truck != null:
+		truck.set_down(item, spot.at)
+	else:
+		item.teleport(spot.at)
+	Sfx.play(&"drop", item.global_position, -8.0)
+
+## Looks a few times a second for a row to set the piece in hand down in. Both
+## who carry a big one see where it will go.
+func _look_for_spot(dt: float) -> void:
+	_snap_wait -= dt
+	if _snap_wait > 0.0:
+		return
+	_snap_wait = SNAP_LOOK
+	snap_spot = StackSpot.for_hand(dragged, manager) if not input.held(&"lower") else {}
+
+## Strapping loads down, and the ghost of where the piece in hand will lie.
+var strapping := StrapHands.new()
+var _outline: SnapOutline
+
+func _show_outline() -> void:
+	if input.remote:
+		return
+	var item := dragged
+	var at: Variant = snap_spot.get("at", null)
+	if net_view and Net.client_side != null:
+		item = Net.client_side.hand.item()
+		at = Net.client_side.hand.spot
+	if _outline == null:
+		if at == null:
+			return
+		_outline = SnapOutline.new()
+		add_child(_outline)
+	_outline.show_at(item, at)
 
 ## The fastest anything light leaves the hand (m/s).
 func throw_limit() -> float:
@@ -1712,9 +1767,10 @@ func _update_drag() -> void:
 		return
 	if not is_instance_valid(dragged) or dragged.state != LooseItem.State.CARRIED or not dragged.holders.has(self):
 		dragged = null
+		snap_spot = {}
 		return
 	if not input.held(&"primary") and _mouse_captured and not _hold_for_tests:
-		_release_dragged()
+		_release_dragged(true)
 		return
 	var dt := get_physics_process_delta_time()
 	if turning_held():
@@ -1733,10 +1789,19 @@ func _update_drag() -> void:
 		return
 	var hands := dragged.holders.size()
 	if dragged.takes_two() and hands < 2:
+		snap_spot = {}
 		return          # it does not budge
+	_look_for_spot(dt)
 	if hands == 1 and not turning_held():
 		want = HandGrip.square_up(dragged, want)
 	HandGrip.hold(dragged, _drag_point, drag_target(), want, Vector3(velocity.x, 0.0, velocity.z), dt, hands)
+
+## How the piece in hand is held, for a guest's own game: its id, the grip in
+## its frame, how far off, how it is turned, and what it weighs. A share of a
+## big one, or one that will not budge, is the host's alone to move.
+func hold_to_net(id: int) -> Array:
+	var q := _drag_turn.get_rotation_quaternion()
+	return [id, _drag_point, _drag_distance, q, dragged.mass, dragged.holders.size() == 1 and not dragged.takes_two()]
 
 ## Tests hold the mouse button in code.
 var _hold_for_tests: bool = false

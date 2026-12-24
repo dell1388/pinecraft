@@ -57,6 +57,7 @@ const GROUPS := [
 		[[&"gear_up", "/", &"gear_down"], "Manual gearbox: change gear (Settings > Controls)"],
 		[[&"unload"], "Tailgate down or up (a dump tub tips)"],
 		[[&"unload_one"], "Drop one piece off the back"],
+		[[&"straps"], "Hold: strap the load down, or undo it (standing by it, or seated: the trailers too)"],
 		[[&"recover"], "Recover (set it back on its wheels) - once a second, not on outriggers"],
 		[[&"winch_hook"], "Winch: hook on what you aim at, or unhook (from the seat)"],
 		[[&"winch_in", "/", &"winch_out"], "Winch: reel in / let out"],
@@ -132,12 +133,12 @@ static func hints_for(state: String) -> Array:
 				[[&"pick_block"], "Copy"], [[&"drop_one"], "Empty hand"], [[&"edit_select"], "Edit what you aim at"],
 				[[&"rotate_x", &"rotate_y", &"rotate_z"], "Rotate"], [[&"sprint", "/", &"lower"], "Up / down"], [[&"build_mode"], "Done"]]
 		"drive":
-			rows = [[[&"move_forward", &"move_back"], "Drive"], [[&"jump"], "Brake"], [[&"unload"], "Tailgate"],
+			rows = [[[&"move_forward", &"move_back"], "Drive"], [[&"jump"], "Brake"], [[&"unload"], "Tailgate"], [[&"straps"], "Straps (hold)"],
 				[[&"winch_hook"], "Winch"], [[&"winch_in", "/", &"winch_out"], "Reel"], [[&"crane"], "Crane"],
 				[[&"hitch"], "Hitch"], [[&"enter_vehicle"], "Get out"]]
 		"drive_manual":
 			rows = [[[&"move_forward", &"move_back"], "Drive"], [[&"gear_up", "/", &"gear_down"], "Gears"],
-				[[&"jump"], "Brake"], [[&"unload"], "Tailgate"], [[&"winch_hook"], "Winch"], [[&"crane"], "Crane"],
+				[[&"jump"], "Brake"], [[&"unload"], "Tailgate"], [[&"straps"], "Straps (hold)"], [[&"winch_hook"], "Winch"], [[&"crane"], "Crane"],
 				[[&"hitch"], "Hitch"], [[&"enter_vehicle"], "Get out"]]
 		"loader":
 			rows = [[[&"move_forward", &"move_back"], "Drive"], [[&"sprint", "/", &"lower"], "Arms up / down"],
@@ -149,7 +150,7 @@ static func hints_for(state: String) -> Array:
 				[[&"enter_vehicle"], "Claw / let go"], [[&"secondary"], "Fine"], [[&"rig_home"], "Reset"], [[&"crane"], "Done"]]
 		"dragging":
 			rows = [[[&"primary"], "Hold to keep hold"], [[&"wheel_up"], "Closer / further"],
-				[[&"sprint"], "+ move/turn keys: turn it"], [[&"secondary"], "Throw"]]
+				[[&"lower"], "Hold: no snapping"], [[&"sprint"], "+ move/turn keys: turn it"], [[&"secondary"], "Throw"]]
 		"carrying":
 			rows = [[[&"use"], "Deposit / sell"], [[&"drop_one"], "Drop one"], [[&"throw"], "Throw"], [[&"drop_all"], "Drop all"],
 				[[&"secondary"], "Pick up more"], [[&"build_mode"], "Build"]]

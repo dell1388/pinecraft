@@ -3019,6 +3019,7 @@ func _physics_process(delta: float) -> void:
 			var wv := vehicle_at_hand(10.0, p)
 			if wv != null and wv.rig != null and wv.rig.anchored and _distance_to(wv, p) <= 10.0:
 				p.work_winch(wv.rig, delta)
+		_work_straps(p, delta)
 		var riding := p.vehicle as Hauler if p.driving() else null
 		if riding != null and is_instance_valid(riding):
 			# The player rides the seat; the camera is a child of the player,
@@ -3031,6 +3032,22 @@ func _physics_process(delta: float) -> void:
 	if _autosave_timer <= 0.0:
 		_autosave_timer = AUTOSAVE_SECONDS
 		quick_save()
+
+## Holding the strap key: on the load looked at or stood by, or from the seat.
+func _work_straps(p: Player, delta: float) -> void:
+	var held := p.input.held(&"straps") and playing and not p.knocked() and (p.input.remote or not p._ui_blocking) \
+		and not (p.build_system != null and p.build_system.active)
+	var near: Hauler = null
+	if held and p.driving():
+		near = p.vehicle as Hauler
+	elif held:
+		near = _vehicle_looked_at(p)
+		if near == null or not near.has_bed():
+			near = vehicle_at_hand(StrapHands.REACH, p)
+	var said := p.strapping.step(held, near, delta)
+	if said != "":
+		p.act(&"use")
+		_tell(p, said)
 
 func _unhandled_input(event: InputEvent) -> void:
 	var press := (event is InputEventKey or event is InputEventMouseButton) \
@@ -3223,7 +3240,9 @@ func handle_key(p: Player, event: InputEvent) -> void:
 	elif Controls.pressed(event, &"unload_one"):
 		p.act(&"lever" if p.driving() else &"use")
 		var v := vehicle_at_hand(8.0, p)
-		if v != null and v.unload_one():
+		if v != null and v.straps.on:
+			_tell(p, Hauler.STRAPPED)
+		elif v != null and v.unload_one():
 			_tell(p, "dropping one off the back (%d left)" % (v.cargo_count() - 1))
 	elif Controls.pressed(event, &"winch_hook") and not p.driving():
 		p.act(&"use")
@@ -3389,4 +3408,5 @@ func drive(v: Hauler, p: Player = null) -> void:
 	v.driver = p
 	_tell(p, "driving the %s - [F] to get out" % v.display_name.to_lower())
 	if v.cargo_count() > 0:
-		_tell(p, "%d piece(s) in the bed - they ride loose, so mind the corners" % v.cargo_count())
+		_tell(p, "%d piece(s) in the bed%s" % [v.cargo_count(), ", strapped down" if v.straps.on \
+			else " - not strapped down, so mind the bumps (hold [~] to strap it)"])

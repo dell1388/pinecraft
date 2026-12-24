@@ -145,6 +145,9 @@ func recall() -> bool:
 	# Food kept in it goes into the next one.
 	if vehicle is Hauler:
 		_food = (vehicle as Hauler).larder
+		# Tied down it is part of the truck, and would go with it.
+		(vehicle as Hauler).straps.let_go()
+		(vehicle as Hauler).release_load()
 	vehicle.queue_free()
 	vehicle = null
 	return true
