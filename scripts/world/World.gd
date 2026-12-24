@@ -90,6 +90,7 @@ var outposts: Array[Outpost] = []
 ## The race tracks; none on the Ostars map.
 var races: Races = null
 var commissions: Commissions = null
+var events: WorldEvents = null
 var bridges: Array[Bridge] = []
 var network: CaveNetwork
 var landmarks: Landmarks
@@ -312,6 +313,7 @@ func _ready() -> void:
 	WorldBuilt.reset()
 	RaceBook.reset()
 	JobBook.reset()
+	EventBook.from_dict({})
 	if Net.is_client():
 		# Every piece here is a copy of one on the host, moved by the host.
 		manager.mirror = true
@@ -398,6 +400,7 @@ func _ready() -> void:
 	add_child(build_system)
 	player.build_system = build_system
 
+	events = WorldEvents.build(self)
 	hud = GameHUD.new()
 	hud.setup(player, plot, manager, self)
 	add_child(hud)
@@ -2126,6 +2129,13 @@ func points_of_interest() -> Array[Dictionary]:
 			"color": Color(0.98, 0.72, 0.35) if trade else Color(0.70, 0.90, 0.62)})
 	return out
 
+## The places, and whatever is going on out there now, for the maps.
+func map_points() -> Array[Dictionary]:
+	var out := points_of_interest()
+	if events != null:
+		out.append_array(events.points())
+	return out
+
 var _map_texture: Texture2D
 
 ## The land from above for the journal's map, drawn once per world.
@@ -2362,6 +2372,8 @@ func vehicles() -> Array[Hauler]:
 	if hauler != null and is_instance_valid(hauler) and not hauler.is_queued_for_deletion() \
 			and not out.has(hauler):
 		out.append(hauler)
+	if events != null:
+		out.append_array(events.vehicles())
 	return out
 
 ## The vehicle you are driving, or else the nearest one within `reach`
@@ -2463,6 +2475,10 @@ func compass_markers() -> Array[Dictionary]:
 				if known or discovered(poi_name) or player.global_position.distance_to(pos) < 220.0:
 					return pos
 				return null})
+	# World events come and go, so the compass keeps a few places for them.
+	for k in 6:
+		markers.append({"name": func() -> String: return events.mark_name(k) if events != null else "",
+			"color": Color(1.0, 0.86, 0.42), "where": func() -> Variant: return events.mark(k) if events != null else null})
 	return markers
 
 func _build_menus() -> void:
@@ -3129,11 +3145,18 @@ func stop_hosting() -> void:
 func add_guest(peer: int, display: String) -> Player:
 	if guests.has(peer) and is_instance_valid(guests[peer]):
 		return guests[peer]
+	# Two of one name would hold each other's keys.
+	var asked := display
+	var n := 2
+	while display == Net.player_name or _guest_names.values().has(display):
+		display = "%s %d" % [asked, n]
+		n += 1
 	_guest_names[peer] = display
 	var p := _make_player()
 	p.name = "Guest_%d" % peer
 	p.input.remote = true
 	p.net_follow = true
+	p.called = display
 	(p.get_node("Camera3D") as Camera3D).current = false
 	# Off to one side of the spawn, so guests do not land on each other.
 	p.position = Vector3(2.0 + 1.5 * float(guests.size()), 2.0, 12.0)
@@ -3149,7 +3172,7 @@ func add_guest(peer: int, display: String) -> Player:
 	p.interacted.connect(func(m: String): _tell(p, m))
 	# Their own tools and gear, as they left them last time in this world.
 	p.kit = PlayerKit.new()
-	p.kit.from_dict(PlayerState.guest_kits.get(display, {}))
+	p.kit.from_dict(PlayerState.guest_kits.get(display, PlayerState.guest_kits.get(asked, {})))
 	p.kit.changed.connect(func(): PlayerState.guest_kits[display] = p.kit.to_dict())
 	PlayerState.guest_kits[display] = p.kit.to_dict()
 	guests[peer] = p
@@ -3173,6 +3196,11 @@ func remove_guest(peer: int) -> void:
 			riding.driver = null
 	p._release_dragged()
 	p._drop(p.held.size())
+	# Whatever they locked or kept is not shut away from the rest.
+	for v in vehicles():
+		if v.locked_by == display:
+			v.locked = false
+			v.locked_by = ""
 	for field in tree_fields + rock_fields:
 		field.extra_focus.erase(p)
 	p.queue_free()
@@ -3231,6 +3259,9 @@ func handle_key(p: Player, event: InputEvent) -> void:
 	if Controls.pressed(event, &"hitch"):
 		p.act(&"lever" if p.driving() else &"use")
 		_tell(p, _toggle_hitch(p))
+	elif Controls.pressed(event, &"lock_truck"):
+		p.act(&"use")
+		_tell(p, _toggle_lock(p))
 	elif Controls.pressed(event, &"enter_vehicle"):
 		# In and out: seated, it gets out (unless it is working the crane's
 		# grapple); on foot, it gets into the vehicle looked at or stood by.
@@ -3258,12 +3289,12 @@ func handle_key(p: Player, event: InputEvent) -> void:
 			var deck := _deck_near(p, 8.0, v)
 			if deck != null:
 				v = deck
-		if v != null:
+		if v != null and not _barred(p, v):
 			_tell(p, v.work_tailgate())
 	elif Controls.pressed(event, &"unload_one"):
 		p.act(&"lever" if p.driving() else &"use")
 		var v := vehicle_at_hand(8.0, p)
-		if v != null and v.unload_one():
+		if v != null and not _barred(p, v) and v.unload_one():
 			_tell(p, "dropping one off the back (%d left)" % (v.cargo_count() - 1))
 	elif Controls.pressed(event, &"winch_hook") and not p.driving():
 		p.act(&"use")
@@ -3271,14 +3302,14 @@ func handle_key(p: Player, event: InputEvent) -> void:
 		var wv := vehicle_at_hand(10.0, p)
 		if wv == null or wv.rig == null or _distance_to(wv, p) > 10.0:
 			_tell(p, "stand by a truck with a winch to use it")
-		else:
+		elif not _barred(p, wv):
 			_tell(p, p.hook_winch(wv.rig))
 	elif Controls.pressed(event, &"outriggers") and not p.driving():
 		p.act(&"use")
 		var ov := vehicle_at_hand(10.0, p)
 		if ov == null or ov.rig == null or not ov.rig.has_crane() or _distance_to(ov, p) > 10.0:
 			_tell(p, "stand by a crane truck to put its outriggers out")
-		else:
+		elif not _barred(p, ov):
 			_tell(p, p.toggle_outriggers(ov.rig))
 	elif Controls.pressed(event, &"recover"):
 		p.act(&"lever" if p.driving() else &"use")
@@ -3344,6 +3375,75 @@ func _toggle_vehicle(p: Player = null) -> void:
 		return
 	_tell(p, "look at a vehicle, or stand by it, and press [F] to get in")
 
+## The other player `p` is looking at, close by and with nothing in between.
+func _player_looked_at(p: Player) -> Player:
+	if p.driving():
+		return null
+	var from := p.eye()
+	var dir := -p.camera.global_transform.basis.z
+	var hit := p.aim_hit()
+	var clear := 5.0 if hit.is_empty() else minf(5.0, from.distance_to(hit.position))
+	for q in players():
+		if q == p or q.driving():
+			continue
+		# Their middle, as tall as they stand.
+		var near := Geometry3D.get_closest_points_between_segments(from, from + dir * 5.0,
+			q.eye() + Vector3(0, 0.15, 0), q.eye() - Vector3(0, 1.4, 0))
+		if near[0].distance_to(near[1]) < 0.4 and from.distance_to(near[0]) < clear + 0.3:
+			return q
+	return null
+
+## `p` gives `who` permission to take their pieces, or takes it back. Both are
+## told; the answer is the one for `p`.
+func lend(p: Player, who: String, on: bool) -> String:
+	var friend: Player = Crew.here(p, who)
+	if friend == null and on:
+		return "%s is not here" % who
+	Crew.lend(p.known_as(), who, on)
+	if friend != null:
+		_tell(friend, ("%s lets you take their logs and pieces" if on else "%s has taken back permission for their pieces") % p.known_as())
+	return "%s may take your logs and pieces" % who if on else "%s may no longer take your pieces" % who
+
+## From the journal: this machine's player gives or takes back permission.
+func set_lent(who: String, on: bool) -> void:
+	if net_client != null:
+		net_client.send_event({"t": "lend", "who": who, "on": on})
+	else:
+		_tell(player, lend(player, who, on))
+
+## The names of the other players in the game, as the journal lists them.
+func crew_names() -> Array[String]:
+	var out: Array[String] = []
+	if net_client != null:
+		out.assign(net_client.crew)
+	else:
+		for q in players():
+			out.append(q.known_as())
+	out.erase(player.known_as())
+	return out
+
+## Locks the vehicle you are in or stand by, trailers and all, or unlocks it.
+func _toggle_lock(p: Player) -> String:
+	var friend := _player_looked_at(p)
+	if friend != null:
+		return lend(p, friend.known_as(), not Crew.allows(p.known_as(), friend.known_as()))
+	var aimed := p.aim_hit()
+	var piece := p._owner_of(aimed.collider) as LooseItem if not aimed.is_empty() else null
+	if piece != null and piece.claim == p.known_as() and piece.carrier == null and players().size() > 1:
+		return "that is yours - [F6] at a player lets them take your pieces"
+	var v := vehicle_at_hand(6.0, p)
+	if v == null:
+		return "stand by a vehicle to lock it [F6]"
+	v = v.lead()
+	# The host can always get at a truck: it is their world to put right.
+	var shut := Crew.may_use(p, v) if p != player else ""
+	if shut != "":
+		return shut
+	v.locked = not v.locked
+	v.locked_by = p.known_as() if v.locked else ""
+	Sfx.play(&"click", v.global_position)
+	return "%s the %s" % ["locked" if v.locked else "unlocked", v.display_name.to_lower()]
+
 ## Hitches the trailer behind the truck you are in (or stand by), or lets it
 ## go. Returns what happened.
 func _toggle_hitch(p: Player = null) -> String:
@@ -3369,6 +3469,9 @@ func _toggle_hitch(p: Player = null) -> String:
 			truck = near
 	if truck == null:
 		return "stand by a truck and a trailer to hitch them [T]"
+	var shut := Crew.may_use(p, truck)
+	if shut != "":
+		return shut
 	if not truck.has_hitch():
 		return "the %s has no hitch" % truck.display_name.to_lower()
 	# Trailers with hitches of their own make a train: the free trailer
@@ -3389,6 +3492,9 @@ func _toggle_hitch(p: Player = null) -> String:
 	var best: Hauler = _free_trailer_near(truck)
 	if best == null:
 		return "no trailer to hitch - they are sold at the Store"
+	shut = Crew.may_use(p, best)
+	if shut != "":
+		return shut
 	var err := truck.hitch(best)
 	return err if err != "" else "hitched the %s - [T] to let it go" % best.display_name.to_lower()
 
@@ -3403,6 +3509,13 @@ func _free_trailer_near(v: Hauler) -> Hauler:
 				best_d = d
 				best = other
 	return best
+
+## Somebody else holds the key to `v`: says so.
+func _barred(p: Player, v: Hauler) -> bool:
+	var shut := Crew.may_use(p, v)
+	if shut != "":
+		_tell(p, shut)
+	return shut != ""
 
 ## Into the driving seat of `v`.
 func drive(v: Hauler, p: Player = null) -> void:
@@ -3422,6 +3535,8 @@ func drive(v: Hauler, p: Player = null) -> void:
 		return
 	if v.is_trailer:
 		_tell(p, "a trailer has no seat - back a truck up to it and hitch it [T]")
+		return
+	if _barred(p, v):
 		return
 	if p == player:
 		hauler = v

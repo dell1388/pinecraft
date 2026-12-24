@@ -114,6 +114,10 @@ func mirror_spawn(item_id: StringName, xform: Transform3D, dims: Dictionary) -> 
 		item.freeze = true
 	return item
 
+## Whose doing it is, while a player cuts something up: what comes of it is
+## theirs (see Crew).
+var claimant: String = ""
+
 func spawn(item_id: StringName, xform: Transform3D, plot_id: int = 0,
 		impulse: Vector3 = Vector3.ZERO, dims: Dictionary = {},
 		owned: bool = false) -> LooseItem:
@@ -147,6 +151,7 @@ func spawn(item_id: StringName, xform: Transform3D, plot_id: int = 0,
 	item.collision_mask = Layers.MASK_LOOSE
 	item.configure(def, dims)
 	item.owned = owned
+	item.claim = claimant
 	item.plot_id = plot_id
 	item.spawn_index = _spawn_counter
 	_spawn_counter += 1
@@ -190,6 +195,7 @@ func split_item(item: LooseItem, t: float = 0.5) -> Array[LooseItem]:
 	var plot := item.plot_id
 	var id := item.item_id
 	var owned := item.owned
+	var claim := item.claim
 	var velocity := item.linear_velocity
 	# Branches still on it go with whichever piece they grow from. Their
 	# models are lifted off first so they outlive the piece being cut.
@@ -217,6 +223,7 @@ func split_item(item: LooseItem, t: float = 0.5) -> Array[LooseItem]:
 			Vector3.ZERO, halves[i], owned)
 		if piece == null:
 			continue
+		piece.claim = claim
 		for l: Dictionary in limbs:
 			var o: Vector3 = l.origin
 			if (o.y < cut_y) != (i == 0):

@@ -152,6 +152,7 @@ static func _crack_loose(item: LooseItem, k: float, manager: LooseItemManager) -
 	var dims := item.dims
 	var plot := item.plot_id
 	var owned := item.owned
+	var whose := item.claim
 	var velocity := item.linear_velocity
 	manager.despawn(item)
 	var half := Solid.keep_finish(dims, Solid.chunk(v * 0.5))
@@ -161,6 +162,7 @@ static func _crack_loose(item: LooseItem, k: float, manager: LooseItemManager) -
 			plot, velocity + at.basis.x.normalized() * s * 2.0 + Vector3.UP * 2.0, half.duplicate(true), owned)
 		if piece != null:
 			piece.owned = owned
+			piece.claim = whose
 
 # --- What it looks like ------------------------------------------------------------
 

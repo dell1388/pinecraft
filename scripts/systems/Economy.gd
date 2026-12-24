@@ -163,7 +163,7 @@ func _rebuild_prices() -> void:
 func price_multiplier(item_id: StringName) -> float:
 	if _cached_day != day:
 		_rebuild_prices()
-	return float(_price_cache.get(market_key(item_id), 1.0))
+	return float(_price_cache.get(market_key(item_id), 1.0)) * EventEffects.price(item_id)
 
 ## Price of one piece at today's rate. Variable items (wood, lumber, billets)
 ## are priced by volume, so milling a trunk into boards is worth exactly what
@@ -238,9 +238,22 @@ func market_rows() -> Array:
 	rows.sort_custom(func(a, b): return a.rate < b.rate)
 	return rows
 
+## Who brought in what: name -> dollars. It all goes in the one purse; this is
+## only so everybody gets the credit.
+var brought: Dictionary = {}
+
+## Whose pieces others may take: owner -> the names they have given permission.
+## Kept by the host (see Crew).
+var lent: Dictionary = {}
+
+func credit(who: String, amount: int) -> void:
+	if who != "" and amount > 0:
+		brought[who] = int(brought.get(who, 0)) + amount
+
 func to_dict() -> Dictionary:
 	return {"money": money, "day": day, "day_time": day_time,
-		"total_earned": total_earned, "items_sold": items_sold}
+		"total_earned": total_earned, "items_sold": items_sold, "brought": brought.duplicate(),
+		"lent": lent.duplicate(true)}
 
 ## A co-op guest told the shared purse and clock by the host: only what
 ## has actually changed is announced, so the new-day banner shows once a day.
@@ -252,6 +265,8 @@ func apply_remote(d: Dictionary) -> void:
 	day_time = float(d.get("day_time", day_time))
 	total_earned = int(d.get("total_earned", total_earned))
 	items_sold = int(d.get("items_sold", items_sold))
+	brought = (d.get("brought", brought) as Dictionary).duplicate()
+	lent = (d.get("lent", lent) as Dictionary).duplicate(true)
 	if money != old_money:
 		money_changed.emit(money, money - old_money)
 	if day != old_day:
@@ -268,6 +283,8 @@ func from_dict(d: Dictionary) -> void:
 	day_time = float(d.get("day_time", 0.0))
 	total_earned = int(d.get("total_earned", 0))
 	items_sold = int(d.get("items_sold", 0))
+	brought = (d.get("brought", {}) as Dictionary).duplicate()
+	lent = (d.get("lent", {}) as Dictionary).duplicate(true)
 	_cached_day = -1
 	money_changed.emit(money, 0)
 	day_changed.emit(day)

@@ -149,6 +149,8 @@ func on_guest_event(peer: int, ev: Dictionary) -> void:
 			world.call("return_to_base", p)
 		"build":
 			tell_peer(peer, _guest_build(ev))
+		"lend":
+			tell_peer(peer, String(world.call("lend", p, String(ev.get("who", "")).left(64), bool(ev.get("on", false)))))
 		"pad":
 			var pe: Variant = _nodes.get(int(ev.get("id", -1)), null)
 			if pe != null and String(pe[1]) == "b":
@@ -264,6 +266,19 @@ func _send_races() -> void:
 		_race_sent[peer] = [h, RaceBook.version]
 		_post(peer, entry)
 
+## The world events going on, to whoever has not heard how they stand.
+var _events_sent: Dictionary = {}
+func _send_events() -> void:
+	var events: WorldEvents = world.get("events")
+	if events == null:
+		return
+	var s := events.net_state()
+	var h := WorldEvents.net_signature(s)
+	for peer in _ready_peers:
+		if int(_events_sent.get(peer, 0)) != h:
+			_events_sent[peer] = h
+			_post(peer, {"t": "events", "s": s})
+
 func _post(peer: int, entry: Dictionary) -> void:
 	if not _mail.has(peer):
 		_mail[peer] = []
@@ -371,6 +386,8 @@ func _spawn_entry(id: int, thing: Variant, kind: String) -> Dictionary:
 			e.veh = String(v.vehicle_id)
 			e.x = _pose(v.global_transform)
 			e.paint = [v.paint.r, v.paint.g, v.paint.b]
+			if v.stranded:
+				e.stranded = true
 		"p":
 			var p := thing as Player
 			var peer := _peer_of(p)
@@ -391,7 +408,7 @@ func _state_of(thing: Variant, kind: String) -> Variant:
 	match kind:
 		"i":
 			var item := thing as LooseItem
-			return {"l": item.limbs_to_array()} if not item.limbs.is_empty() else {"l": []}
+			return {"l": item.limbs_to_array(), "c": item.claim}
 		"t":
 			return (thing as ChoppableTree).net_state()
 		"r":
@@ -415,7 +432,7 @@ func _state_of(thing: Variant, kind: String) -> Variant:
 		"v":
 			var v := thing as Hauler
 			var s := {"tub": v._tub_angle, "held": v.held, "ramps": v.ramp_pose,
-				"parts": v.part_levels, "trail": v.trail.to_net()}
+				"parts": v.part_levels, "trail": v.trail.to_net(), "lock": [v.locked, v.locked_by]}
 			if v.rig != null:
 				var r := v.rig
 				s.rig = {"j": r.joints.duplicate(), "op": r.operating, "out": r.outriggers_down, "cs": String(r.claw_state),
@@ -450,7 +467,10 @@ static func _pose(t: Transform3D) -> PackedFloat32Array:
 func _econ_entry() -> Dictionary:
 	var quests: Variant = world.get("quests")
 	var plot: Plot = world.get("plot")
-	return {"t": "econ", "e": Economy.to_dict(), "p": PlayerState.to_dict(), "land": plot.tier,
+	var crew: Array = []
+	for q: Player in world.call("players"):
+		crew.append(q.known_as())
+	return {"t": "econ", "crew": crew, "e": Economy.to_dict(), "p": PlayerState.to_dict(), "land": plot.tier,
 		"w": WorldBuilt.to_dict(), "j": JobBook.to_dict(),
 		"q": quests.call("to_dict") if quests != null else {}}
 
@@ -460,7 +480,7 @@ static func _econ_sig(econ: Dictionary) -> int:
 	var e: Dictionary = (econ.e as Dictionary).duplicate()
 	var clock := int(float(e.get("day_time", 0.0)) / 10.0)
 	e.erase("day_time")
-	return hash([e, econ.p, econ.q, econ.land, clock, econ.get("w", {}), econ.get("j", {})])
+	return hash([e, econ.p, econ.q, econ.land, clock, econ.get("w", {}), econ.get("j", {}), econ.get("crew", [])])
 
 ## The shared state as one guest sees it: their own tools and gear in place
 ## of the host's.
@@ -470,6 +490,8 @@ func _econ_for(peer: int, econ: Dictionary) -> Dictionary:
 		return econ
 	var out := econ.duplicate()
 	out["p"] = p.kit.over(econ.p)
+	# The name they go by here: a second Ann is "Ann 2".
+	out["me"] = p.known_as()
 	return out
 
 # --- Sending -------------------------------------------------------------------------------
@@ -534,6 +556,7 @@ func _physics_process(delta: float) -> void:
 				(_mail[peer] as Array).append(mine)
 	if check_state:
 		_send_races()
+		_send_events()
 	if _tick % VIEW_EVERY == 0:
 		for peer in _ready_peers:
 			var p := _guest(peer)

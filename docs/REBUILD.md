@@ -29,6 +29,11 @@ them, keep the numbers in `data/`, and expect them to change.
 - Alpine and snow: with no warm jacket you get cold and move slowly. **(owner)**
 - Hunger, and a grocery store. Not fed means 20% work speed. **(owner)** Read as
   "works at 20% of normal speed"; keep it one number in `balance.json`.
+- Meals mainly give bonuses, and hunger is about planning rather than constant
+  penalties. **(owner, 2026-12-24)** So the 20% now comes only with a quite empty
+  stomach (`empty_work`); below a quarter full you work at 70% (`hungry_work`),
+  and a full stomach lasts 40 minutes, not 30. One meal helps at a time, the last
+  one eaten: the numbers are `meal` in `data/food.json`. **(proposed)**
 - Shade, water and an oasis cool you; fires and indoors warm you. **(proposed)**
 - Hunger eventually kills you. **(owner)** After 10 minutes on an empty stomach
   (`starve_minutes`) you collapse and come round at base, half fed. Nothing is
@@ -47,6 +52,34 @@ them, keep the numbers in `data/`, and expect them to change.
 - First-person driving view. **(owner)** The chase view stays, on a key. **(proposed)**
 - With no upgrade fitted and off sand, snow and water, a truck must drive
   exactly as it did on `main` at 4dcebec, the baseline.
+
+## Bases, events and co-op (phase 7)
+
+- Reasons to build: storage, a garage, worker housing, thief defenses. **(owner)**
+  A garage keeps a truck from thieves and looks it over (its engine heats at 60%
+  of the pace for 20 driving minutes). A bunkhouse has two hands who put loose
+  pieces in your bins for $60 a day each. A watchdog covers 26 m, a lamp post 8 m.
+  Numbers under `base` in `balance.json`. `Bunkhouse.living(tree)` says how many
+  hands there are, for the workers of phase 4. **(proposed)**
+- A thief now also comes to a yard left alone, while the thief event is on. What
+  he takes lies at his camp, with a bounty for catching him. **(proposed)**
+- The best 8-10 events polished, the rest off but not deleted; each kept one has a
+  warning, a way to respond and a reward. **(owner)** The ten are forest fire,
+  blizzard, thunderstorm, rockslide, timber boom, settler camp, bridge collapse,
+  stranded driver, thief and ancient tree. `"on": false` in `events.json` rests
+  one; `warn` is its seconds of notice. **(proposed)**
+- Log ownership, truck locks and shared pay. **(owner)** One purse. A piece is to
+  the credit of whoever cut it or took it first, shown in the journal. A truck
+  locked with F6 is its owner's to drive, hitch, unload and winch with, until they
+  unlock it or leave; the host can open any. The host
+  checks it all (`scripts/net/Crew.gd`). **(proposed)**
+- Each log is owned by one person, and the owner can give other players
+  permission. **(owner)** It holds in the home yard and through bins and machines.
+  Permission is per player, for all of your pieces: F6 at them or the journal. While
+  the owner is not in the game, their pieces are free to take. **(proposed)**
+- Heavy jobs scale so one player is never stuck. **(owner)** Events ask 60% of a
+  full crew's work from one player, rising to all of it at four (`solo_share`,
+  `full_crew`); the ancient tree is smaller to match. **(proposed)**
 
 ## Items
 

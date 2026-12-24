@@ -87,6 +87,9 @@ var _hotbar_name: Label
 
 var _refresh: float = 0.0
 var _orders_sig: String = ""
+var _events_card: PanelContainer
+var _events_box: VBoxContainer
+var _events_sig: String = ""
 ## Sales and money moves arrive an item at a time - a yard of fifty logs is
 ## fifty signals in one frame - so they are summed and shown once per frame.
 var _sold_count: int = 0
@@ -321,6 +324,15 @@ func _build_orders() -> void:
 	_orders_box = UIKit.vbox(9)
 	col.add_child(_orders_box)
 	right.add_child(_orders_card)
+
+	_events_card = UIKit.panel("Card")
+	var ecol := UIKit.vbox(8)
+	_events_card.add_child(ecol)
+	ecol.add_child(UIKit.label("GOING ON NOW", "Subheader", 14))
+	_events_box = UIKit.vbox(9)
+	ecol.add_child(_events_box)
+	_events_card.visible = false
+	right.add_child(_events_card)
 
 	_tutorial_card = UIKit.panel("Card")
 	var tcol := UIKit.vbox(6)
@@ -755,6 +767,7 @@ func _process(delta: float) -> void:
 	_refresh = 0.1
 	_update_status()
 	_update_orders()
+	_update_events()
 	_update_hints(building, driving)
 	_build_panel.visible = building
 	# The build bar takes the bottom of the screen; the messages step up over it.
@@ -826,6 +839,36 @@ func _update_status() -> void:
 	_rack_bar.value = used / cap
 	UIKit.tint_bar(_rack_bar, UITheme.BAD if used / cap > 0.95 else UITheme.INFO)
 	_tools.text = "%s   ·   %s" % [PlayerState.label(&"carry"), PlayerState.label(&"boots")]
+
+## What is going on out in the world: its name, how long it has left, and how
+## far along it is where there is something to do.
+func _update_events() -> void:
+	var events: WorldEvents = world.get("events") if world != null else null
+	var sig := events.signature() if events != null else ""
+	if sig == _events_sig:
+		return
+	_events_sig = sig
+	for child in _events_box.get_children():
+		child.queue_free()
+	_events_card.visible = events != null and not events.active.is_empty()
+	if not _events_card.visible:
+		return
+	for e in events.active:
+		var scene: EventScene = events.scenes.get(int(e.n), null)
+		if scene == null:
+			continue
+		var col := UIKit.vbox(3)
+		var top := UIKit.hbox(6)
+		var t := UIKit.label(scene.title(), "", 16, events.color_of(e))
+		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		t.clip_text = true
+		top.add_child(t)
+		top.add_child(UIKit.label(UIKit.clock(float(e.get("soon", e.left))), "Small"))
+		col.add_child(top)
+		if scene.share() >= 0.0:
+			col.add_child(UIKit.bar(scene.share(), events.color_of(e), 5))
+		_events_box.add_child(col)
+	_ignore_mouse(_events_box)
 
 func _update_orders() -> void:
 	if quests == null:

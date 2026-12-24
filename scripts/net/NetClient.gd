@@ -15,6 +15,8 @@ var _nodes: Dictionary = {}            ## id -> node (or plot record node)
 var _kinds: Dictionary = {}            ## id -> kind
 var _goal: Dictionary = {}             ## id -> Transform3D the host last said
 var _me: int = -1
+## The names of everybody in the game, this player included.
+var crew: Array = []
 var _acc: float = 0.0
 var _last_tick: int = -1
 var _wheels: Dictionary = {}           ## wheel pose id -> RigidBody3D
@@ -151,6 +153,10 @@ func on_batch(batch: Array) -> void:
 				if e.has("land") and plot != null and plot.tier != int(e.land):
 					plot._apply_expansion(int(e.land))
 				Economy.apply_remote(e.e)
+				crew = e.get("crew", crew)
+				var you: Player = world.get("player")
+				if e.has("me") and you != null:
+					you.called = String(e.me)
 				PlayerState.from_dict(e.p)
 				if hash(e.get("w", {})) != hash(WorldBuilt.sites):
 					WorldBuilt.from_dict(e.get("w", {}))
@@ -175,6 +181,10 @@ func on_batch(batch: Array) -> void:
 					RaceBook.from_dict({"times": e.times})
 				if races != null:
 					races.apply(e.s, func(id: int) -> Variant: return _nodes.get(id, null))
+			"events":
+				var events: WorldEvents = world.get("events")
+				if events != null:
+					events.apply(e.s)
 			"ghost":
 				var on: Races = world.get("races")
 				if on != null and on.track(String(e.on)) != null:
@@ -334,6 +344,7 @@ func _spawn(e: Dictionary) -> void:
 			v.setup(world.get("manager"), 0, StringName(e.veh))
 			if e.has("paint"):
 				v.paint_override = Color(float(e.paint[0]), float(e.paint[1]), float(e.paint[2]))
+			v.stranded = bool(e.get("stranded", false))
 			v.terrain = world.get("terrain")
 			_mirror.add_child(v)
 			_solid_picture(v)
@@ -458,6 +469,7 @@ func _state(id: int, s: Variant) -> void:
 			Sfx.play(&"clink", (node as Node3D).global_position)
 		"i":
 			var item := node as LooseItem
+			item.claim = String(s.get("c", ""))
 			var want: Array = s.get("l", [])
 			if want.size() != item.limbs.size() or item.limbs_to_array() != want:
 				item.clear_limbs()
@@ -577,6 +589,9 @@ func _vehicle_state(v: Hauler, s: Dictionary) -> void:
 		if r.planted() != was:
 			r._apply_plant()
 		r._draw()
+	if s.has("lock"):
+		v.locked = bool(s.lock[0])
+		v.locked_by = String(s.lock[1])
 	if s.has("ld") and v.loader != null:
 		var l := v.loader
 		if not here:

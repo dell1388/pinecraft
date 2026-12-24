@@ -304,6 +304,7 @@ func _return_offcut(item: LooseItem, offcut: float) -> void:
 	var back := manager.spawn(item.item_id, Transform3D(Basis(), spot), plot_id,
 		Vector3.UP * 0.4, scaled, item.owned)
 	if back != null:
+		back.claim = item.claim
 		back.owned = true
 
 ## Material dropped against the shape is taken, so a belt or an armful both work.

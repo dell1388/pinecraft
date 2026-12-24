@@ -100,6 +100,7 @@ func accept_item(item: LooseItem) -> bool:
 	var id := item.item_id
 	var where := item.global_transform
 	var plot := item.plot_id
+	var whose := item.claim
 	manager.despawn(item)
 	if left > 0.002:
 		# Cut to fit: what is left over is still the player's.
@@ -108,7 +109,9 @@ func accept_item(item: LooseItem) -> bool:
 			back = Solid.cylinder(float(dims.r0), float(dims.r1), float(dims.length) * left / volume)
 		if not piles.is_empty():
 			where.origin = _nearest_pile(where.origin) + Vector3(PILE + 1.0, 1.0, 0)
-		manager.spawn(id, where, plot, Vector3.ZERO, back, true)
+		var rest := manager.spawn(id, where, plot, Vector3.ZERO, back, true)
+		if rest != null:
+			rest.claim = whose
 	WorldBuilt.add(place, id, taken * per)
 	return true
 
