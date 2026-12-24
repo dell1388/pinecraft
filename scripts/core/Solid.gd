@@ -56,10 +56,27 @@ static func with_finish(d: Dictionary, f: StringName) -> Dictionary:
 
 ## Carries `from`'s finishes onto `to` (a cut half, a milled plank).
 static func keep_finish(from: Dictionary, to: Dictionary) -> Dictionary:
+	keep_marks(from, to)
 	if finishes(from).is_empty():
 		return to
 	to["finish"] = finishes(from).duplicate()
 	return to
+
+## What stays with a piece whatever is done to it: that it was bought over a
+## counter (it cannot be sold on at a profit, nor fill an order), and how
+## badly a gemstone is cracked (0 to 1 of its value).
+static func keep_marks(from: Dictionary, to: Dictionary) -> Dictionary:
+	if bool(from.get("bought", false)):
+		to["bought"] = true
+	if cracked(from) > 0.0:
+		to["cracked"] = cracked(from)
+	return to
+
+static func bought(d: Dictionary) -> bool:
+	return bool(d.get("bought", false))
+
+static func cracked(d: Dictionary) -> float:
+	return clampf(float(d.get("cracked", 0.0)), 0.0, 1.0)
 
 ## The price multiplier the finishes add up to. `table` is the material's own
 ## finish bonuses, where it has them; anything it does not name uses the default.
@@ -72,6 +89,8 @@ static func quality(d: Dictionary, table: Dictionary = {}) -> float:
 
 static func finish_prefix(d: Dictionary) -> String:
 	var words: Array[String] = []
+	if cracked(d) > 0.005:
+		words.append("Cracked (-%d%%)" % maxi(1, int(round(cracked(d) * 100.0))))
 	for f in finishes(d):
 		words.append(String(FINISH_NAME.get(StringName(f), "")))
 	return " ".join(words)
@@ -153,7 +172,7 @@ static func to_dict(d: Dictionary) -> Dictionary:
 		out = {"shape": "box", "size": [s.x, s.y, s.z]}
 	if not finishes(d).is_empty():
 		out["finish"] = finishes(d).map(func(f): return String(f))
-	return out
+	return keep_marks(d, out)
 
 static func from_dict(d: Dictionary) -> Dictionary:
 	var out := {}
@@ -164,4 +183,4 @@ static func from_dict(d: Dictionary) -> Dictionary:
 		out = box(Vector3(s[0], s[1], s[2]))
 	if d.has("finish"):
 		out["finish"] = (d["finish"] as Array).map(func(f): return StringName(f))
-	return out
+	return keep_marks(d, out)

@@ -13,11 +13,12 @@ signal finished(job: Dictionary)
 const CRATE := &"supply_crate"
 static var OFFERS: int = int(Balance.num("commissions.offers", 4))
 static var MOST_TAKEN: int = int(Balance.num("commissions.most_taken", 3))
-static var BASE_PAY: float = Balance.num("commissions.base_pay", 500.0)
-static var PER_METRE: float = Balance.num("commissions.pay_per_metre", 0.7)
-static var PER_PIECE: float = Balance.num("commissions.pay_per_road_piece", 110.0)
-static var PER_CRATE: float = Balance.num("commissions.pay_per_crate", 90.0)
-static var PER_M3: float = Balance.num("commissions.pay_per_m3", 260.0)
+static var BASE_PAY: float = Balance.num("commissions.base_pay", 80.0)
+static var PER_METRE: float = Balance.num("commissions.pay_per_metre", 0.1)
+static var PER_PIECE: float = Balance.num("commissions.pay_per_road_piece", 14.0)
+static var PER_CRATE: float = Balance.num("commissions.pay_per_crate", 18.0)
+static var PER_M3: float = Balance.num("commissions.pay_per_m3", 45.0)
+static var SIZE_PAY: float = Balance.num("commissions.size_pay", 0.8)
 static var RANK_BONUS: float = Balance.num("commissions.rank_bonus", 0.08)
 static var NEAREST: float = Balance.num("commissions.nearest_metres", 160.0)
 ## Across and along the road, how far a piece has to be from the middle of the
@@ -252,7 +253,7 @@ func make(kind: String, size: int) -> Dictionary:
 	if not (j.from as Array).is_empty():
 		var from := JobBook.point(j.from)
 		far = home.distance_to(from) + from.distance_to(to)
-	j.pay = int(round((BASE_PAY + PER_METRE * far + work) * (1.0 + RANK_BONUS * float(JobBook.rank())) / 50.0) * 50.0)
+	j.pay = int(round((BASE_PAY + PER_METRE * far + work) * (1.0 + SIZE_PAY * float(size)) * (1.0 + RANK_BONUS * float(JobBook.rank())) / 10.0) * 10.0)
 	JobBook.next_id += 1
 	return j
 

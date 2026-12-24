@@ -3004,3 +3004,30 @@ func shot_base() -> void:
 	await snap("kennel")
 	await look(o + Vector3(-9, 7, 14), o + Vector3(0, 0, -3))
 	await snap("yard")
+
+## The starter truck, the pump by the yard gate, and the money pages.
+func shot_economy() -> void:
+	args["hud"] = "1"
+	print("saved game: loaded=%s money=%d old_money=%s old_prices=%s pads=%d offers=%d" % [world.loaded_game, Economy.money, Economy.old_money,
+		SaveSystem.from_old_prices, world.plot.pads().size(), world.quests.offers.size()])
+	var p := world.player
+	for pad in world.plot.pads():
+		if pad.has_vehicle():
+			var t := pad.vehicle as Hauler
+			print("saved truck: %s fuel %.2f bill %d at %s, plot %s" % [t.vehicle_id, t.upkeep.fuel, t.upkeep.bill(), t.global_position, world.plot.global_position])
+			await look(t.global_position + Vector3(6, 3.5, 7), t.global_position)
+			await snap("starter")
+			break
+	var pump := world.depot.get_node("Pump") as Node3D
+	var out := (pump.global_position - world.depot.global_position) * Vector3(1, 0, 1)
+	p.global_position = pump.global_position + out.normalized() * 3.0 + Vector3.UP
+	await look(pump.global_position + out.normalized() * 7.0 + Vector3.UP * 2.6, pump.global_position + Vector3.UP)
+	await snap("pump")
+	for i in mini(2, world.quests.offers.size()):
+		world.quests.take(int(world.quests.offers[0].id), p.known_as())
+	world.hud.open_journal("Orders")
+	await _frames(20)
+	await snap("orders")
+	world.hud.open_journal("Market")
+	await _frames(20)
+	await snap("market")

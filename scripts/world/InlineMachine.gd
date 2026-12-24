@@ -784,6 +784,9 @@ func work(entry: Dictionary) -> Array[Dictionary]:
 	if machine_def.mode != MachineDef.MODE_CRUSH and not tier_fits(entry.id):
 		too_hard = GameData.item_name(entry.id)
 		return out
+	if too_heavy_for(entry.id, entry.dims):
+		too_heavy = "%s of %.0f kg" % [GameData.item_name(entry.id), GameData.item(entry.id).gem_kg(entry.dims)]
+		return out
 	var def_in := GameData.item(entry.id)
 	var category: StringName = def_in.category if def_in != null else &""
 	var dims: Dictionary = entry.dims
@@ -980,7 +983,23 @@ func _shape_output(entry: Dictionary) -> Array[Dictionary]:
 	out.append_array(leftover)
 	return out
 
+## The heaviest gemstone each tier of cutter and polisher works, kg.
+static func gem_limit(tier: int) -> float:
+	var steps: Array = (GameData.money.get("gems", {}) as Dictionary).get("machine_kg", [50.0, 150.0, 500.0])
+	return float(steps[clampi(tier - 1, 0, steps.size() - 1)])
+
+func works_gems() -> bool:
+	return machine_def != null and machine_def.mode != MachineDef.MODE_CRUSH and machine_def.accepts_category(&"gem")
+
+func too_heavy_for(id: StringName, dims: Dictionary) -> bool:
+	var d := GameData.item(id)
+	return works_gems() and d != null and d.is_gem() and d.gem_kg(dims) > gem_limit(level) + 0.5
+
+## The last stone that went through untouched for being too big, to say so.
+var too_heavy: String = ""
+
 func _change(entry: Dictionary, id: StringName, dims: Dictionary) -> void:
+	Solid.keep_marks(entry.dims, dims)
 	entry.id = id
 	entry.dims = dims
 	entry.changed = true
@@ -1000,6 +1019,10 @@ func status_line() -> String:
 		"running" if running else "stopped", total_processed, "stop" if running else "start"]
 	if too_hard != "":
 		line += "\n%s passed through untouched - it needs a higher tier" % too_hard
+	if works_gems():
+		line += "\ntakes stones up to %.0f kg" % gem_limit(level)
+		if too_heavy != "":
+			line += "  -  %s went through untouched: split it, or get a bigger one" % too_heavy
 	if not config_fields().is_empty():
 		line += "\n%s  [R] set sizes" % output_label()
 	return line

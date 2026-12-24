@@ -47,7 +47,7 @@ func ready_to_open() -> bool:
 
 func reward() -> int:
 	_rng.seed = hash("%s:%d" % [cache_name, Economy.day])
-	return int(round(float(base_reward) * _rng.randf_range(0.8, 1.25)))
+	return int(round(float(base_reward) * Balance.num("other.cache_share", 0.25) * _rng.randf_range(0.8, 1.25)))
 
 func interact_prompt() -> String:
 	if ready_to_open():

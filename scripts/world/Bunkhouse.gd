@@ -6,7 +6,7 @@ extends StaticBody3D
 ## [E] sends them off or takes them on again.
 
 static var HANDS: int = int(Balance.num("base.bunkhouse_hands", 2.0))
-static var WAGE: float = Balance.num("base.hand_wage", 60.0)
+static var WAGE: float = Balance.num("other.hand_wage", 25.0)
 static var LIFTS: float = Balance.num("base.hand_lifts", 60.0)
 const PAY_EVERY := 60.0
 const REACH := 1.1

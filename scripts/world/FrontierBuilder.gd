@@ -42,7 +42,7 @@ static var PLANKS_M3: float = Balance.num("frontier.bridge_planks_m3", 5.0)
 static var LOGS_M3: float = Balance.num("frontier.log_bridge_m3", 8.0)
 static var DAM_M3: float = Balance.num("frontier.dam_m3", 6.0)
 static var SHAFT_M3: float = Balance.num("frontier.shaft_props_m3", 2.0)
-static var CACHE_SHARE: float = Balance.num("frontier.cache_reward_share", 0.7)
+static var CACHE_SHARE: float = Balance.num("other.frontier_cache_share", 0.7)
 
 ## The same tables for the map being played.
 static func places() -> Dictionary:

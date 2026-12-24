@@ -53,6 +53,17 @@ them, keep the numbers in `data/`, and expect them to change.
 - With no upgrade fitted and off sand, snow and water, a truck must drive
   exactly as it did on `main` at 4dcebec, the baseline.
 
+## The economy (phase 1)
+
+All money is in `data/economy.json`; how it plays is in `docs/GUIDE.md`, *Money*.
+Trip earnings aimed at: $100, $400, $1,500, $6,000, $15,000. Rules to keep:
+
+- A price grows with size only up to a cap, for every material.
+- Bonuses are added together and stop at 60%.
+- Nothing bought can be sold for more than it cost.
+- The host decides money, orders and wear; a guest only asks.
+- Town reputation as a price of big unlocks comes with phase 4.
+
 ## Bases, events and co-op (phase 7)
 
 - Reasons to build: storage, a garage, worker housing, thief defenses. **(owner)**

@@ -98,15 +98,14 @@ func _signature() -> String:
 		"Orders":
 			var sig := ""
 			if quests != null:
-				for q in quests.active:
-					sig += "%s:%.3f;" % [q.id, float(q.delivered)]
+				sig = "v%d;" % quests.version
 			if tutorial != null:
 				sig += "t%d" % tutorial.done_count()
 			return sig + str(Economy.brought) + str(Economy.lent) + str(_others())
 		"Jobs":
 			return "j%d" % JobBook.version
 		"Market":
-			return "day%d" % Economy.day
+			return "day%d%s%s" % [Economy.day, Economy.old_money, Economy.to_dict().glut]
 		"Upgrades":
 			var sig := "m%d;" % Economy.money
 			for track in GameData.upgrade_tracks:
@@ -118,8 +117,9 @@ func _signature() -> String:
 	return TABS[_tab]
 
 func _market_note() -> String:
-	return "Day %d  ·  the market moves once a week, next in %s. Everything is priced by volume. The guide below shows what a cubic metre of each raw material is worth at each step of its processing - most gain, some do not. A material's price moves as one: logs, sanded wood and lumber of it all share the week's rise or fall. Cheap materials swing a lot; the dear ones hardly move." % [
-		Economy.day, UIKit.clock(Economy.seconds_left_this_week())]
+	return "Day %d  ·  the market moves once a week, next in %s. All but gems are priced by volume. The guide below shows what a cubic metre of each raw material is worth at each step of its processing - most gain, some do not. A material's price moves as one: logs, sanded wood and lumber of it all share the week's rise or fall. Every full load you sell takes %d%% off that material's price, down to half, and it is back in about %d minutes - so sell a bit of everything. Gemstones go by weight, polished or cut alike: +%d%% at %d kg, and no more past that." % [
+		Economy.day, UIKit.clock(Economy.seconds_left_this_week()), int(round(Economy.GLUT * 100.0)), int(round(Economy.GLUT_SECONDS / 60.0)),
+		int(round(ItemDef.GEM_BONUS * 100.0)), int(ItemDef.GEM_BONUS_KG)]
 
 func _rebuild() -> void:
 	_built_sig = _signature()
@@ -268,12 +268,19 @@ func _section(text: String) -> void:
 	_body.add_child(UIKit.label(text.to_upper(), "Subheader"))
 
 func _orders() -> void:
-	_note("Orders are bought at the Sell Yard. Deliver the material and the bonus is paid on top of the sale price.")
-	if quests == null or quests.active.is_empty():
-		_note("No orders right now.")
-	else:
-		for quest in quests.active:
-			_body.add_child(_order_row(quest))
+	_note("Every day the towns put up a few orders. Take one on, sell what it asks for to any buyer, and when it is full its bonus is paid on top of the sale. Extra pay stops at %d%%, a trader's premium and all, and goods out of a shop do not count." % int(round(QuestLog.CAP * 100.0)))
+	if quests != null:
+		var mine := quests.of(_me())
+		_section("Taken on  %d / %d" % [mine.size(), quests.most_active()])
+		if mine.is_empty():
+			_note("Nothing yet - take one below.")
+		for quest in mine:
+			_body.add_child(_order_row(quest, true))
+		_section("Wanted")
+		if quests.offers.is_empty():
+			_note("Nothing wanted just now. New orders come with the morning.")
+		for quest in quests.offers:
+			_body.add_child(_order_row(quest, false))
 	if tutorial != null and Settings.flag(&"show_tutorial"):
 		_section("Getting started  %d / %d" % [tutorial.done_count(), tutorial.steps.size()])
 		for step in tutorial.steps:
@@ -287,7 +294,23 @@ func _orders() -> void:
 				UITheme.MUTED if is_done else UITheme.INK))
 			_body.add_child(row)
 
-static func _order_row(quest: Dictionary) -> Control:
+func _me() -> String:
+	var here: Variant = world.get("player") if world != null else null
+	return (here as Player).known_as() if here is Player else Net.player_name
+
+## A guest asks the host; the host's own player just does it.
+func _ask_order(what: String, id: int) -> void:
+	var client: Variant = world.get("net_client") if world != null else null
+	if Net.is_client() and client != null:
+		(client as NetClient).send_event({"t": "order", "do": what, "id": id})
+		return
+	var said := quests.take(id, _me()) if what == "take" else quests.drop(id, _me())
+	var hud: Variant = world.get("hud") if world != null else null
+	if hud is GameHUD:
+		(hud as GameHUD).log_message(said)
+	_rebuild()
+
+func _order_row(quest: Dictionary, on: bool) -> Control:
 	var shell := UIKit.panel("Row")
 	var col := UIKit.vbox(5)
 	shell.add_child(col)
@@ -296,14 +319,22 @@ static func _order_row(quest: Dictionary) -> Control:
 	title.add_theme_font_override("font", UITheme.font(600))
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(title)
-	top.add_child(UIKit.label("+" + UIKit.money(int(quest.reward)), "", 18, UITheme.GOOD))
+	top.add_child(UIKit.label("+%d%%  ·  about %s" % [int(round(float(quest.bonus) * 100.0)), UIKit.money(QuestLog.worth(quest))], "", 18, UITheme.GOOD))
 	col.add_child(top)
-	var want: String = GameData.item_name(quest.item) if quest.item != &"" \
-		else String(quest.category).capitalize()
+	var want := QuestLog.wanted_label(quest)
 	var got := float(quest.delivered)
 	var need := maxf(0.001, float(quest.volume))
-	col.add_child(UIKit.bar(got / need, UITheme.ACCENT, 7))
-	col.add_child(UIKit.label("%.2f of %.2f m³ %s delivered" % [got, need, want], "Small"))
+	if on:
+		col.add_child(UIKit.bar(got / need, UITheme.ACCENT, 7))
+	var foot := UIKit.hbox(8)
+	var what := UIKit.label("%.2f of %.2f m³ sold  ·  %s" % [got, need, want] if on else "%.1f m³  ·  %s" % [need, want], "Small")
+	what.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	foot.add_child(what)
+	var id := int(quest.id)
+	var b := UIKit.button("Give up" if on else "Take it", func() -> void: _ask_order("drop" if on else "take", id), "Ghost" if on else "")
+	b.focus_mode = Control.FOCUS_NONE
+	foot.add_child(b)
+	col.add_child(foot)
 	return shell
 
 ## Work wanted out on the map: what is on, what is going, and your name.
@@ -369,7 +400,25 @@ func _ask_job(what: String, id: int) -> void:
 		(world.get("hud") as GameHUD).log_message(said)
 		_rebuild()
 
+## A purse from before the prices changed: the player says what becomes of it.
+func _old_money() -> void:
+	if not Economy.old_money or Net.is_client():
+		return
+	var fair := Economy.at_new_prices(Economy.money)
+	_section("Money from the old prices")
+	_note("This game's %s was made when things sold for far more. Keep it, or bring it down to what it would come to now: %s. The save as it was is kept in saves/before_new_prices either way." % [
+		UIKit.money(Economy.money), UIKit.money(fair)])
+	var row := UIKit.hbox(10)
+	for pair: Array in [["Bring it down to %s" % UIKit.money(fair), Economy.rebalance], ["Keep it all", Economy.keep_old_money]]:
+		var b := UIKit.button(pair[0], func() -> void:
+			(pair[1] as Callable).call()
+			_rebuild(), "Ghost")
+		b.focus_mode = Control.FOCUS_NONE
+		row.add_child(b)
+	_body.add_child(row)
+
 func _market() -> void:
+	_old_money()
 	_note(_market_note())
 	_clock_label = _body.get_child(_body.get_child_count() - 1) as Label
 	_price_guide()

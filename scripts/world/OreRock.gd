@@ -29,6 +29,10 @@ const MAX_EMBED := 0.95
 const SHAPE_FILL := 2.36
 ## Below this there is no chunk left to work; the remainder comes free whole.
 const MIN_CHUNK := 0.06
+## Gemstones come much smaller: they are dear by the kilogram.
+const MIN_GEM := 0.008
+func min_chunk() -> float:
+	return MIN_GEM if _is_gem() else MIN_CHUNK
 ## Crack depth opened per kilogram of hammer head, before the chunk's size is
 ## taken into account. A heavier head cracks deeper, a bigger chunk cracks slower.
 static var CRACK_GAIN: float = Balance.num("cutting.crack_gain", 0.05)
@@ -64,7 +68,7 @@ func seed_form(value: int) -> void:
 ## Sets the chunk's size by the ore in it. The visible rock follows from this,
 ## never the other way round.
 func set_volume(value: float) -> void:
-	volume = maxf(MIN_CHUNK, value)
+	volume = maxf(min_chunk(), value)
 	if is_inside_tree():
 		_rebuild()
 
@@ -138,7 +142,7 @@ func _fracture(index: int) -> String:
 	volume -= piece
 	# What is left sits deeper in its hole than what came off it.
 	embed = clampf(embed + 0.06, 0.0, MAX_EMBED)
-	if volume <= MIN_CHUNK:
+	if volume <= min_chunk():
 		var last := volume
 		_drop_ore(last, Vector3.UP * 1.0)
 		_consume()

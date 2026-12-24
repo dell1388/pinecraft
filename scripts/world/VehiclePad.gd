@@ -110,6 +110,8 @@ func spawn() -> Node3D:
 	target.add_child(truck)
 	truck.larder = _food
 	_food = {}
+	# As worn as the last one was: a new one off the pad is not a free repair.
+	truck.upkeep.from_net(worn)
 	if truck.loader != null:
 		truck.loader.set_attachment(attachment)
 	# The middle of the whole vehicle over the middle of the pad: a trailer's
@@ -125,6 +127,8 @@ func spawn() -> Node3D:
 	return truck
 
 var _food: Dictionary = {}
+## The upkeep of the vehicle last put away: [fuel, tires, body].
+var worn: Variant = null
 
 ## Takes the current vehicle away, wherever it is. Its load is real, so it
 ## stays where it was and drops to the ground.
@@ -145,6 +149,7 @@ func recall() -> bool:
 	# Food kept in it goes into the next one.
 	if vehicle is Hauler:
 		_food = (vehicle as Hauler).larder
+		worn = (vehicle as Hauler).upkeep.to_save()
 	vehicle.queue_free()
 	vehicle = null
 	return true
@@ -236,13 +241,17 @@ func to_dict() -> Dictionary:
 		"paint": [paint.r, paint.g, paint.b, paint.a], "fitted": fit, "off": off}
 	if has_vehicle() and vehicle.has_method("to_dict"):
 		d["vehicle"] = vehicle.call("to_dict")
-	elif not _food.is_empty():
-		d["food"] = Vitals.food_to_dict(_food)
+	else:
+		if not _food.is_empty():
+			d["food"] = Vitals.food_to_dict(_food)
+		if worn is Array:
+			d["worn"] = worn
 	return d
 
 func from_dict(d: Dictionary) -> void:
 	attachment = StringName(String(d.get("attachment", "bucket")))
 	_food = Vitals.food_from_dict(d.get("food", {}))
+	worn = d.get("worn")
 	var c: Array = d.get("paint", [0, 0, 0, 0])
 	paint = Color(float(c[0]), float(c[1]), float(c[2]), float(c[3]))
 	fitted.clear()

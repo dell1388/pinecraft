@@ -29,6 +29,29 @@ extends Resource
 ## set from the materials table at load. Anything missing uses Solid's default.
 @export var finish_value: Dictionary = {}
 
+## A gemstone: dollars a kilogram, processed. 0 for everything else.
+@export var gem_per_kg: float = 0.0
+
+## Gemstones are priced by weight (see "gems" in economy.json).
+static var RAW_GEM: float = Balance.num("gems.raw_share", 0.5)
+static var GEM_BONUS: float = Balance.num("gems.size_bonus", 0.5)
+static var GEM_BONUS_KG: float = Balance.num("gems.full_bonus_kg", 100.0)
+static var GEM_MAX_KG: float = Balance.num("gems.max_kg", 500.0)
+static var GEM_WHOLE_KG: float = Balance.num("gems.whole_kg", 50.0)
+## What something bought over a counter sells for again, of its plain price.
+static var BOUGHT_RESALE: float = Balance.num("economy.bought_resale", 0.5)
+
+func is_gem() -> bool:
+	return category == &"gem" or category == &"jewel"
+
+## What a stone weighs, unrounded.
+func gem_kg(dims: Dictionary) -> float:
+	return density * Solid.volume(dims)
+
+## Too big a stone to be sold or worked: it has to be split first.
+func too_big(dims: Dictionary) -> bool:
+	return is_gem() and gem_kg(dims) > GEM_MAX_KG + 0.5
+
 ## Defaults used when a spawn does not specify dimensions.
 @export var default_size: Vector3 = Vector3(0.3, 0.3, 0.3)
 @export var radius: float = 0.18
@@ -53,6 +76,11 @@ func mass_of(dims: Dictionary) -> float:
 func base_value_of(dims: Dictionary) -> float:
 	if fixed_value > 0:
 		return float(fixed_value)
+	if is_gem():
+		# Weight x dollars a kilo, half of it if it has not been polished or
+		# cut. The size bonus (Economy.size_bonus) goes on top.
+		var done := category == &"jewel" or Solid.has_finish(dims, &"polished")
+		return minf(gem_kg(dims), GEM_MAX_KG) * gem_per_kg * (1.0 if done else RAW_GEM) * (1.0 - Solid.cracked(dims))
 	return value_per_m3 * Solid.volume(dims) * Solid.quality(dims, finish_value)
 
 static func from_dict(d: Dictionary) -> ItemDef:

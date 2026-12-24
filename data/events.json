@@ -21,7 +21,6 @@
    "count": 14,
    "warn": 60,
    "warning": "Smoke over the trees. A grove is about to go up: bring something cold to eat, or an axe for what is left.",
-   "reward": 900,
    "beats": 4
   },
   {
@@ -68,7 +67,6 @@
     "dim": 0.45,
     "fall": "snow"
    },
-   "reward": 900,
    "warn": 75,
    "warning": "Heavy snow is on its way to the mountain roads. Get off them, or eat something hot and fit chains."
   },
@@ -227,7 +225,6 @@
    "steep": 1,
    "spots": 1,
    "near": 160,
-   "reward": 700,
    "warn": 60,
    "warning": "Stones are trickling down over a road. Go round, or bring a hammer."
   },
@@ -247,7 +244,6 @@
    "spots": 1,
    "near": 160,
    "need": 1.2,
-   "reward": 900,
    "on": false
   },
   {
@@ -267,7 +263,6 @@
    ],
    "spots": 5,
    "near": 120,
-   "reward": 1200,
    "zone": {
     "fog": [
      60,
@@ -446,7 +441,6 @@
    },
    "need": 3.0,
    "pay": 1.6,
-   "reward": 2500,
    "on": false
   },
   {
@@ -462,7 +456,6 @@
    "pick": "lumber",
    "need": 8.0,
    "pay": 1.8,
-   "reward": 3000,
    "on": false
   },
   {
@@ -493,7 +486,6 @@
    },
    "unit": "pieces",
    "need": 4,
-   "reward": 1800,
    "toll": 4,
    "on": false
   },
@@ -512,7 +504,6 @@
    },
    "unit": "pieces",
    "need": 4,
-   "reward": 1500,
    "shop": {
     "food": 3.0
    },
@@ -553,7 +544,6 @@
    ],
    "need": 2.0,
    "pay": 1.2,
-   "reward": 4000,
    "keeps": 1,
    "warn": 60,
    "warning": "Wagons have been seen looking for a place to stop. They will want stone, then boards."
@@ -567,7 +557,6 @@
    "seconds": 2700,
    "weight": 0.7,
    "need": 4.0,
-   "reward": 3500,
    "warn": 90,
    "warning": "A bridge is creaking badly. Get across now, or start sawing planks."
   },
@@ -590,7 +579,6 @@
    "radius": 24,
    "count": 14,
    "every": 38,
-   "reward": 2000,
    "on": false
   },
   {
@@ -602,8 +590,7 @@
    "seconds": 1500,
    "weight": 1.0,
    "near": 160,
-   "far": 900,
-   "reward": 1600
+   "far": 900
   },
   {
    "id": "lost_hiker",
@@ -621,7 +608,6 @@
    ],
    "near": 220,
    "far": 1000,
-   "reward": 1200,
    "on": false
   },
   {
@@ -638,7 +624,6 @@
    "need": 1,
    "unit": "pieces",
    "pay": 5.0,
-   "reward": 1500,
    "on": false
   },
   {
@@ -650,7 +635,6 @@
    "seconds": 360,
    "weight": 1.0,
    "most": 24,
-   "reward": 1800,
    "on": false
   },
   {
@@ -682,11 +666,6 @@
    "radius": 30,
    "need": 3.0,
    "limit": 420,
-   "prizes": [
-    4000,
-    1800,
-    700
-   ],
    "on": false
   },
   {
@@ -697,7 +676,6 @@
    "text": "{town} is open today. Finish a race there to win the purse.",
    "seconds": 1500,
    "weight": 1.0,
-   "reward": 5000,
    "on": false
   },
   {
@@ -711,8 +689,7 @@
    "every": 40,
    "warn": 60,
    "warning": "A thief has been seen about. Lock your trucks with [F6], and put what lies in the yard in a bin or a garage.",
-   "every_yard": 90,
-   "reward": 750
+   "every_yard": 90
   },
   {
    "id": "meteor_strike",
@@ -759,8 +736,7 @@
    ],
    "near": 220,
    "far": 1400,
-   "radius": 16,
-   "reward": 1200
+   "radius": 16
   },
   {
    "id": "shipwreck",
