@@ -108,10 +108,10 @@ func can_accept(_item_id: StringName) -> bool:
 func accept_item(item: LooseItem) -> bool:
 	if not can_accept(item.item_id):
 		return false
-	contents.append({"id": item.item_id, "dims": item.dims.duplicate(), "owned": item.owned})
+	contents.append({"id": item.item_id, "dims": item.dims.duplicate(), "owned": item.owned, "claim": item.claim})
 	# Branches on a trunk go in with it, and come out as pieces of their own.
 	for i in item.limbs.size():
-		contents.append({"id": item.item_id, "dims": item.limb_dims(i), "owned": item.owned})
+		contents.append({"id": item.item_id, "dims": item.limb_dims(i), "owned": item.owned, "claim": item.claim})
 	manager.despawn(item)
 	contents_changed.emit(self)
 	return true
@@ -152,9 +152,11 @@ func _physics_process(delta: float) -> void:
 	_dispense_timer = 0.12       # paced so a full bin cannot spike the solver
 	var entry: Dictionary = _dispensing.pop_front()
 	var origin := _output_point.global_transform
-	manager.spawn(entry.id, Transform3D(LooseItem.lying_basis(origin.basis.get_euler().y),
+	var out := manager.spawn(entry.id, Transform3D(LooseItem.lying_basis(origin.basis.get_euler().y),
 		origin.origin), plot_id, -global_transform.basis.z * 1.5, entry.dims,
 		bool(entry.get("owned", false)))
+	if out != null:
+		out.claim = String(entry.get("claim", ""))
 
 func summary() -> String:
 	if contents.is_empty():
@@ -171,7 +173,7 @@ func to_dict() -> Dictionary:
 	var out: Array = []
 	for entry in contents:
 		out.append({"id": String(entry.id), "dims": Solid.to_dict(entry.dims),
-			"owned": bool(entry.get("owned", false))})
+			"owned": bool(entry.get("owned", false)), "claim": String(entry.get("claim", ""))})
 	return {"contents": out}
 
 func from_dict(d: Dictionary) -> void:
@@ -179,5 +181,5 @@ func from_dict(d: Dictionary) -> void:
 	for entry in d.get("contents", []):
 		contents.append({"id": StringName(entry.get("id", "")),
 			"dims": Solid.from_dict(entry.get("dims", {})),
-			"owned": bool(entry.get("owned", false))})
+			"owned": bool(entry.get("owned", false)), "claim": String(entry.get("claim", ""))})
 	contents_changed.emit(self)

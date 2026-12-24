@@ -102,7 +102,7 @@ func _signature() -> String:
 					sig += "%s:%.3f;" % [q.id, float(q.delivered)]
 			if tutorial != null:
 				sig += "t%d" % tutorial.done_count()
-			return sig + str(Economy.brought)
+			return sig + str(Economy.brought) + str(Economy.lent) + str(_others())
 		"Market":
 			return "day%d" % Economy.day
 		"Upgrades":
@@ -141,6 +141,7 @@ func _rebuild() -> void:
 
 ## In co-op: one purse, and who brought in what.
 func _crew() -> void:
+	_permissions()
 	if Economy.brought.size() < 2:
 		return
 	_section("Who brought in what")
@@ -154,6 +155,26 @@ func _crew() -> void:
 		row.add_child(UIKit.label(UIKit.money(int(Economy.brought[who]))))
 		_body.add_child(row)
 	_note("It all goes in the one purse. A log is to the credit of whoever felled it or took hold of it first.")
+
+func _others() -> Array:
+	return world.call("crew_names") if world != null and world.has_method("crew_names") else []
+
+## Who may take this player's logs, each with a button to change it.
+func _permissions() -> void:
+	var others := _others()
+	if others.is_empty():
+		return
+	_section("Who may take your logs")
+	var me: String = (world.get("player") as Player).known_as()
+	for who: String in others:
+		var row := UIKit.hbox(8)
+		var may := Crew.allows(me, who)
+		var title := UIKit.label("%s   ·   %s" % [who, "may take yours" if may else "may not"])
+		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(title)
+		row.add_child(UIKit.button("Take back" if may else "Give permission", func() -> void: world.call("set_lent", who, not may)))
+		_body.add_child(row)
+	_note("What you cut or first take hold of is yours. [F6] while looking at a player does the same as the button.")
 
 ## What is going on in the world. With unlimited money on (Settings > Debug)
 ## there is a button for every event, to try them.

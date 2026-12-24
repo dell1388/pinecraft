@@ -242,13 +242,18 @@ func market_rows() -> Array:
 ## only so everybody gets the credit.
 var brought: Dictionary = {}
 
+## Whose pieces others may take: owner -> the names they have given permission.
+## Kept by the host (see Crew).
+var lent: Dictionary = {}
+
 func credit(who: String, amount: int) -> void:
 	if who != "" and amount > 0:
 		brought[who] = int(brought.get(who, 0)) + amount
 
 func to_dict() -> Dictionary:
 	return {"money": money, "day": day, "day_time": day_time,
-		"total_earned": total_earned, "items_sold": items_sold, "brought": brought.duplicate()}
+		"total_earned": total_earned, "items_sold": items_sold, "brought": brought.duplicate(),
+		"lent": lent.duplicate(true)}
 
 ## A co-op guest told the shared purse and clock by the host: only what
 ## has actually changed is announced, so the new-day banner shows once a day.
@@ -261,6 +266,7 @@ func apply_remote(d: Dictionary) -> void:
 	total_earned = int(d.get("total_earned", total_earned))
 	items_sold = int(d.get("items_sold", items_sold))
 	brought = (d.get("brought", brought) as Dictionary).duplicate()
+	lent = (d.get("lent", lent) as Dictionary).duplicate(true)
 	if money != old_money:
 		money_changed.emit(money, money - old_money)
 	if day != old_day:
@@ -278,6 +284,7 @@ func from_dict(d: Dictionary) -> void:
 	total_earned = int(d.get("total_earned", 0))
 	items_sold = int(d.get("items_sold", 0))
 	brought = (d.get("brought", {}) as Dictionary).duplicate()
+	lent = (d.get("lent", {}) as Dictionary).duplicate(true)
 	_cached_day = -1
 	money_changed.emit(money, 0)
 	day_changed.emit(day)

@@ -10648,18 +10648,52 @@ func test_crew() -> void:
 	ann._drop(1)
 	log_piece.set_state(LooseItem.State.FREE)
 	log_piece.teleport(Transform3D(Basis(), far))
-	# Shared unless she says otherwise, and the credit stays hers.
-	check_eq(Crew.may_take(bob, log_piece), "", "a shared log")
-	ann.keeps = true
-	check(Crew.may_take(bob, log_piece).contains("Ann"), "Bob takes what Ann is keeping")
+	# Hers alone, out here and in the yard, until she gives permission.
+	Economy.lent = {}
+	check(Crew.may_take(bob, log_piece).contains("Ann"), "Bob takes Ann's log unasked")
 	check(not bob.pick_up(log_piece) and not bob._grab_drag_item(log_piece), "Bob got hold of it anyway")
 	check_eq(Crew.may_take(ann, log_piece), "", "Ann and her own log")
+	bob.plot = plot
+	log_piece.teleport(Transform3D(Basis(), plot.global_position + Vector3(0, 1, 0)))
+	check(Crew.may_take(bob, log_piece) != "", "her log is anybody's in the yard")
 	log_piece.holders.append(ann)
 	check_eq(Crew.may_take(bob, log_piece), "", "lending a hand with the other end")
 	log_piece.holders.clear()
-	bob.plot = plot
-	log_piece.teleport(Transform3D(Basis(), plot.global_position + Vector3(0, 1, 0)))
-	check_eq(Crew.may_take(bob, log_piece), "", "in the shared yard")
+	Crew.lend("Ann", "Bob", true)
+	Crew.lend("Ann", "Bob", true)
+	check_eq(Economy.lent.Ann, ["Bob"], "who has Ann's permission")
+	check_eq(Crew.may_take(bob, log_piece), "", "with permission")
+	check(not Crew.allows("Bob", "Ann"), "permission goes both ways")
+	var lent_kept: Dictionary = JSON.parse_string(JSON.stringify(Economy.to_dict()))
+	Economy.lent = {}
+	Economy.from_dict(lent_kept)
+	check(Crew.allows("Ann", "Bob"), "permission was not saved")
+	Crew.lend("Ann", "Bob", false)
+	check(Crew.may_take(bob, log_piece) != "", "permission cannot be taken back")
+	# Through a bin, by way of a save, and through a mill: still hers.
+	var bin := StorageBin.new()
+	bin.setup(manager, GameData.building(&"storage"))
+	world.add_child(bin)
+	bin.global_position = Vector3(-60, 0, 60)
+	var stored := manager.spawn(&"wood_pine", Transform3D(Basis(), far), 0, Vector3.ZERO, Solid.cylinder(0.08, 0.08, 1.0), true)
+	stored.claim = "Ann"
+	bin.accept_item(stored)
+	bin.from_dict(JSON.parse_string(JSON.stringify(bin.to_dict())))
+	bin.dispense_all()
+	await step(20)
+	var out := manager.owned_items(bin.global_position, 8.0)
+	check(out.size() == 1 and out[0].claim == "Ann", "a bin forgets whose it was")
+	var mill := InlineMachine.new()
+	mill.setup_machine(manager, GameData.building(&"sawmill"), 0)
+	world.add_child(mill)
+	mill.global_position = Vector3(60, 0, -60)
+	await step(2)
+	var trunk := manager.spawn(&"wood_pine", Transform3D(Basis(), far), 0, Vector3.ZERO, Solid.cylinder(0.12, 0.12, 1.5), true)
+	trunk.claim = "Ann"
+	check(mill.take(trunk), "the mill would not take it")
+	check(not mill.queue.is_empty() and mill.queue.all(func(e: Dictionary) -> bool: return e.claim == "Ann"), "a mill forgets whose it was")
+	mill.queue_free()
+	bin.queue_free()
 	# Cut in two, both halves are still hers.
 	var cut := manager.split_item(log_piece)
 	for piece in cut:

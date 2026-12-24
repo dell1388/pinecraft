@@ -761,9 +761,11 @@ through the host, so it lags by the round trip.
 
 **Whose is what** (`scripts/net/Crew.gd`, asked on the host only): every piece
 remembers who cut it or took it first (`LooseItem.claim`), and that name gets the
-credit when it sells (`Economy.brought`, in the journal under Orders). Anybody can
-help with anybody's logs until the owner presses F6 at one of theirs; then others
-keep off them away from the yard. F6 by a truck locks it to you. Two players of
+credit when it sells (`Economy.brought`, in the journal under Orders). It is
+that player's alone, at home too and through bins and machines, until they give
+another player permission: F6 while looking at them, or the button in the journal
+under Orders (`Economy.lent`, saved). An owner who has left the game cannot be
+asked, so their pieces are free to take meanwhile. F6 by a truck locks it to you. Two players of
 one name are told apart: the second is called "Name 2".
 
 Not yet in co-op: building from a guest's machine (the host builds), the

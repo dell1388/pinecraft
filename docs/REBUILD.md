@@ -71,9 +71,12 @@ them, keep the numbers in `data/`, and expect them to change.
 - Log ownership, truck locks and shared pay. **(owner)** One purse. A piece is to
   the credit of whoever cut it or took it first, shown in the journal. A truck
   locked with F6 is its owner's to drive, hitch, unload and winch with, until they
-  unlock it or leave; the host can open any. Pieces are shared by default, and F6
-  at one of yours keeps others' hands off all of yours away from home. The host
+  unlock it or leave; the host can open any. The host
   checks it all (`scripts/net/Crew.gd`). **(proposed)**
+- Each log is owned by one person, and the owner can give other players
+  permission. **(owner)** It holds in the home yard and through bins and machines.
+  Permission is per player, for all of your pieces: F6 at them or the journal. While
+  the owner is not in the game, their pieces are free to take. **(proposed)**
 - Heavy jobs scale so one player is never stuck. **(owner)** Events ask 60% of a
   full crew's work from one player, rising to all of it at four (`solo_share`,
   `full_crew`); the ancient tree is smaller to match. **(proposed)**

@@ -331,6 +331,7 @@ func open_box(item: LooseItem, kit: Object = null) -> String:
 			if inside == null:
 				return "no room to unpack it"
 			inside.owned = true
+			inside.claim = item.claim
 			what = "%s unpacked%s" % [GameData.item_name(target),
 				" - [E] on it lights the fuse, then throw it" if target == &"tnt_stick" else ""]
 		&"food":

@@ -655,6 +655,7 @@ func take(item: LooseItem) -> bool:
 	for i in item.limbs.size():
 		branches.append({"id": item.item_id, "dims": item.limb_dims(i), "owned": true,
 			"plot": item.plot_id, "changed": false, "ready": float(entry.ready) + 0.05 * float(i + 1)})
+	var whose := item.claim
 	_riding.erase(item)
 	manager.despawn(item)
 	var before := Solid.volume(entry.dims)
@@ -674,6 +675,9 @@ func take(item: LooseItem) -> bool:
 		before += Solid.volume(branch.dims)
 		outs.append_array(work(branch))
 	outs = _cut_to_size(outs)
+	# Milled or not, it is still whose it was.
+	for o in outs:
+		o.claim = whose
 	if outs.any(func(o: Dictionary) -> bool: return bool(o.changed)):
 		var after := 0.0
 		for o: Dictionary in outs:
@@ -707,6 +711,7 @@ func _release() -> void:
 	var item := manager.spawn(entry.id, xform, int(entry.plot), Vector3.ZERO, entry.dims, bool(entry.owned))
 	if item == null:
 		return
+	item.claim = String(entry.get("claim", ""))
 	item.linear_velocity = belt_velocity() if on_belt else Vector3.ZERO
 	total_out += 1
 	last_out = item
@@ -1003,7 +1008,7 @@ func to_dict() -> Dictionary:
 	var held: Array = []
 	for e in queue:
 		held.append({"id": String(e.id), "dims": Solid.to_dict(e.dims), "owned": e.owned,
-			"plot": e.plot, "changed": e.changed})
+			"plot": e.plot, "changed": e.changed, "claim": e.get("claim", "")})
 	return {"running": running, "total_processed": total_processed, "queue": held, "config": config.duplicate()}
 
 func from_dict(d: Dictionary) -> void:
@@ -1016,4 +1021,5 @@ func from_dict(d: Dictionary) -> void:
 	queue.clear()
 	for e in d.get("queue", []):
 		queue.append({"id": StringName(e.id), "dims": Solid.from_dict(e.dims), "owned": bool(e.get("owned", true)),
-			"plot": int(e.get("plot", plot_id)), "changed": bool(e.get("changed", false)), "ready": 0.0})
+			"plot": int(e.get("plot", plot_id)), "changed": bool(e.get("changed", false)), "ready": 0.0,
+			"claim": String(e.get("claim", ""))})

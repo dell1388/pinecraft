@@ -383,6 +383,7 @@ func _work_winch() -> void:
 			anchor_rock = null
 			if freed != null:
 				freed.owned = true
+				Crew.claim(_worker(), freed)
 				anchor_body = freed
 				anchor_local = Vector3.ZERO
 	if fairlead().distance_to(anchor_point) > reach + 3.0:

@@ -15,6 +15,8 @@ var _nodes: Dictionary = {}            ## id -> node (or plot record node)
 var _kinds: Dictionary = {}            ## id -> kind
 var _goal: Dictionary = {}             ## id -> Transform3D the host last said
 var _me: int = -1
+## The names of everybody in the game, this player included.
+var crew: Array = []
 var _acc: float = 0.0
 var _last_tick: int = -1
 var _wheels: Dictionary = {}           ## wheel pose id -> RigidBody3D
@@ -151,6 +153,10 @@ func on_batch(batch: Array) -> void:
 				if e.has("land") and plot != null and plot.tier != int(e.land):
 					plot._apply_expansion(int(e.land))
 				Economy.apply_remote(e.e)
+				crew = e.get("crew", crew)
+				var you: Player = world.get("player")
+				if e.has("me") and you != null:
+					you.called = String(e.me)
 				PlayerState.from_dict(e.p)
 				if hash(e.get("w", {})) != hash(WorldBuilt.sites):
 					WorldBuilt.from_dict(e.get("w", {}))

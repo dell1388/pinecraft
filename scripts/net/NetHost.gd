@@ -149,6 +149,8 @@ func on_guest_event(peer: int, ev: Dictionary) -> void:
 			world.call("return_to_base", p)
 		"build":
 			tell_peer(peer, _guest_build(ev))
+		"lend":
+			tell_peer(peer, String(world.call("lend", p, String(ev.get("who", "")).left(64), bool(ev.get("on", false)))))
 		"pad":
 			var pe: Variant = _nodes.get(int(ev.get("id", -1)), null)
 			if pe != null and String(pe[1]) == "b":
@@ -461,7 +463,10 @@ static func _pose(t: Transform3D) -> PackedFloat32Array:
 func _econ_entry() -> Dictionary:
 	var quests: Variant = world.get("quests")
 	var plot: Plot = world.get("plot")
-	return {"t": "econ", "e": Economy.to_dict(), "p": PlayerState.to_dict(), "land": plot.tier,
+	var crew: Array = []
+	for q: Player in world.call("players"):
+		crew.append(q.known_as())
+	return {"t": "econ", "crew": crew, "e": Economy.to_dict(), "p": PlayerState.to_dict(), "land": plot.tier,
 		"w": WorldBuilt.to_dict(),
 		"q": quests.call("to_dict") if quests != null else {}}
 
@@ -471,7 +476,7 @@ static func _econ_sig(econ: Dictionary) -> int:
 	var e: Dictionary = (econ.e as Dictionary).duplicate()
 	var clock := int(float(e.get("day_time", 0.0)) / 10.0)
 	e.erase("day_time")
-	return hash([e, econ.p, econ.q, econ.land, clock, econ.get("w", {})])
+	return hash([e, econ.p, econ.q, econ.land, clock, econ.get("w", {}), econ.get("crew", [])])
 
 ## The shared state as one guest sees it: their own tools and gear in place
 ## of the host's.
@@ -481,6 +486,8 @@ func _econ_for(peer: int, econ: Dictionary) -> Dictionary:
 		return econ
 	var out := econ.duplicate()
 	out["p"] = p.kit.over(econ.p)
+	# The name they go by here: a second Ann is "Ann 2".
+	out["me"] = p.known_as()
 	return out
 
 # --- Sending -------------------------------------------------------------------------------

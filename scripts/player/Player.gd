@@ -133,8 +133,6 @@ var _ui_blocking: bool = false
 
 ## A co-op guest's name; this machine's own player goes by the one in the settings.
 var called: String = ""
-## Keeping others' hands off your pieces, away from home ([F6] at one).
-var keeps: bool = false
 
 func known_as() -> String:
 	return called if called != "" else Net.player_name
@@ -1634,6 +1632,7 @@ func _pull_chunk(rock: OreRock) -> void:
 			rock.pull_required(), move_limit_kg()])
 		return
 	freed.owned = true
+	Crew.claim(self, freed)
 	act(&"grab")
 	interacted.emit("hauled out a %.0f kg chunk" % freed.mass)
 

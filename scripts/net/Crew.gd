@@ -1,12 +1,12 @@
 class_name Crew
 extends RefCounted
 
-## Whose is what in co-op. The purse is shared, and by default so is the work:
-## anybody can lend a hand with anybody's logs. But every piece remembers who
-## cut it or first took hold of it, so everyone gets the credit when it sells;
-## a player can keep others' hands off their pieces ([F6] at one of them); and
-## a locked truck is its owner's until they unlock it or leave. Asked on the
-## host only, which is where everything is picked up, driven and sold.
+## Whose is what in co-op. The purse is shared, but every piece belongs to one
+## player: whoever cut it, or first took hold of it, wherever it lies and
+## whatever a bin or a machine has done to it since. Others leave it alone until
+## its owner gives them permission ([F6] at that player, or the journal); a
+## locked truck is its owner's until they unlock it or leave. Asked on the host
+## only, which is where everything is picked up, driven and sold.
 
 ## Somebody of this name, other than `p`, is in the game.
 static func here(p: Player, who: String) -> Player:
@@ -29,12 +29,25 @@ static func may_take(p: Player, item: LooseItem) -> String:
 	if item.claim == p.known_as():
 		return ""
 	var owner := here(p, item.claim)
-	if owner == null or not owner.keeps or item.holders.has(owner):
+	# Somebody who is not in the game cannot be asked, and an owner with hold of
+	# the piece is glad of a hand with the other end.
+	if owner == null or allows(item.claim, p.known_as()) or item.holders.has(owner):
 		return ""
-	# At home it is everybody's: a yard with fences in it is no yard.
-	if p.plot != null and p.plot.contains_world(item.global_position):
-		return ""
-	return "that is %s's, and they are keeping it" % item.claim
+	return "that is %s's - they can let you with [F6] at you, or in their journal" % item.claim
+
+## Has `owner` given `who` permission to take their pieces?
+static func allows(owner: String, who: String) -> bool:
+	return (Economy.lent.get(owner, []) as Array).has(who)
+
+## Gives `who` permission to take `owner`'s pieces, or takes it back.
+static func lend(owner: String, who: String, on: bool) -> void:
+	if owner == "" or who == "" or owner == who:
+		return
+	var names: Array = (Economy.lent.get(owner, []) as Array).duplicate()
+	names.erase(who)
+	if on:
+		names.append(who)
+	Economy.lent[owner] = names
 
 ## "", or why `p` must leave this vehicle alone.
 static func may_use(p: Player, v: Hauler) -> String:

@@ -3335,13 +3335,62 @@ func _toggle_vehicle(p: Player = null) -> void:
 		return
 	_tell(p, "look at a vehicle, or stand by it, and press [F] to get in")
 
+## The other player `p` is looking at, close by and with nothing in between.
+func _player_looked_at(p: Player) -> Player:
+	if p.driving():
+		return null
+	var from := p.eye()
+	var dir := -p.camera.global_transform.basis.z
+	var hit := p.aim_hit()
+	var clear := 5.0 if hit.is_empty() else minf(5.0, from.distance_to(hit.position))
+	for q in players():
+		if q == p or q.driving():
+			continue
+		# Their middle, as tall as they stand.
+		var near := Geometry3D.get_closest_points_between_segments(from, from + dir * 5.0,
+			q.eye() + Vector3(0, 0.15, 0), q.eye() - Vector3(0, 1.4, 0))
+		if near[0].distance_to(near[1]) < 0.4 and from.distance_to(near[0]) < clear + 0.3:
+			return q
+	return null
+
+## `p` gives `who` permission to take their pieces, or takes it back. Both are
+## told; the answer is the one for `p`.
+func lend(p: Player, who: String, on: bool) -> String:
+	var friend: Player = Crew.here(p, who)
+	if friend == null and on:
+		return "%s is not here" % who
+	Crew.lend(p.known_as(), who, on)
+	if friend != null:
+		_tell(friend, ("%s lets you take their logs and pieces" if on else "%s has taken back permission for their pieces") % p.known_as())
+	return "%s may take your logs and pieces" % who if on else "%s may no longer take your pieces" % who
+
+## From the journal: this machine's player gives or takes back permission.
+func set_lent(who: String, on: bool) -> void:
+	if net_client != null:
+		net_client.send_event({"t": "lend", "who": who, "on": on})
+	else:
+		_tell(player, lend(player, who, on))
+
+## The names of the other players in the game, as the journal lists them.
+func crew_names() -> Array[String]:
+	var out: Array[String] = []
+	if net_client != null:
+		out.assign(net_client.crew)
+	else:
+		for q in players():
+			out.append(q.known_as())
+	out.erase(player.known_as())
+	return out
+
 ## Locks the vehicle you are in or stand by, trailers and all, or unlocks it.
 func _toggle_lock(p: Player) -> String:
+	var friend := _player_looked_at(p)
+	if friend != null:
+		return lend(p, friend.known_as(), not Crew.allows(p.known_as(), friend.known_as()))
 	var aimed := p.aim_hit()
 	var piece := p._owner_of(aimed.collider) as LooseItem if not aimed.is_empty() else null
 	if piece != null and piece.claim == p.known_as() and piece.carrier == null and players().size() > 1:
-		p.keeps = not p.keeps
-		return "your pieces out in the country are yours alone - [F6] at one to share again" if p.keeps else "anybody can lend a hand with your pieces"
+		return "that is yours - [F6] at a player lets them take your pieces"
 	var v := vehicle_at_hand(6.0, p)
 	if v == null:
 		return "stand by a vehicle to lock it [F6]"
