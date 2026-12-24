@@ -92,6 +92,10 @@ func price_of(slot: Dictionary) -> int:
 	# A sale or a shortage (see EventEffects) changes it for a while.
 	return int(round(float(list) * EventEffects.shop_price(slot.kind))) if list > 0 else list
 
+## The planks and bars it takes as well, for the big things.
+func needs_of(slot: Dictionary) -> Dictionary:
+	return GameData.materials_needed(slot.target, int(slot.get("tier", 1))) if slot.kind in [&"unlock", &"tier"] else {}
+
 func _list_price(slot: Dictionary) -> int:
 	var target: StringName = slot.target
 	match slot.kind:
@@ -297,9 +301,17 @@ func buy(carried: Array[LooseItem] = []) -> Dictionary:
 		if why != "":
 			refused.append(why)
 			continue
+		var needs := needs_of(slot)
+		if not needs.is_empty():
+			var lacking := BulkGoods.short(manager, global_position, needs)
+			if lacking != "":
+				refused.append("%s: %s" % [GameData.product_name(slot), lacking])
+				continue
 		if not Economy.try_spend(price):
 			refused.append("%s costs $%d" % [GameData.product_name(slot), price])
 			continue
+		if not needs.is_empty():
+			BulkGoods.use(manager, global_position, needs)
 		item.owned = true
 		if slot.item == item:
 			slot.item = null
@@ -388,8 +400,13 @@ func buy_land() -> String:
 		return "your plot is already as big as it gets"
 	if not Economy.can_afford(cost):
 		return "the next parcel costs $%d" % cost
+	var needs := GameData.materials_needed(&"land", plot.tier + 1) if plot.tier > 0 else {}
+	var lacking := BulkGoods.short(manager, global_position, needs)
+	if lacking != "":
+		return "the next parcel: %s" % lacking
 	if not plot.try_expand():
 		return "the sale fell through"
+	BulkGoods.use(manager, global_position, needs)
 	return "plot expanded to %.0f m across" % (plot.half_extent * 2.0)
 
 ## Spec: unpaid stock carried out of the store disappears - and reappears on
@@ -474,7 +491,8 @@ func status_line(role: StringName) -> String:
 		var cost := plot.next_expansion_cost() if plot != null else -1
 		if cost < 0:
 			return "Land desk: nothing left to sell you"
-		return "Land desk: [E] buy the next parcel for $%d" % cost
+		var takes := BulkGoods.text(GameData.materials_needed(&"land", plot.tier + 1)) if plot.tier > 0 else ""
+		return "Land desk: [E] buy the next parcel for $%d%s" % [cost, " and " + takes if takes != "" else ""]
 	var items := on_counter()
 	if items.is_empty():
 		return "Till: put boxes on the counter and [E] to pay"
@@ -495,6 +513,9 @@ func box_line(item: LooseItem) -> String:
 	if item.owned:
 		return "%s - paid for. [E] open it" % GameData.product_name(slot)
 	var line := "%s   %s   [E] buy   ·   or drag it to the counter" % [GameData.product_name(slot), UIKit.money(price_of(slot))]
+	var needs := needs_of(slot)
+	if not needs.is_empty():
+		line += "\nand %s, by the door" % BulkGoods.text(needs)
 	var why := blocked(slot)
 	return line + ("\n" + why if why != "" else "")
 

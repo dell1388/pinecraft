@@ -594,6 +594,7 @@ func _on_item_sold(id: StringName, value: int) -> void:
 func _on_money_changed(amount: int, delta: int) -> void:
 	if delta == 0:
 		_money_shown = amount
+		_money.text = UIKit.money(amount)
 		return
 	_money_delta += delta
 
@@ -878,14 +879,15 @@ func _update_orders() -> void:
 		show_banner("Job done", "You are %s: %d reputation" % [JobBook.rank_name().to_lower(), JobBook.rep])
 	_jobs_done = JobBook.finished
 	var sig := "j%d;" % JobBook.version
-	for q in quests.active:
+	var mine := quests.of(player.known_as()) if player != null else quests.active
+	for q in mine:
 		sig += "%s:%.3f;" % [q.id, float(q.delivered)]
 	if sig == _orders_sig:
 		return
 	_orders_sig = sig
 	for child in _orders_box.get_children():
 		child.queue_free()
-	_orders_card.visible = not quests.active.is_empty() or not JobBook.taken.is_empty()
+	_orders_card.visible = not mine.is_empty() or not JobBook.taken.is_empty()
 	for j: Dictionary in JobBook.taken:
 		var row := UIKit.vbox(3)
 		var line := UIKit.hbox(6)
@@ -898,14 +900,14 @@ func _update_orders() -> void:
 		row.add_child(UIKit.bar(JobBook.share(j), Color(1.0, 0.55, 0.25), 5))
 		row.add_child(UIKit.label(JobBook.progress(j), "Small"))
 		_orders_box.add_child(row)
-	for q in quests.active:
+	for q in mine:
 		var col := UIKit.vbox(3)
 		var top := UIKit.hbox(6)
 		var t := UIKit.label(String(q.title), "", 16)
 		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		t.clip_text = true
 		top.add_child(t)
-		top.add_child(UIKit.label("+" + UIKit.money(int(q.reward)), "", 16, UITheme.GOOD))
+		top.add_child(UIKit.label("+%d%%" % int(round(float(q.bonus) * 100.0)), "", 16, UITheme.GOOD))
 		col.add_child(top)
 		var need := maxf(0.001, float(q.volume))
 		col.add_child(UIKit.bar(float(q.delivered) / need, UITheme.ACCENT, 5))
@@ -1034,6 +1036,8 @@ func _update_drive() -> void:
 	if _tacho.visible:
 		_tacho.set_reading(truck.engine_rpm(), Hauler.REDLINE_RPM, str(truck.gear + 1))
 	var bits: Array[String] = []
+	if truck.upkeep.line() != "":
+		bits.append(truck.upkeep.line())
 	if truck.trail.line() != "":
 		bits.append(truck.trail.line())
 	if not truck.is_trailer and truck.gears.size() > 1:

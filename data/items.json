@@ -11,7 +11,6 @@
       "length": 1.6,
       "taper": 0.86,
       "density": 150,
-      "value_per_m3": 22,
       "color": [
         0.47,
         0.32,
@@ -29,7 +28,6 @@
       "length": 1.7,
       "taper": 0.88,
       "density": 210,
-      "value_per_m3": 48,
       "color": [
         0.38,
         0.25,
@@ -47,7 +45,6 @@
       "length": 1.75,
       "taper": 0.9,
       "density": 320,
-      "value_per_m3": 120,
       "color": [
         0.29,
         0.23,
@@ -65,7 +62,6 @@
       "length": 1.55,
       "taper": 0.88,
       "density": 165,
-      "value_per_m3": 34,
       "color": [
         0.55,
         0.42,
@@ -83,7 +79,6 @@
       "length": 1.6,
       "taper": 0.84,
       "density": 120,
-      "value_per_m3": 40,
       "color": [
         0.44,
         0.38,
@@ -101,7 +96,6 @@
       "length": 1.6,
       "taper": 0.86,
       "density": 170,
-      "value_per_m3": 30,
       "color": [
         0.86,
         0.84,
@@ -119,7 +113,6 @@
       "length": 1.6,
       "taper": 0.86,
       "density": 190,
-      "value_per_m3": 55,
       "color": [
         0.52,
         0.36,
@@ -137,7 +130,6 @@
       "length": 1.6,
       "taper": 0.86,
       "density": 180,
-      "value_per_m3": 75,
       "color": [
         0.46,
         0.24,
@@ -155,7 +147,6 @@
       "length": 1.6,
       "taper": 0.86,
       "density": 140,
-      "value_per_m3": 50,
       "color": [
         0.55,
         0.25,
@@ -173,7 +164,6 @@
       "length": 1.6,
       "taper": 0.86,
       "density": 130,
-      "value_per_m3": 26,
       "color": [
         0.6,
         0.5,
@@ -191,7 +181,6 @@
       "length": 1.6,
       "taper": 0.86,
       "density": 110,
-      "value_per_m3": 40,
       "color": [
         0.6,
         0.52,
@@ -209,7 +198,6 @@
       "length": 1.6,
       "taper": 0.86,
       "density": 200,
-      "value_per_m3": 150,
       "color": [
         0.72,
         0.82,
@@ -227,7 +215,6 @@
       "length": 1.6,
       "taper": 0.86,
       "density": 160,
-      "value_per_m3": 230,
       "color": [
         0.9,
         0.92,
@@ -245,7 +232,6 @@
       "length": 1.6,
       "taper": 0.86,
       "density": 260,
-      "value_per_m3": 320,
       "color": [
         0.18,
         0.14,
@@ -263,7 +249,6 @@
       "length": 1.6,
       "taper": 0.88,
       "density": 110,
-      "value_per_m3": 9,
       "color": [
         0.12,
         0.1,
@@ -283,7 +268,6 @@
       ],
       "length": 1.55,
       "density": 140,
-      "value_per_m3": 72,
       "color": [
         0.74,
         0.57,
@@ -303,7 +287,6 @@
       ],
       "length": 1.55,
       "density": 200,
-      "value_per_m3": 150,
       "color": [
         0.64,
         0.46,
@@ -323,7 +306,6 @@
       ],
       "length": 1.55,
       "density": 300,
-      "value_per_m3": 360,
       "color": [
         0.42,
         0.36,
@@ -343,7 +325,6 @@
       ],
       "length": 1.55,
       "density": 155,
-      "value_per_m3": 108,
       "color": [
         0.8,
         0.68,
@@ -363,7 +344,6 @@
       ],
       "length": 1.55,
       "density": 112,
-      "value_per_m3": 128,
       "color": [
         0.7,
         0.66,
@@ -383,7 +363,6 @@
       ],
       "length": 1.55,
       "density": 158,
-      "value_per_m3": 99,
       "color": [
         0.93,
         0.88,
@@ -403,7 +382,6 @@
       ],
       "length": 1.55,
       "density": 176,
-      "value_per_m3": 181,
       "color": [
         0.86,
         0.66,
@@ -423,7 +401,6 @@
       ],
       "length": 1.55,
       "density": 167,
-      "value_per_m3": 247,
       "color": [
         0.78,
         0.44,
@@ -443,7 +420,6 @@
       ],
       "length": 1.55,
       "density": 130,
-      "value_per_m3": 165,
       "color": [
         0.8,
         0.42,
@@ -463,7 +439,6 @@
       ],
       "length": 1.55,
       "density": 120,
-      "value_per_m3": 85,
       "color": [
         0.86,
         0.76,
@@ -483,7 +458,6 @@
       ],
       "length": 1.55,
       "density": 102,
-      "value_per_m3": 132,
       "color": [
         0.82,
         0.74,
@@ -503,7 +477,6 @@
       ],
       "length": 1.55,
       "density": 186,
-      "value_per_m3": 495,
       "color": [
         0.84,
         0.92,
@@ -523,7 +496,6 @@
       ],
       "length": 1.55,
       "density": 148,
-      "value_per_m3": 759,
       "color": [
         0.8,
         0.95,
@@ -543,7 +515,6 @@
       ],
       "length": 1.55,
       "density": 241,
-      "value_per_m3": 1056,
       "color": [
         0.62,
         0.26,
@@ -563,7 +534,6 @@
         0.28
       ],
       "density": 900,
-      "value_per_m3": 600,
       "color": [
         0.62,
         0.18,
@@ -583,7 +553,6 @@
         0.27
       ],
       "density": 900,
-      "value_per_m3": 820,
       "color": [
         0.95,
         0.48,
@@ -603,7 +572,6 @@
         0.26
       ],
       "density": 1100,
-      "value_per_m3": 2400,
       "color": [
         1.0,
         0.8,
@@ -623,7 +591,6 @@
         0.26
       ],
       "density": 1000,
-      "value_per_m3": 1300,
       "color": [
         0.95,
         0.96,
@@ -643,7 +610,6 @@
         0.26
       ],
       "density": 1050,
-      "value_per_m3": 1800,
       "color": [
         0.0,
         0.28,
@@ -663,7 +629,6 @@
         0.26
       ],
       "density": 1150,
-      "value_per_m3": 4000,
       "color": [
         1.0,
         0.3,
@@ -683,7 +648,6 @@
       ],
       "length": 0.55,
       "density": 1400,
-      "value_per_m3": 1500,
       "color": [
         0.7,
         0.72,
@@ -703,7 +667,6 @@
       ],
       "length": 0.55,
       "density": 1350,
-      "value_per_m3": 2100,
       "color": [
         0.85,
         0.52,
@@ -723,7 +686,6 @@
       ],
       "length": 0.55,
       "density": 1900,
-      "value_per_m3": 5600,
       "color": [
         0.95,
         0.8,
@@ -743,7 +705,6 @@
       ],
       "length": 0.55,
       "density": 1900,
-      "value_per_m3": 3200,
       "color": [
         0.9,
         0.92,
@@ -763,7 +724,6 @@
       ],
       "length": 0.55,
       "density": 1900,
-      "value_per_m3": 4200,
       "color": [
         0.35,
         0.55,
@@ -783,7 +743,6 @@
       ],
       "length": 0.55,
       "density": 1900,
-      "value_per_m3": 9500,
       "color": [
         1.0,
         0.72,
@@ -801,7 +760,6 @@
       "length": 1.8,
       "taper": 0.9,
       "density": 240,
-      "value_per_m3": 260,
       "color": [
         0.45,
         0.18,
@@ -821,7 +779,6 @@
       ],
       "length": 1.6,
       "density": 225,
-      "value_per_m3": 1000,
       "color": [
         0.62,
         0.26,
@@ -841,7 +798,6 @@
         0.26
       ],
       "density": 850,
-      "value_per_m3": 1000,
       "color": [
         0.72,
         0.7,
@@ -861,7 +817,6 @@
       ],
       "length": 0.5,
       "density": 1300,
-      "value_per_m3": 2000,
       "color": [
         0.78,
         0.8,
@@ -881,7 +836,6 @@
         0.26
       ],
       "density": 880,
-      "value_per_m3": 1000,
       "color": [
         0.4,
         0.58,
@@ -901,7 +855,6 @@
       ],
       "length": 0.5,
       "density": 1350,
-      "value_per_m3": 2000,
       "color": [
         0.7,
         0.76,
@@ -921,7 +874,6 @@
         0.26
       ],
       "density": 1050,
-      "value_per_m3": 1000,
       "color": [
         0.15,
         0.14,
@@ -941,7 +893,6 @@
       ],
       "length": 0.5,
       "density": 1600,
-      "value_per_m3": 2000,
       "color": [
         0.3,
         0.32,
@@ -959,7 +910,6 @@
       "length": 1.4,
       "taper": 0.9,
       "density": 310,
-      "value_per_m3": 260,
       "color": [
         0.1,
         0.08,
@@ -979,7 +929,6 @@
       ],
       "length": 1.6,
       "density": 290,
-      "value_per_m3": 1000,
       "color": [
         0.14,
         0.11,
@@ -999,7 +948,6 @@
         0.26
       ],
       "density": 950,
-      "value_per_m3": 1000,
       "color": [
         0.35,
         0.85,
@@ -1019,7 +967,6 @@
       ],
       "length": 0.5,
       "density": 1700,
-      "value_per_m3": 2000,
       "color": [
         0.8,
         0.8,
@@ -1039,7 +986,6 @@
         0.26
       ],
       "density": 980,
-      "value_per_m3": 1000,
       "color": [
         0.95,
         0.15,
@@ -1059,7 +1005,6 @@
       ],
       "length": 0.5,
       "density": 1500,
-      "value_per_m3": 2000,
       "color": [
         0.78,
         0.72,
@@ -1079,7 +1024,6 @@
         0.26
       ],
       "density": 1400,
-      "value_per_m3": 1000,
       "color": [
         0.45,
         0.5,
@@ -1099,7 +1043,6 @@
       ],
       "length": 0.5,
       "density": 2400,
-      "value_per_m3": 2000,
       "color": [
         0.52,
         0.54,
@@ -1119,7 +1062,6 @@
         0.26
       ],
       "density": 1300,
-      "value_per_m3": 1000,
       "color": [
         0.7,
         0.88,
@@ -1139,7 +1081,6 @@
       ],
       "length": 0.5,
       "density": 2300,
-      "value_per_m3": 2000,
       "color": [
         0.9,
         0.92,
@@ -1159,7 +1100,6 @@
         0.26
       ],
       "density": 1250,
-      "value_per_m3": 1000,
       "color": [
         0.0,
         0.95,
@@ -1179,7 +1119,6 @@
       ],
       "length": 0.5,
       "density": 2100,
-      "value_per_m3": 2000,
       "color": [
         0.55,
         0.75,
@@ -1199,7 +1138,6 @@
         0.26
       ],
       "density": 700,
-      "value_per_m3": 60,
       "color": [
         0.95,
         0.72,
@@ -1219,7 +1157,6 @@
         0.26
       ],
       "density": 720,
-      "value_per_m3": 70,
       "color": [
         0.92,
         0.88,
@@ -1239,7 +1176,6 @@
         0.26
       ],
       "density": 800,
-      "value_per_m3": 110,
       "color": [
         0.34,
         0.42,
@@ -1259,7 +1195,6 @@
         0.26
       ],
       "density": 850,
-      "value_per_m3": 130,
       "color": [
         0.86,
         0.58,
@@ -1279,7 +1214,6 @@
         0.26
       ],
       "density": 900,
-      "value_per_m3": 100,
       "color": [
         0.2,
         0.2,
@@ -1299,7 +1233,6 @@
         0.26
       ],
       "density": 820,
-      "value_per_m3": 260,
       "color": [
         0.96,
         0.96,
@@ -1319,7 +1252,6 @@
       ],
       "length": 0.9,
       "density": 620,
-      "value_per_m3": 480,
       "color": [
         0.66,
         0.93,
@@ -1339,7 +1271,6 @@
         0.22
       ],
       "density": 700,
-      "value_per_m3": 1000,
       "color": [
         1.0,
         0.62,
@@ -1357,7 +1288,6 @@
       "length": 0.167,
       "taper": 0.5,
       "density": 700,
-      "value_per_m3": 2000,
       "color": [
         1,
         0.682,
@@ -1377,7 +1307,6 @@
         0.22
       ],
       "density": 850,
-      "value_per_m3": 1000,
       "color": [
         0.0,
         0.5,
@@ -1395,7 +1324,6 @@
       "length": 0.167,
       "taper": 0.5,
       "density": 850,
-      "value_per_m3": 2000,
       "color": [
         0.0,
         0.55,
@@ -1415,7 +1343,6 @@
         0.22
       ],
       "density": 780,
-      "value_per_m3": 1000,
       "color": [
         0.5,
         0.05,
@@ -1433,7 +1360,6 @@
       "length": 0.167,
       "taper": 0.5,
       "density": 780,
-      "value_per_m3": 2000,
       "color": [
         0.55,
         0.05500000000000001,
@@ -1453,7 +1379,6 @@
         0.22
       ],
       "density": 720,
-      "value_per_m3": 1000,
       "color": [
         0.1,
         0.09,
@@ -1471,7 +1396,6 @@
       "length": 0.167,
       "taper": 0.5,
       "density": 720,
-      "value_per_m3": 2000,
       "color": [
         0.11000000000000001,
         0.099,
@@ -1491,7 +1415,6 @@
         0.22
       ],
       "density": 800,
-      "value_per_m3": 1000,
       "color": [
         0.05,
         0.9,
@@ -1509,7 +1432,6 @@
       "length": 0.167,
       "taper": 0.5,
       "density": 800,
-      "value_per_m3": 2000,
       "color": [
         0.05500000000000001,
         0.9900000000000001,
@@ -1529,7 +1451,6 @@
         0.22
       ],
       "density": 900,
-      "value_per_m3": 1000,
       "color": [
         0.85,
         0.0,
@@ -1547,7 +1468,6 @@
       "length": 0.167,
       "taper": 0.5,
       "density": 900,
-      "value_per_m3": 2000,
       "color": [
         0.935,
         0.0,
@@ -1567,7 +1487,6 @@
         0.22
       ],
       "density": 1000,
-      "value_per_m3": 1000,
       "color": [
         0.88,
         1.0,
@@ -1585,7 +1504,6 @@
       "length": 0.167,
       "taper": 0.5,
       "density": 1000,
-      "value_per_m3": 2000,
       "color": [
         0.9680000000000001,
         1,
@@ -1603,7 +1521,6 @@
       "length": 1.6,
       "taper": 0.95,
       "density": 90,
-      "value_per_m3": 180,
       "color": [
         0.78,
         0.74,
@@ -1623,7 +1540,6 @@
       ],
       "length": 1.6,
       "density": 85,
-      "value_per_m3": 900,
       "color": [
         0.62,
         0.95,
@@ -1643,7 +1559,6 @@
         0.22
       ],
       "density": 950,
-      "value_per_m3": 1000,
       "color": [
         0.08,
         0.3,
@@ -1661,7 +1576,6 @@
       "length": 0.167,
       "taper": 0.5,
       "density": 950,
-      "value_per_m3": 2000,
       "color": [
         0.08800000000000001,
         0.33,
@@ -1681,7 +1595,6 @@
         0.22
       ],
       "density": 820,
-      "value_per_m3": 1000,
       "color": [
         0.0,
         0.78,
@@ -1699,7 +1612,6 @@
       "length": 0.167,
       "taper": 0.5,
       "density": 820,
-      "value_per_m3": 2000,
       "color": [
         0.0,
         0.8580000000000001,
@@ -1719,7 +1631,6 @@
         0.22
       ],
       "density": 700,
-      "value_per_m3": 1000,
       "color": [
         0.05,
         0.05,
@@ -1737,7 +1648,6 @@
       "length": 0.167,
       "taper": 0.5,
       "density": 700,
-      "value_per_m3": 2000,
       "color": [
         0.05500000000000001,
         0.05500000000000001,
@@ -1757,7 +1667,6 @@
         0.22
       ],
       "density": 900,
-      "value_per_m3": 1000,
       "color": [
         0.12,
         0.08,
@@ -1775,7 +1684,6 @@
       "length": 0.167,
       "taper": 0.5,
       "density": 900,
-      "value_per_m3": 2000,
       "color": [
         0.132,
         0.08800000000000001,
@@ -1795,7 +1703,6 @@
         0.7
       ],
       "density": 70,
-      "value_per_m3": 0,
       "sellable": false,
       "color": [
         0.72,
@@ -1815,7 +1722,6 @@
         0.7
       ],
       "density": 60,
-      "value": 150,
       "color": [
         0.58,
         0.4,
@@ -1835,7 +1741,6 @@
         0.35
       ],
       "density": 210,
-      "value": 320,
       "color": [
         0.3,
         0.45,
@@ -1855,8 +1760,7 @@
         0.3
       ],
       "density": 1400,
-      "value": 20,
-      "cost": 50,
+      
       "color": [
         0.86,
         0.16,
@@ -1876,7 +1780,6 @@
         0.14
       ],
       "density": 1050,
-      "value": 2,
       "color": [
         0.78,
         0.24,
@@ -1892,11 +1795,7 @@
       "level": 2,
       "path": "gem",
       "raw_item": "gem_turquoise",
-      "final_item": "jewel_turquoise",
-      "raw": 2600,
-      "pre": 6000,
-      "final": 4200,
-      "note": "Worth more polished than cut"
+      "final_item": "jewel_turquoise"
     },
     {
       "id": "black_opal",
@@ -1904,9 +1803,6 @@
       "path": "gem",
       "raw_item": "gem_black_opal",
       "final_item": "jewel_black_opal",
-      "raw": 3000,
-      "pre": 9000,
-      "final": 13400,
       "note": "Magma caves and the abyss only"
     },
     {
@@ -1914,21 +1810,14 @@
       "level": 3,
       "path": "gem",
       "raw_item": "gem_lapis",
-      "final_item": "jewel_lapis",
-      "raw": 4200,
-      "pre": 11100,
-      "final": 7200,
-      "note": "Polish it: cutting wastes the gold flecks"
+      "final_item": "jewel_lapis"
     },
     {
       "id": "pine",
       "level": 1,
       "path": "wood",
       "raw_item": "wood_pine",
-      "final_item": "lumber_pine",
-      "raw": 150,
-      "pre": 200,
-      "final": 340
+      "final_item": "lumber_pine"
     },
     {
       "id": "palm",
@@ -1936,9 +1825,6 @@
       "path": "wood",
       "raw_item": "wood_palm",
       "final_item": "lumber_palm",
-      "raw": 180,
-      "pre": 180,
-      "final": 210,
       "note": "Stringy: hardly worth milling"
     },
     {
@@ -1946,30 +1832,21 @@
       "level": 1,
       "path": "wood",
       "raw_item": "wood_birch",
-      "final_item": "lumber_birch",
-      "raw": 210,
-      "pre": 310,
-      "final": 410
+      "final_item": "lumber_birch"
     },
     {
       "id": "spruce",
       "level": 1,
       "path": "wood",
       "raw_item": "wood_spruce",
-      "final_item": "lumber_spruce",
-      "raw": 240,
-      "pre": 290,
-      "final": 490
+      "final_item": "lumber_spruce"
     },
     {
       "id": "willow",
       "level": 1,
       "path": "wood",
       "raw_item": "wood_willow",
-      "final_item": "lumber_willow",
-      "raw": 280,
-      "pre": 320,
-      "final": 640
+      "final_item": "lumber_willow"
     },
     {
       "id": "baobab",
@@ -1977,9 +1854,6 @@
       "path": "wood",
       "raw_item": "wood_baobab",
       "final_item": "lumber_baobab",
-      "raw": 320,
-      "pre": 1200,
-      "final": 450,
       "note": "Spongy: sell it sanded, planks lose value"
     },
     {
@@ -1987,10 +1861,7 @@
       "level": 1,
       "path": "wood",
       "raw_item": "wood_oak",
-      "final_item": "lumber_oak",
-      "raw": 340,
-      "pre": 420,
-      "final": 650
+      "final_item": "lumber_oak"
     },
     {
       "id": "redwood",
@@ -1998,9 +1869,6 @@
       "path": "wood",
       "raw_item": "wood_redwood",
       "final_item": "lumber_redwood",
-      "raw": 350,
-      "pre": 390,
-      "final": 980,
       "note": "Sanding does little; the planks are the prize"
     },
     {
@@ -2008,20 +1876,14 @@
       "level": 2,
       "path": "wood",
       "raw_item": "wood_maple",
-      "final_item": "lumber_maple",
-      "raw": 380,
-      "pre": 550,
-      "final": 1000
+      "final_item": "lumber_maple"
     },
     {
       "id": "cherry",
       "level": 2,
       "path": "wood",
       "raw_item": "wood_cherry",
-      "final_item": "lumber_cherry",
-      "raw": 520,
-      "pre": 840,
-      "final": 1300
+      "final_item": "lumber_cherry"
     },
     {
       "id": "ironwood",
@@ -2029,9 +1891,6 @@
       "path": "wood",
       "raw_item": "wood_ironwood",
       "final_item": "lumber_ironwood",
-      "raw": 840,
-      "pre": 880,
-      "final": 2300,
       "note": "Too hard to sand much; mill it"
     },
     {
@@ -2040,9 +1899,6 @@
       "path": "wood",
       "raw_item": "wood_frost",
       "final_item": "lumber_frost",
-      "raw": 1000,
-      "pre": 1000,
-      "final": 2700,
       "note": "Sanding melts the frost a little"
     },
     {
@@ -2051,9 +1907,6 @@
       "path": "wood",
       "raw_item": "wood_spirit",
       "final_item": "lumber_spirit",
-      "raw": 1600,
-      "pre": 1300,
-      "final": 4300,
       "note": "Sanding scuffs the glow; planks bring it back"
     },
     {
@@ -2062,9 +1915,6 @@
       "path": "wood",
       "raw_item": "wood_mahogany",
       "final_item": "lumber_mahogany",
-      "raw": 1800,
-      "pre": 2700,
-      "final": 5300,
       "note": "Grows in one hidden valley"
     },
     {
@@ -2073,9 +1923,6 @@
       "path": "wood",
       "raw_item": "wood_ebony",
       "final_item": "lumber_ebony",
-      "raw": 2100,
-      "pre": 3000,
-      "final": 6000,
       "note": "Trees are very small and hard to find"
     },
     {
@@ -2083,20 +1930,14 @@
       "level": 3,
       "path": "wood",
       "raw_item": "wood_ember",
-      "final_item": "lumber_ember",
-      "raw": 2200,
-      "pre": 2900,
-      "final": 3900
+      "final_item": "lumber_ember"
     },
     {
       "id": "tin",
       "level": 1,
       "path": "metal",
       "raw_item": "ore_tin",
-      "final_item": "ingot_tin",
-      "raw": 280,
-      "pre": 390,
-      "final": 480
+      "final_item": "ingot_tin"
     },
     {
       "id": "zinc",
@@ -2104,9 +1945,6 @@
       "path": "metal",
       "raw_item": "ore_zinc",
       "final_item": "ingot_zinc",
-      "raw": 340,
-      "pre": 390,
-      "final": 820,
       "note": "Dull bar, but refined zinc is in demand"
     },
     {
@@ -2114,20 +1952,14 @@
       "level": 1,
       "path": "metal",
       "raw_item": "ore_iron",
-      "final_item": "ingot_iron",
-      "raw": 450,
-      "pre": 680,
-      "final": 980
+      "final_item": "ingot_iron"
     },
     {
       "id": "magnetite",
       "level": 1,
       "path": "metal",
       "raw_item": "ore_magnetite",
-      "final_item": "ingot_lodesteel",
-      "raw": 710,
-      "pre": 1000,
-      "final": 1600
+      "final_item": "ingot_lodesteel"
     },
     {
       "id": "copper",
@@ -2135,9 +1967,6 @@
       "path": "metal",
       "raw_item": "ore_copper",
       "final_item": "ingot_copper",
-      "raw": 620,
-      "pre": 980,
-      "final": 1000,
       "note": "Refining adds almost nothing"
     },
     {
@@ -2145,20 +1974,14 @@
       "level": 1,
       "path": "metal",
       "raw_item": "ore_nickel",
-      "final_item": "ingot_nickel",
-      "raw": 520,
-      "pre": 490,
-      "final": 1100
+      "final_item": "ingot_nickel"
     },
     {
       "id": "silver",
       "level": 2,
       "path": "metal",
       "raw_item": "ore_silver",
-      "final_item": "ingot_silver",
-      "raw": 980,
-      "pre": 1500,
-      "final": 2200
+      "final_item": "ingot_silver"
     },
     {
       "id": "tungsten",
@@ -2166,9 +1989,6 @@
       "path": "metal",
       "raw_item": "ore_tungsten",
       "final_item": "ingot_tungsten",
-      "raw": 1000,
-      "pre": 1100,
-      "final": 3900,
       "note": "Barely worth smelting - until it is refined"
     },
     {
@@ -2176,10 +1996,7 @@
       "level": 2,
       "path": "metal",
       "raw_item": "ore_cobalt",
-      "final_item": "ingot_cobalt",
-      "raw": 1400,
-      "pre": 2000,
-      "final": 2800
+      "final_item": "ingot_cobalt"
     },
     {
       "id": "bismuth",
@@ -2187,9 +2004,6 @@
       "path": "metal",
       "raw_item": "ore_bismuth",
       "final_item": "ingot_bismuth",
-      "raw": 2600,
-      "pre": 980,
-      "final": 1300,
       "note": "The crystals are worth more than the metal"
     },
     {
@@ -2197,30 +2011,21 @@
       "level": 2,
       "path": "metal",
       "raw_item": "ore_gold",
-      "final_item": "ingot_gold",
-      "raw": 1800,
-      "pre": 2600,
-      "final": 4200
+      "final_item": "ingot_gold"
     },
     {
       "id": "platinum",
       "level": 3,
       "path": "metal",
       "raw_item": "ore_platinum",
-      "final_item": "ingot_platinum",
-      "raw": 2400,
-      "pre": 3800,
-      "final": 5600
+      "final_item": "ingot_platinum"
     },
     {
       "id": "sunstone",
       "level": 3,
       "path": "metal",
       "raw_item": "ore_sunstone",
-      "final_item": "ingot_sunsteel",
-      "raw": 3000,
-      "pre": 4300,
-      "final": 6000
+      "final_item": "ingot_sunsteel"
     },
     {
       "id": "starmetal",
@@ -2228,9 +2033,6 @@
       "path": "metal",
       "raw_item": "ore_starmetal",
       "final_item": "ingot_starsteel",
-      "raw": 3300,
-      "pre": 4200,
-      "final": 6500,
       "note": "Fell from the sky onto one island"
     },
     {
@@ -2238,66 +2040,42 @@
       "level": 1,
       "path": "gem",
       "raw_item": "gem_quartz",
-      "final_item": "jewel_quartz",
-      "raw": 220,
-      "pre": 470,
-      "final": 400,
-      "note": "Worth more polished"
+      "final_item": "jewel_quartz"
     },
     {
       "id": "obsidian",
       "level": 1,
       "path": "gem",
       "raw_item": "gem_obsidian",
-      "final_item": "jewel_obsidian",
-      "raw": 450,
-      "pre": 900,
-      "final": 650,
-      "note": "Brittle: cutting chips it, sell it polished"
+      "final_item": "jewel_obsidian"
     },
     {
       "id": "jade",
       "level": 1,
       "path": "gem",
       "raw_item": "gem_jade",
-      "final_item": "jewel_jade",
-      "raw": 680,
-      "pre": 1900,
-      "final": 1500,
-      "note": "All the value is in the polish"
+      "final_item": "jewel_jade"
     },
     {
       "id": "amethyst",
       "level": 1,
       "path": "gem",
       "raw_item": "gem_amethyst",
-      "final_item": "jewel_amethyst",
-      "raw": 600,
-      "pre": 1200,
-      "final": 1600,
-      "note": "Worth more cut"
+      "final_item": "jewel_amethyst"
     },
     {
       "id": "emerald",
       "level": 2,
       "path": "gem",
       "raw_item": "gem_emerald",
-      "final_item": "jewel_emerald",
-      "raw": 2000,
-      "pre": 3900,
-      "final": 5600,
-      "note": "Worth more cut"
+      "final_item": "jewel_emerald"
     },
     {
       "id": "ruby",
       "level": 2,
       "path": "gem",
       "raw_item": "gem_ruby",
-      "final_item": "jewel_ruby",
-      "raw": 2100,
-      "pre": 4700,
-      "final": 5400,
-      "note": "Worth more cut"
+      "final_item": "jewel_ruby"
     },
     {
       "id": "diamond",
@@ -2305,9 +2083,6 @@
       "path": "gem",
       "raw_item": "gem_diamond",
       "final_item": "jewel_diamond",
-      "raw": 3800,
-      "pre": 5600,
-      "final": 12500,
       "note": "Polish does little; the cut is everything"
     },
     {
@@ -2316,9 +2091,6 @@
       "path": "wood",
       "raw_item": "wood_glowcap",
       "final_item": "lumber_glowcap",
-      "raw": 1300,
-      "pre": 1200,
-      "final": 3600,
       "note": "Fungal caves only. Spongy until it is planked"
     },
     {
@@ -2327,9 +2099,6 @@
       "path": "gem",
       "raw_item": "gem_sapphire",
       "final_item": "jewel_sapphire",
-      "raw": 2200,
-      "pre": 4600,
-      "final": 6200,
       "note": "Ice caves only; its colour shows best polished"
     },
     {
@@ -2338,9 +2107,6 @@
       "path": "stone",
       "raw_item": "stone_sandstone",
       "final_item": "glass",
-      "raw": 60,
-      "pre": 60,
-      "final": 480,
       "note": "Refined, it turns into glass"
     },
     {
@@ -2349,9 +2115,6 @@
       "path": "stone",
       "raw_item": "stone_limestone",
       "final_item": "stone_limestone",
-      "raw": 70,
-      "pre": 70,
-      "final": 70,
       "note": "Building stone: sold as it is, or crushed"
     },
     {
@@ -2360,9 +2123,6 @@
       "path": "stone",
       "raw_item": "stone_slate",
       "final_item": "stone_slate",
-      "raw": 110,
-      "pre": 110,
-      "final": 110,
       "note": "Building stone: sold as it is, or crushed"
     },
     {
@@ -2371,9 +2131,6 @@
       "path": "stone",
       "raw_item": "stone_granite",
       "final_item": "stone_granite",
-      "raw": 130,
-      "pre": 130,
-      "final": 130,
       "note": "Building stone: sold as it is, or crushed"
     },
     {
@@ -2382,9 +2139,6 @@
       "path": "stone",
       "raw_item": "stone_basalt",
       "final_item": "stone_basalt",
-      "raw": 100,
-      "pre": 100,
-      "final": 100,
       "note": "Building stone: sold as it is, or crushed"
     },
     {
@@ -2393,9 +2147,6 @@
       "path": "stone",
       "raw_item": "stone_marble",
       "final_item": "stone_marble",
-      "raw": 260,
-      "pre": 260,
-      "final": 260,
       "note": "Building stone: sold as it is, or crushed"
     }
   ]

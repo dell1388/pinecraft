@@ -145,15 +145,6 @@
     "material_share": 0.05
   },
 
-  "economy": {
-    "_about": "price_multiplier scales every sale price. Prices move once a market week (week_days days; day length is day_length_seconds in prices.json), by material: every form of a material shares its week's move. How far a material swings runs from volatility_cheap (for things worth cheap_value $/m3 or less) down to volatility_dear (dear_value $/m3 or more), on a log scale between.",
-    "price_multiplier": 1.0,
-    "week_days": 7,
-    "volatility_cheap": 0.6,
-    "volatility_dear": 0.06,
-    "cheap_value": 25,
-    "dear_value": 8000
-  },
 
   "world": {
     "_about": "Trees grow in groves of their own kind: tree_count is roughly how many there are across the map; grove_radius (m) is how big a grove is, grove_share how many of a kind stand in one rather than as strays. starter_forest_trees: the wood a short walk from the plot. ostars_tree_count: how many trees stand on the Ostars map (its forests are grown in stands, thick in the woods and bare in the desert, so it carries more than the islands). steps_tree_count: the same for the Three Steps map, which has more land. vehicle_clearance: no tree or rock appears within this many metres of a vehicle. kill_plane_y: loose pieces below this height are put back on the surface (keep it under the deepest cave, about -90).",
@@ -175,23 +166,10 @@
     "dam_m3": 6.0,
     "shaft_props_m3": 2.0,
     "grove_refill_seconds": 75.0,
-    "cache_reward_share": 0.7,
     "rock_every_seconds": 7.0,
     "rock_knock_speed": 4.0,
     "race_countdown_seconds": 3.0,
     "race_checkpoint_metres": 90.0
-  },
-  "commissions": {
-    "_about": "Jobs out on the map. offers: how many are going at once. most_taken: how many can be on at once. base_pay + pay_per_metre for the way there + pay_per_road_piece, pay_per_crate or pay_per_m3 for the work make up what one pays; rank_bonus is what each step of reputation adds (0.08 is 8%). nearest_metres: no job is nearer home than this.",
-    "offers": 4,
-    "most_taken": 3,
-    "base_pay": 500.0,
-    "pay_per_metre": 0.7,
-    "pay_per_road_piece": 80.0,
-    "pay_per_crate": 90.0,
-    "pay_per_m3": 260.0,
-    "rank_bonus": 0.08,
-    "nearest_metres": 160.0
   },
   "events": {
     "_about": "World events (the list is in events.json). first_seconds: how long into a game the first comes. gap_min_seconds and gap_max_seconds: the wait between one starting and the next. most_at_once: how many run together. clear_metres: how far from every player a road is blocked or a bridge falls.",
@@ -209,7 +187,6 @@
     "service_minutes": 20.0,
     "service_heat": 0.6,
     "bunkhouse_hands": 2,
-    "hand_wage": 60.0,
     "hand_lifts": 60.0,
     "dog_reach": 26.0,
     "lamp_reach": 8.0

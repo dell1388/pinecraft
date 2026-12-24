@@ -342,13 +342,15 @@ func top_ratio() -> float:
 	return g[g.size() - 1] if not g.is_empty() else 1.0
 
 func grip_scale() -> float:
-	return GRIP_MULT * part_stat(&"tyres", "grip", 1.0) * trail.grip
+	return GRIP_MULT * part_stat(&"tyres", "grip", 1.0) * trail.grip * upkeep.grip
 
 ## The parts fitted to this vehicle (from its pad): track -> level.
 var part_levels: Dictionary = {}
 
 ## What sand, snow, heat and water do to it (exactly nothing elsewhere).
 var trail := TruckTrail.new(self)
+## Its fuel, tires and bodywork.
+var upkeep := Upkeep.new(self)
 
 ## A cab with doors and a roof: out of the sun, and warm inside.
 func closed_cab() -> bool:
@@ -1470,6 +1472,7 @@ func _physics_process(delta: float) -> void:
 		return
 	if net_follow:
 		_net_follow_step(delta)
+	upkeep.step(delta)
 	_poll -= delta
 	if _poll <= 0.0:
 		_poll = 0.1
@@ -1975,7 +1978,7 @@ func _drive_wheels() -> void:
 	var n := float(wheel_bodies.size())
 	var target := 0.0
 	var torque := 0.0
-	var full := max_speed * speed_scale() * bonus * trail.speed
+	var full := max_speed * speed_scale() * bonus * trail.speed * upkeep.speed
 	var manual := manual_gearbox()
 	if not manual:
 		# It shifts for the speed being asked for, not flat-out's.
@@ -2007,11 +2010,11 @@ func _drive_wheels() -> void:
 		torque = _brake_torque() * (8.0 if skid else 1.0)
 	elif absf(throttle) > 0.05:
 		# Reverse is a low gear of its own.
-		var top: float = full * ratio if throttle > 0.0 else max_speed * 0.5 * trail.speed
+		var top: float = full * ratio if throttle > 0.0 else max_speed * 0.5 * trail.speed * upkeep.speed
 		if throttle < 0.0 and manual:
 			pull = pow(1.0 / maxf(0.05, gears[0] if not gears.is_empty() else 1.0), GEAR_TORQUE_EXP)
 		target = throttle * top / wheel_radius
-		torque = engine_force_max * engine_scale() * pull * bonus * wheel_radius / n
+		torque = engine_force_max * engine_scale() * upkeep.pull * pull * bonus * wheel_radius / n
 	else:
 		# Coasting: only the drag of the drivetrain.
 		torque = mass * 9.8 / n * wheel_radius * rolling_resistance
@@ -2176,11 +2179,12 @@ func to_dict() -> Dictionary:
 				t.basis.z.x, t.basis.z.y, t.basis.z.z]})
 	return {"vehicle": String(vehicle_id),
 		"position": [global_position.x, global_position.y, global_position.z],
-		"yaw": global_rotation.y, "locked": locked, "locked_by": locked_by, "strapped": straps.on, "cargo": entries, "food": Vitals.food_to_dict(larder),
+		"yaw": global_rotation.y, "locked": locked, "locked_by": locked_by, "strapped": straps.on, "cargo": entries, "food": Vitals.food_to_dict(larder), "upkeep": upkeep.to_save(),
 		"loader": [loader.lift, loader.tilt, loader.locked, String(loader.attachment)] if loader != null else []}
 
 func from_dict(d: Dictionary) -> void:
 	larder = Vitals.food_from_dict(d.get("food", {}))
+	upkeep.from_net(d.get("upkeep"))
 	locked = bool(d.get("locked", false))
 	locked_by = String(d.get("locked_by", ""))
 	var p: Array = d.get("position", [0, 2, 0])

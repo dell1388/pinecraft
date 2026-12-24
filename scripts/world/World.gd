@@ -60,7 +60,7 @@ const OUTDOOR_AMBIENT := 0.6
 ## The same with shaders on, under the film-like curve, and the sun there.
 const GOLDEN_AMBIENT := 0.8
 const SUN_ENERGY := 2.3
-const STARTING_MONEY := 250
+static var STARTING_MONEY: int = int(Balance.num("start.money", 60.0))
 
 @export var tree_count: int = int(Balance.num("world.tree_count", 14000.0))
 @export var rock_count: int = 80
@@ -333,6 +333,7 @@ func _ready() -> void:
 	quests = QuestLog.new()
 	quests.name = "Quests"
 	quests.setup(GameData.quest_pool(), GameData.quest_slots())
+	quests.mirror = Net.is_client()
 	add_child(quests)
 
 	_lap("terrain+decor")
@@ -432,11 +433,18 @@ func _ready() -> void:
 			_unstick_player()
 			# Trucks on their pads may come a frame later.
 			_unstick_player.call_deferred()
+		# A save from before a truck came with the game, and none bought since.
+		if loaded and SaveSystem.from_old_prices and plot.pads().is_empty() and not PlayerState.owns_vehicle():
+			_starter_truck()
 	loaded_game = loaded
 	if not loaded and not Net.is_client():
 		# A starting float, so the first sawmill is a few tree-loads away
 		# rather than an hour of hauling.
 		Economy.add_money(STARTING_MONEY)
+		_starter_truck()
+	if not Net.is_client():
+		quests.towns = _order_towns()
+		quests.new_day()
 
 	# The checklist catches up with the save before anyone is listening, so a
 	# loaded game does not open with a volley of "done" messages.
@@ -2165,6 +2173,12 @@ func _check_discovery(delta: float) -> void:
 ## The biggest chunk of ore that turns up in the ground, m3.
 const MAX_CHUNK := 2.0
 
+## How big a gemstone in the ground is, kg, for a roll of 0 to 1: mostly small,
+## a great one now and then, and none past the most a gem can be.
+static func gem_size(roll: float) -> float:
+	var least := Balance.num("gems.small_kg", 10.0)
+	return least * pow(ItemDef.GEM_MAX_KG / least, pow(roll, Balance.num("gems.rare_power", 3.0)))
+
 func _build_rock(kind: Dictionary, form_seed: int) -> Node3D:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = form_seed
@@ -2177,6 +2191,9 @@ func _build_rock(kind: Dictionary, form_seed: int) -> Node3D:
 	# in; the big and the deep are the rarer ends of the range.
 	rock.embed = lerpf(float(kind.embed[0]), OreRock.MAX_EMBED, pow(rng.randf(), 1.4))
 	rock.volume = lerpf(float(kind.volume[0]), MAX_CHUNK, pow(rng.randf(), 1.6))
+	var def := GameData.item(kind.item)
+	if def != null and def.is_gem():
+		rock.volume = gem_size(rng.randf()) / def.density
 	return rock
 
 ## The buyer's yard: material left inside the fence is bought when the player
@@ -2284,6 +2301,46 @@ func _make_player() -> Player:
 
 ## Handed to the save system so a game saved before pads existed still gets its
 ## truck back.
+## A new player's truck: worn out, but it runs. On a pad of its own at the
+## front of the plot, and put away in the stock instead if nothing fits.
+func _starter_truck() -> void:
+	var start: Dictionary = GameData.money.get("start", {})
+	var def := GameData.building(StringName(String(start.get("truck", ""))))
+	if def == null:
+		return
+	PlayerState.add_copy(def.id)
+	if not PlayerState.is_unlocked(def.id):
+		PlayerState.unlocked_buildings.append(def.id)
+	var pad: VehiclePad = null
+	var reach := int(plot.half_extent / Plot.CELL)
+	for z in range(reach - 5, -reach, -2):
+		for x in [reach - 4, -reach + 1, 0]:
+			if plot.placement_error(def, Vector2i(x, z), Vector3i.ZERO) == "":
+				pad = plot.place(def, Vector2i(x, z), Vector3i.ZERO) as VehiclePad
+				break
+		if pad != null:
+			break
+	if pad == null:
+		return
+	var c: Array = start.get("paint", [0, 0, 0, 0])
+	pad.paint = Color(float(c[0]), float(c[1]), float(c[2]), float(c[3]))
+	pad.worn = [float(start.get("fuel", 1.0)), float(start.get("tires", 1.0)), float(start.get("body", 1.0))]
+	pad.spawn()
+
+## Who puts orders up on this map: its towns, or its trading posts.
+func _order_towns() -> Array[String]:
+	var out: Array[String] = []
+	if WorldMap.is_steps():
+		for name: String in ThreeSteps.TOWNS:
+			if int(ThreeSteps.TOWNS[name].style) != Settlement.Style.POWER:
+				out.append(name)
+		return out
+	out.append("Home Yard")
+	for post in outposts:
+		if post.kind == Outpost.Kind.TRADING_POST:
+			out.append(post.place_name)
+	return out
+
 func _spawn_vehicle_for_load() -> Node3D:
 	spawn_vehicle()
 	return hauler

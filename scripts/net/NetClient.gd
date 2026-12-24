@@ -473,6 +473,8 @@ func _state(id: int, s: Variant) -> void:
 		"i":
 			var item := node as LooseItem
 			item.claim = String(s.get("c", ""))
+			if float(s.get("k", 0.0)) > 0.0:
+				item.dims["cracked"] = float(s.k)
 			var want: Array = s.get("l", [])
 			if want.size() != item.limbs.size() or item.limbs_to_array() != want:
 				item.clear_limbs()
@@ -572,6 +574,8 @@ func _vehicle_state(v: Hauler, s: Dictionary) -> void:
 		v.straps.from_net(s.straps)
 	if s.has("trail") and not here:
 		v.trail.from_net(s.trail)
+	if s.has("up"):
+		v.upkeep.from_net(s.up)
 	if s.has("tub") and v.bed_kind == &"tub":
 		v._tub_angle = float(s.tub)
 		v._pose_tub(v._tub_angle)

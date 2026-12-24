@@ -190,6 +190,11 @@ func on_guest_event(peer: int, ev: Dictionary) -> void:
 			var jobs: Commissions = world.get("commissions")
 			if jobs != null:
 				tell_peer(peer, jobs.take(int(ev.get("id", -1))) if String(ev.get("do", "")) == "take" else jobs.drop(int(ev.get("id", -1))))
+		"order":
+			var log: QuestLog = world.get("quests")
+			if log != null:
+				var id := int(ev.get("id", -1))
+				tell_peer(peer, log.take(id, p.known_as()) if String(ev.get("do", "")) == "take" else log.drop(id, p.known_as()))
 		"hotbar":
 			if p.kit != null:
 				p.kit.set_hotbar(int(ev.get("slot", -1)), StringName(String(ev.get("id", ""))))
@@ -408,7 +413,7 @@ func _state_of(thing: Variant, kind: String) -> Variant:
 	match kind:
 		"i":
 			var item := thing as LooseItem
-			return {"l": item.limbs_to_array(), "c": item.claim}
+			return {"l": item.limbs_to_array(), "c": item.claim, "k": Solid.cracked(item.dims)}
 		"t":
 			return (thing as ChoppableTree).net_state()
 		"r":
@@ -432,7 +437,7 @@ func _state_of(thing: Variant, kind: String) -> Variant:
 		"v":
 			var v := thing as Hauler
 			var s := {"tub": v._tub_angle, "held": v.held, "ramps": v.ramp_pose,
-				"parts": v.part_levels, "trail": v.trail.to_net(), "straps": v.straps.to_net(), "lock": [v.locked, v.locked_by]}
+				"parts": v.part_levels, "trail": v.trail.to_net(), "up": v.upkeep.to_net(), "straps": v.straps.to_net(), "lock": [v.locked, v.locked_by]}
 			if v.rig != null:
 				var r := v.rig
 				s.rig = {"j": r.joints.duplicate(), "op": r.operating, "out": r.outriggers_down, "cs": String(r.claw_state),

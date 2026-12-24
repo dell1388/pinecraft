@@ -119,6 +119,9 @@ func _host() -> void:
 	_check(Net.host(PORT) == "", "the host opened its port")
 	await _load_world()
 	var start_money := Economy.money
+	# The starter truck is put away: the guest looks for the one truck there is.
+	for pad in world.plot.pads():
+		pad.recall()
 	# The whole base goes to the guest: more land than at the start, and a
 	# bin with something in it.
 	world.plot._apply_expansion(mini(2, GameData.max_expansion_tier()))
@@ -456,6 +459,18 @@ func _join() -> void:
 	await get_tree().create_timer(0.5).timeout
 	_check(JobBook.taken.size() == 1 and int(JobBook.taken[0].id) == asked, "the guest took a job through the host")
 	_check(world.commissions._sites.has(asked), "the job's stakes stand on the guest's side")
+	# The orders are the host's; one taken here is this player's, there.
+	var log := world.quests
+	_check(log.mirror and not log.offers.is_empty(), "the host's orders are here (%d)" % log.offers.size())
+	if not log.offers.is_empty():
+		var order := int(log.offers[0].id)
+		client.send_event({"t": "order", "do": "take", "id": order})
+		t = 0.0
+		while log.of(world.player.known_as()).is_empty() and t < 10.0:
+			await get_tree().create_timer(0.25).timeout
+			t += 0.25
+		var mine := log.of(world.player.known_as())
+		_check(mine.size() == 1 and int(mine[0].id) == order, "the guest took an order through the host")
 	# The journal here lists the host, and its button gives them permission.
 	var others: Array[String] = world.crew_names()
 	_check(others.size() == 1 and world.player.known_as() != others[0], "the guest's journal lists the host (%s)" % [others])

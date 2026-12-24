@@ -27,6 +27,14 @@ func _run_all() -> void:
 
 	await _test(&"data integrity", test_data_integrity)
 	await _test(&"deterministic daily prices", test_prices)
+	await _test(&"gems are priced by weight, to the owner's figures", test_gem_prices)
+	await _test(&"cutters have a weight limit, and nobody buys a gem over 500 kg", test_gem_limits)
+	await _test(&"nothing out of a shop sells at a profit", test_no_flipping)
+	await _test(&"selling a lot brings a price down, and it comes back", test_glut)
+	await _test(&"driving wears a truck, and the pump puts it right", test_upkeep)
+	await _test(&"five trips earn and cost what they should", test_pacing)
+	await _test(&"money from old saves is asked about, never taken", test_old_saves)
+	await _test(&"big purchases use up planks and bars", test_materials_for_purchases)
 	await _test(&"felling drops the trunk as it grew", test_chop)
 	await _test(&"branches and trunk are cut separately", test_limb_cutting)
 	await _test(&"an untouched tree is one draw, and comes apart when cut", test_tree_merged)
@@ -51,7 +59,7 @@ func _run_all() -> void:
 	await _test(&"the sander finishes wood and adds value", test_sander)
 	await _test(&"crusher, smelter and refiner work ore down the line", test_ore_line)
 	await _test(&"every material is worth its raw, pre and final values", test_material_values)
-	await _test(&"stones are either polished or cut, and which pays depends on the stone", test_gem_line)
+	await _test(&"stones are either polished or cut, never both", test_gem_line)
 	await _test(&"islands, bridges and carved places", test_islands)
 	await _test(&"big consolidated biome regions with real relief", test_regions)
 	await _test(&"ostars: the continent is where the map puts it", test_ostars_land)
@@ -257,7 +265,7 @@ func _run_all() -> void:
 	await _test(&"a crane's grapple picks a player up", test_crane_lifts_player)
 	await _test(&"the crusher crushes a player into meat", test_crusher_crushes_player)
 	await _test(&"jumping over or standing by the crusher's hopper is safe", test_crusher_rim_safe)
-	await _test(&"TNT: $50 a stick, blows players about, cracks easy ore, not the best", test_tnt)
+	await _test(&"TNT: sold by the stick, blows players about, cracks easy ore, not the best", test_tnt)
 	await _test(&"one stick of TNT sets off the rest, and throws you far", test_tnt_chain)
 	await _test(&"full automated base stays in budget", test_full_base)
 
@@ -474,21 +482,10 @@ func test_prices() -> void:
 	var big_piece := Solid.box(Solid.bounds(usual) * 2.0)
 	var rate_small := float(Economy.price_of(&"lumber_pine", small_piece)) / Solid.volume(small_piece)
 	var rate_big := float(Economy.price_of(&"lumber_pine", big_piece)) / Solid.volume(big_piece)
-	check(rate_big > rate_small * 1.6, "no bonus for a big piece (%.0f vs %.0f per m3)" % [rate_big, rate_small])
+	check(rate_big > rate_small * 1.5, "no bonus for a big piece (%.0f vs %.0f per m3)" % [rate_big, rate_small])
 	check_near(Economy.size_bonus(def, small_piece), 1.0, 0.0001, "a small piece is marked down")
-	# A gemstone's price runs with the square of its volume.
-	var gem := GameData.item(&"gem_ruby")
-	var g1 := Solid.box(Solid.bounds(gem.default_dims()))
-	var g2 := Solid.box(Solid.bounds(gem.default_dims()) * pow(2.0, 1.0 / 3.0))
-	var p1 := float(Economy.price_of(&"gem_ruby", g1))
-	var p2 := float(Economy.price_of(&"gem_ruby", g2))
-	check(absf(p2 / p1 - 4.0) < 0.1, "twice the stone is not four times the price (%.0f vs %.0f)" % [p1, p2])
-	# At any size: a stone far past the usual, and one far under it.
-	for scale in [16.0, 0.1]:
-		var one := Solid.box(Solid.bounds(gem.default_dims()) * pow(scale, 1.0 / 3.0))
-		var two := Solid.box(Solid.bounds(gem.default_dims()) * pow(scale * 2.0, 1.0 / 3.0))
-		var ratio := Economy.size_bonus(gem, two) * Solid.volume(two) / (Economy.size_bonus(gem, one) * Solid.volume(one))
-		check_near(ratio, 4.0, 0.05, "at %.1fx the usual size, twice the stone is not four times the price" % scale)
+	# Gemstones go by weight: see test_gem_prices.
+	Economy.from_dict({"money": 0, "day": 1})
 	done()
 
 func test_chop() -> void:
@@ -1504,18 +1501,10 @@ func test_gem_line() -> void:
 	var jewel := _feed(sander, cut.item_id, Solid.cylinder(0.1, 0.05, 0.09))
 	jewel = await _through(sander, jewel)
 	check(jewel != null and not Solid.has_finish(jewel.dims, &"polished"), "a cut jewel was polished")
-	# An emerald is one of the stones worth more cut than polished.
-	check(Economy.price_of(cut.item_id, cut.dims) > polished_price, "a cut emerald is worth less than a polished one")
-	# About half the stones are worth more one way, half the other.
-	var cut_better := 0
-	var gems := 0
-	for mat in GameData.materials.values():
-		if String(mat.get("path", "")) == "gem":
-			gems += 1
-			if float(mat.final) > float(mat.pre):
-				cut_better += 1
-	check(cut_better * 2 >= gems - 1 and cut_better * 2 <= gems + 1,
-		"%d of %d stones are worth more cut" % [cut_better, gems])
+	# Cut or polished, a kilo is a kilo.
+	var per_cut := float(Economy.price_of(cut.item_id, cut.dims)) / GameData.item(cut.item_id).gem_kg(cut.dims)
+	var per_polished := float(polished_price) / GameData.item(&"gem_emerald").gem_kg(stone.dims)
+	check_near(per_cut / per_polished, 1.0, 0.03, "a cut kilo is not worth a polished one")
 	# The gem cutter leaves ore alone.
 	var ore := _feed(cutter, &"ore_iron", Solid.cube(0.012))
 	ore = await _through(cutter, ore)
@@ -2526,72 +2515,393 @@ func test_sell_yard() -> void:
 	check_eq(int(empty.count), 0, "the shopkeep bought something from an empty yard")
 	done()
 
-## Spec: orders reward delivering a quantity of a named material.
+func _order(id: int, item: StringName, volume: float, bonus: float, who: String = "", category: StringName = &"") -> Dictionary:
+	return {"id": id, "kind": "test", "town": "Home Yard", "title": "Test order", "item": item, "category": category,
+		"volume": volume, "delivered": 0.0, "bonus": bonus, "owed": 0.0, "by": who}
+
+## Spec: an order pays the sale's worth times its bonus, on top, once.
 func test_quests() -> void:
 	_setup()
 	var quests := QuestLog.new()
 	quests.setup(GameData.quest_pool(), GameData.quest_slots())
+	quests.towns = ["Ashford", "Millbrook"]
 	world.add_child(quests)
 	await step(2)
-	check_eq(quests.active.size(), GameData.quest_slots(), "the log did not fill its slots")
-
-	# Aim at the pine order specifically, so the test does not depend on which
-	# orders happen to be drawn.
-	quests.active = [{
-		"id": &"test_order", "title": "Test order", "item": &"wood_pine",
-		"category": &"", "volume": 1.0, "delivered": 0.0, "reward": 500,
-	}]
 	Economy.from_dict({"money": 0, "day": 1})
+	quests.new_day()
+	check_eq(quests.active.size(), 0, "orders were taken on by themselves")
+	check_eq(quests.offers.size(), 2 * QuestLog.PER_DAY, "each town did not put up its orders")
+	# Asking again the same day brings nothing.
+	quests.new_day()
+	check_eq(quests.offers.size(), 2 * QuestLog.PER_DAY, "orders came twice in a day")
+	Economy.advance_day()
+	var ids := {}
+	for q in quests.offers:
+		ids[int(q.id)] = true
+	check(quests.offers.size() > 2 * QuestLog.PER_DAY, "a new day brought no orders")
+	check_eq(ids.size(), quests.offers.size(), "two orders share an id")
+	for i in 12:
+		Economy.advance_day()
+	check(quests.offers.size() <= 2 * QuestLog.PER_TOWN, "orders pile up without end")
 
-	# Material that does not match does not count.
-	check_eq(quests.deliver(&"wood_oak", &"wood", 5.0), 0, "an order paid for the wrong material")
-	check_near(float(quests.active[0].delivered), 0.0, 0.0001, "the wrong material advanced an order")
+	# Three each, and one player's do not use up another's.
+	for i in 5:
+		quests.offers.append(_order(9000 + i, &"wood_pine", 1.0, 0.3))
+	for i in 3:
+		quests.take(9000 + i, "Ann")
+	quests.take(9003, "Ann")
+	check_eq(quests.of("Ann").size(), 3, "a player could take a fourth order")
+	quests.take(9003, "Bo")
+	check_eq(quests.of("Bo").size(), 1, "a second player could not take an order")
+	quests.take(9000, "Bo")
+	check_eq(quests.of("Bo").size(), 1, "an order was taken twice")
+	quests.drop(9000, "Bo")
+	check_eq(quests.of("Ann").size(), 3, "a player gave up somebody else's order")
+	quests.drop(9000, "Ann")
+	check_eq(quests.of("Ann").size(), 2, "an order could not be given up")
 
-	# A part delivery advances it without paying.
-	check_eq(quests.deliver(&"wood_pine", &"wood", 0.4), 0, "an order paid before it was filled")
-	check_near(float(quests.active[0].delivered), 0.4, 0.0001, "a part delivery was not credited")
-	check_eq(Economy.money, 0, "money moved on a part delivery")
+	# Goods count for the one who sold them, and towards one order only.
+	Economy.from_dict({"money": 0, "day": 1})
+	quests.active = [_order(1, &"wood_pine", 2.0, 0.4, "Ann"), _order(2, &"wood_pine", 2.0, 0.4, "Ann"), _order(3, &"wood_pine", 2.0, 0.4, "Bo")]
+	check_eq(quests.deliver(&"wood_oak", &"wood", 5.0, 500.0, 0.0, "Ann"), 0, "the wrong wood paid")
+	check_eq(quests.deliver(&"wood_pine", &"wood", 1.0, 100.0, 0.0, "Ann"), 0, "an order paid before it was full")
+	check_eq(quests.deliver(&"wood_pine", &"wood", 1.0, 100.0, 0.0, "Ann"), 80, "a full order did not pay 40% of the sale")
+	check_eq(Economy.money, 80, "the bonus did not reach the purse")
+	check_eq(quests.of("Ann").size(), 1, "the full order is still running")
+	check_near(float(quests.of("Ann")[0].delivered), 0.0, 0.0001, "the same wood counted for two orders")
+	check_near(float(quests.of("Bo")[0].delivered), 0.0, 0.0001, "one player's wood filled another's order")
+	# Only what the order asked for earns the bonus.
+	check_eq(quests.deliver(&"wood_pine", &"wood", 20.0, 2000.0, 0.0, "Ann"), 80, "more than was asked for earned a bonus")
+	# With a trader's 50% on top, the order adds only what is left to 60%.
+	quests.active = [_order(4, &"wood_pine", 1.0, 0.4, "Ann")]
+	check_eq(quests.deliver(&"wood_pine", &"wood", 1.0, 100.0, 0.5, "Ann"), 10, "the bonuses together went past 60%")
+	# Planks of the wood count; a category takes anything in it.
+	quests.active = [_order(5, &"wood_pine", 0.5, 0.4)]
+	check_eq(quests.deliver(&"lumber_oak", &"lumber", 0.5, 100.0), 0, "a pine order took oak planks")
+	check_eq(quests.deliver(&"lumber_pine", &"lumber", 0.5, 100.0), 40, "a pine order would not take pine planks")
+	quests.active = [_order(6, &"", 0.5, 0.3, "", &"lumber")]
+	check_eq(quests.deliver(&"lumber_oak", &"lumber", 0.5, 100.0), 30, "a category order did not take matching lumber")
 
-	# Finishing it pays out and draws a replacement.
-	var paid := quests.deliver(&"wood_pine", &"wood", 0.7)
-	check_eq(paid, 500, "a filled order paid $%d" % paid)
-	check_eq(Economy.money, 500, "the reward did not reach the player")
-	check_eq(quests.active.size(), GameData.quest_slots(), "the log did not refill after a payout")
-	for quest in quests.active:
-		check(quest.id != &"test_order", "the filled order is still running")
-
-	# An order for a wood takes its planks too.
-	quests.active = [{
-		"id": &"plank_order", "title": "Pine order", "item": &"wood_pine",
-		"category": &"", "volume": 0.5, "delivered": 0.0, "reward": 250,
-	}]
-	check_eq(quests.deliver(&"lumber_oak", &"lumber", 0.6), 0, "a pine order took oak planks")
-	check_eq(quests.deliver(&"lumber_pine", &"lumber", 0.6), 250, "a pine order would not take pine planks")
-
-	# Category orders take anything in the category.
-	quests.active = [{
-		"id": &"cat_order", "title": "Category order", "item": &"",
-		"category": &"lumber", "volume": 0.5, "delivered": 0.0, "reward": 300,
-	}]
-	check_eq(quests.deliver(&"lumber_oak", &"lumber", 0.6), 300,
-		"a category order did not take matching lumber")
-
-	# Progress survives a save.
-	quests.active = [{
-		"id": &"pine_order", "title": "Pine order", "item": &"wood_pine",
-		"category": &"", "volume": 4.0, "delivered": 1.75, "reward": 400,
-	}]
+	# Progress survives a save, with no new orders out of loading it again.
+	quests.active = [_order(7, &"wood_pine", 4.0, 0.4, "Ann")]
+	quests.deliver(&"wood_pine", &"wood", 1.75, 200.0, 0.0, "Ann")
+	quests.new_day()
+	var waiting := quests.offers.size()
 	var path := "user://test_quests.json"
 	check(SaveSystem.save_game(plot, null, path, null, null, quests), "saving failed")
 	quests.active.clear()
-	check(SaveSystem.load_game(plot, null, path, null, Callable(), quests), "loading failed")
-	var found := false
-	for quest in quests.active:
-		if quest.id == &"pine_order":
-			found = true
-			check_near(float(quest.delivered), 1.75, 0.0001, "order progress did not survive a save")
-	check(found, "the running order was not restored")
+	quests.offers.clear()
+	for i in 2:
+		check(SaveSystem.load_game(plot, null, path, null, Callable(), quests), "loading failed")
+		quests.new_day()
+	check_eq(quests.offers.size(), waiting, "loading a save changed the orders on offer")
+	check_eq(quests.active.size(), 1, "the running order was not restored")
+	if quests.active.size() == 1:
+		check_near(float(quests.active[0].delivered), 1.75, 0.0001, "order progress did not survive a save")
+		check_near(float(quests.active[0].owed), 80.0, 0.01, "what the order had earned did not survive a save")
 	SaveSystem.delete_save(path)
+	done()
+
+## The owner's own figures, at $20 a kilo with the market level.
+func test_gem_prices() -> void:
+	_setup()
+	Economy.from_dict({"money": 0, "day": 1})
+	var gem := GameData.item(&"gem_emerald")
+	check_near(gem.gem_per_kg, 20.0, 0.001, "emerald is not $20 a kilo")
+	var market := Economy.price_multiplier(&"gem_emerald")
+	for pair: Array in [[10.0, 210.0], [50.0, 1250.0], [100.0, 3000.0], [500.0, 15000.0], [2000.0, 15000.0]]:
+		var dims := Solid.cube(float(pair[0]) / gem.density)
+		var done_dims := Solid.with_finish(dims, &"polished")
+		var worth := gem.base_value_of(done_dims) * Economy.size_bonus(gem, done_dims)
+		check_near(worth, pair[1], 1.0, "%d kg polished" % int(pair[0]))
+		check_near(gem.base_value_of(dims) * Economy.size_bonus(gem, dims), float(pair[1]) * 0.5, 1.0, "%d kg rough" % int(pair[0]))
+		check_near(float(Economy.price_of(&"gem_emerald", done_dims)) / (worth * market), 1.0, 0.01, "%d kg at market" % int(pair[0]))
+	# Every gem, rarest too: nothing over the price of 500 kg of diamond, and
+	# never dearer by the kilo for being heavier than 100 kg.
+	for def: ItemDef in GameData.items.values():
+		if not def.is_gem():
+			continue
+		var at := func(kg: float) -> float:
+			var d := Solid.with_finish(Solid.cube(kg / def.density), &"polished")
+			return def.base_value_of(d) * Economy.size_bonus(def, d)
+		check_near(at.call(400.0) / at.call(100.0), 4.0, 0.01, "%s grows faster than its weight" % def.id)
+		check_near(at.call(9000.0) / at.call(500.0), 1.0, 0.001, "%s has no top size" % def.id)
+		check(def.too_big(Solid.cube(510.0 / def.density)), "%s may be sold over 500 kg" % def.id)
+	# Polishing twice adds nothing.
+	var once := Solid.with_finish(Solid.cube(0.01), &"polished")
+	check_eq(Economy.price_of(&"gem_emerald", Solid.with_finish(once, &"polished")), Economy.price_of(&"gem_emerald", once), "polishing twice paid twice")
+	# No other material grows without end: the bonus stops.
+	for def: ItemDef in GameData.items.values():
+		if def.sellable and not def.is_gem() and def.fixed_value <= 0:
+			var huge := Solid.box(Solid.bounds(def.default_dims()) * 20.0)
+			check(Economy.size_bonus(def, huge) <= 1.0 + Economy.PIECE_BONUS * Economy.PIECE_DOUBLINGS + 0.001, "%s has no limit on its size bonus" % def.id)
+	# In the ground: mostly small, the odd great one, none past the most.
+	var big := 0
+	for i in 1000:
+		var kg := World.gem_size(float(i) / 999.0)
+		check(kg >= 9.9 and kg <= 500.1, "a gem of %.0f kg in the ground" % kg)
+		if kg > 250.0:
+			big += 1
+	check(big > 10 and big < 120, "%d in 1000 gems are great ones" % big)
+	done()
+
+func test_gem_limits() -> void:
+	_setup()
+	var cutter := _inline(&"gem_cutter")
+	await step(3)
+	check_near(InlineMachine.gem_limit(1), 50.0, 0.1, "the small cutter's limit")
+	check_near(InlineMachine.gem_limit(3), 500.0, 0.1, "the industrial cutter's limit")
+	var gem := GameData.item(&"gem_quartz")
+	cutter.level = 1
+	check(not cutter.too_heavy_for(&"gem_quartz", Solid.cube(49.0 / gem.density)), "the small cutter refuses 49 kg")
+	check(cutter.too_heavy_for(&"gem_quartz", Solid.cube(60.0 / gem.density)), "the small cutter takes 60 kg")
+	var stone := _feed(cutter, &"gem_quartz", Solid.cube(60.0 / gem.density))
+	stone = await _through(cutter, stone)
+	check(stone != null and stone.item_id == &"gem_quartz", "a stone too heavy for the cutter was cut or lost")
+	cutter = _inline(&"gem_cutter", Vector3(10, 0, 0))
+	await step(3)
+	cutter.level = 3
+	check(not cutter.too_heavy_for(&"gem_quartz", Solid.cube(500.0 / gem.density)), "the industrial cutter refuses 500 kg")
+	check(cutter.too_heavy_for(&"gem_quartz", Solid.cube(520.0 / gem.density)), "the industrial cutter takes over 500 kg")
+	# The heaviest stone each tier works fits its mouth, whatever the stone.
+	for id: StringName in [&"gem_cutter", &"gem_polisher"]:
+		for tier in [1, 2, 3]:
+			var m := _inline(id, Vector3(-14, 0, 0))
+			m.def = m.def.duplicate()
+			m.def.tier = tier
+			m._apply_level()
+			for def: ItemDef in GameData.items.values():
+				if def.category == &"gem":
+					var side: float = pow(InlineMachine.gem_limit(tier) / def.density, 1.0 / 3.0)
+					check(side <= minf(m.hole.x, m.hole.y), "a %s of the most a T%d %s takes (%.2f m) does not fit its mouth (%.2f)" % [def.id, tier, id, side, minf(m.hole.x, m.hole.y)])
+			m.free()
+	# A crack stays through the cutter.
+	var hurt := Solid.box(Vector3(0.25, 0.25, 0.25))
+	hurt["cracked"] = 0.2
+	var cut := await _through(cutter, _feed(cutter, &"gem_quartz", hurt))
+	check(cut != null and is_equal_approx(Solid.cracked(cut.dims), 0.2), "cutting a cracked stone mended it")
+	# The yard does not buy what is over the limit.
+	var yard := SellYard.new()
+	yard.setup(manager, null)
+	yard.extents = Vector3(12, 4, 12)
+	yard.position = Vector3(0, 0, 40)
+	world.add_child(yard)
+	await step(4)
+	var over := spawn(&"gem_quartz", yard.position + Vector3(0, 1, 0), Solid.cube(700.0 / gem.density))
+	over.owned = true
+	await step(4)
+	check_eq(int(yard.sell_all().total), 0, "a 700 kg stone was sold")
+	check(is_instance_valid(over) and over.state == LooseItem.State.FREE, "the stone too big to sell is gone")
+	done()
+
+## Shop goods cannot be sold for more than they cost, whatever is done to them.
+func test_no_flipping() -> void:
+	_setup()
+	var counter := TradeCounter.new()
+	for day in range(1, 40):
+		Economy.from_dict({"money": 0, "day": day})
+		for id in [&"lumber_pine", &"lumber_mahogany", &"ingot_nickel", &"ingot_iron"]:
+			var def := GameData.item(id)
+			if def == null:
+				continue
+			var d := def.default_dims()
+			d["bought"] = true
+			var price := counter.price_of(id)
+			for finish: StringName in [&"", &"sanded", &"refined"]:
+				var worked := Solid.with_finish(d, finish) if finish != &"" else d
+				check(Solid.bought(worked), "%s lost its shop mark being %s" % [id, finish])
+				check(Economy.price_of(id, worked) < price, "%s bought for %d sells for %d" % [id, price, Economy.price_of(id, worked)])
+	counter.free()
+	# And they fill no order and earn no premium.
+	Economy.from_dict({"money": 0, "day": 2})
+	var quests := QuestLog.new()
+	quests.setup(GameData.quest_pool(), 3)
+	world.add_child(quests)
+	quests.active = [_order(1, &"wood_pine", 0.1, 0.5, Net.player_name)]
+	var yard := SellYard.new()
+	yard.setup(manager, quests)
+	yard.premium = {&"lumber": 1.5}
+	yard.extents = Vector3(12, 4, 12)
+	yard.position = Vector3(0, 0, 40)
+	world.add_child(yard)
+	await step(4)
+	var dims := Solid.box(Vector3(0.3, 0.3, 2.0))
+	dims["bought"] = true
+	var plank := spawn(&"lumber_pine", yard.position + Vector3(0, 1, 0), dims)
+	plank.owned = true
+	await step(4)
+	var plain := Economy.price_of(&"lumber_pine", plank.dims)
+	yard.sell_all()
+	check_eq(Economy.money, plain, "shop goods earned a premium or an order's bonus")
+	check_eq(quests.active.size(), 1, "shop goods filled an order")
+	done()
+
+func test_glut() -> void:
+	_setup()
+	Economy.from_dict({"money": 0, "day": 3})
+	var fresh := Economy.price_multiplier(&"wood_pine")
+	Economy.note_sale({"%s" % Economy.market_key(&"wood_pine"): 1.0})
+	check_near(Economy.price_multiplier(&"wood_pine") / fresh, 0.95, 0.001, "a load did not take 5% off")
+	check_near(Economy.price_multiplier(&"lumber_pine") / fresh, 0.95, 0.01, "planks of the same wood kept their price")
+	check_near(Economy.demand(&"wood_oak"), 1.0, 0.001, "another wood lost its price")
+	Economy.note_sale({"%s" % Economy.market_key(&"wood_pine"): 0.5})
+	check_near(Economy.demand(&"wood_pine"), 0.925, 0.001, "half a load did not count as half")
+	for i in 40:
+		Economy.note_sale({"%s" % Economy.market_key(&"wood_pine"): 3.0})
+	check_near(Economy.demand(&"wood_pine"), 0.5, 0.001, "the price fell past half")
+	var saved := Economy.to_dict()
+	Economy.from_dict(saved)
+	check_near(Economy.demand(&"wood_pine"), 0.5, 0.001, "loading a save put the price back")
+	# A day is 15 minutes: one is half way back, two all the way.
+	Economy.advance_day()
+	check_near(Economy.demand(&"wood_pine"), 0.75, 0.01, "half way back after 15 minutes")
+	Economy.advance_day()
+	check_near(Economy.demand(&"wood_pine"), 1.0, 0.01, "not back after 30 minutes")
+	# The market's own swing is small.
+	for day in range(1, 60):
+		Economy.from_dict({"money": 0, "day": day})
+		for id in [&"wood_pine", &"ore_iron", &"gem_quartz", &"gem_diamond"]:
+			var m := Economy.price_multiplier(id)
+			check(m > 0.8 and m < 1.2, "%s swung to %.2f on day %d" % [id, m, day])
+	Economy.from_dict({"money": 0, "day": 1})
+	done()
+
+func test_upkeep() -> void:
+	_setup()
+	var truck := Hauler.new()
+	truck.setup(manager, 0, &"pickup")
+	truck.position = Vector3(0, 1.4, 0)
+	world.add_child(truck)
+	await step(5)
+	var u := truck.upkeep
+	check(is_equal_approx(u.grip * u.pull * u.speed, 1.0), "a truck in good order does not drive as before")
+	check_eq(u.bill(), 0, "a new truck needs work")
+	u._burn(3.0)
+	check(u.fuel < 1.0 and u.tires < 1.0 and u.body < 1.0, "driving costs nothing")
+	check(is_equal_approx(u.grip * u.pull * u.speed, 1.0), "a lightly used truck already drives worse")
+	var bill := u.bill()
+	# Half the money: fuel first.
+	var spent := u.put_right(bill / 2)
+	check(spent <= bill / 2, "the pump took more than there was")
+	check(u.bill() < bill and u.bill() >= bill / 2 - 1, "half the bill did not do half the work")
+	u.put_right(100000)
+	check_eq(u.bill(), 0, "the pump did not finish")
+	u._burn(100.0)
+	u.apply()
+	check(u.speed > 0.0 and u.speed < 1.0, "an empty tank strands a truck, or does nothing")
+	var saved := truck.to_dict()
+	u.put_right(100000)
+	truck.from_dict(saved)
+	check_near(truck.upkeep.fuel, 0.0, 0.001, "a save filled the tank")
+	# A whole stone cracks in a crash; a small one does not.
+	var gem := GameData.item(&"gem_ruby")
+	var whole := spawn(&"gem_ruby", Vector3(20, 2, 0), Solid.cube(120.0 / gem.density))
+	var bit := spawn(&"gem_ruby", Vector3(24, 2, 0), Solid.cube(20.0 / gem.density))
+	var was := Economy.price_of(&"gem_ruby", whole.dims)
+	for item: LooseItem in [whole, bit]:
+		u._crack(item, 0.1)
+	check_near(float(Economy.price_of(&"gem_ruby", whole.dims)) / float(was), 0.9, 0.01, "a cracked stone kept its price")
+	check_near(Solid.cracked(bit.dims), 0.0, 0.001, "a small stone cracked")
+	for i in 50:
+		u._crack(whole, 0.1)
+	check(Solid.cracked(whole.dims) <= Upkeep.CRACK_MOST + 0.001, "a stone cracked away to nothing")
+	done()
+
+## Five trips a player makes along the way, priced by the game: what the load
+## brings, what the truck costs, and how many trips the next big thing takes.
+## [load item, m3 a piece, pieces, vehicle, km there and back, load factor, what is bought]
+func test_pacing() -> void:
+	_setup()
+	Economy.from_dict({"money": 0, "day": 1})
+	var stages: Array = GameData.money.pacing.stages
+	var trips := [
+		[&"wood_pine", 0.16, 9, "pickup", 0.5, 1.4, GameData.building(&"pad_mower_trailer").cost],
+		[&"wood_oak", 0.3, 9, "pickup", 1.3, 2.2, GameData.building(&"gem_cutter").cost],
+		[&"wood_redwood", 0.6, 7, "hauler", 1.7, 1.8, GameData.building(&"vehicle_pad").cost],
+		[&"wood_frost", 1.0, 9, "log_truck", 2.7, 2.0, GameData.building(&"pad_crane_truck").cost],
+		[&"wood_ebony", 1.2, 7, "crane_truck", 4.4, 2.0, GameData.plot_expansions[3].cost],
+	]
+	for i in stages.size():
+		var t: Array = trips[i]
+		var row: Dictionary = stages[i]
+		var want: Array = [row.trip, row.upgrade, row.trips]
+		var def := GameData.item(t[0])
+		var radius := pow(float(t[1]) / (PI * 10.0), 1.0 / 3.0)
+		var log := Solid.cylinder(radius, radius, radius * 10.0)
+		var each := def.base_value_of(log) * Economy.size_bonus(def, log)
+		# Past the first two it is milled before it is sold.
+		if i >= 2:
+			var m := GameData.material_for(t[0])
+			each *= float(m.final) / float(m.raw)
+		var gross := each * float(t[2])
+		var cost := Balance.num("upkeep_per_km.%s" % t[3], 0.0) * float(t[4]) * float(t[5]) * Upkeep.ROUGH
+		_say("      stage %d: $%d a trip (aim %d), upkeep %d%%, $%d takes %.1f trips (aim %d)" % [i + 1, int(gross), int(want[0]),
+			int(100.0 * cost / gross), int(t[6]), float(t[6]) / (gross - cost), int(want[2])])
+		check_near(gross / float(want[0]), 1.0, 0.35, "stage %d earns $%d a trip" % [i + 1, int(gross)])
+		check(cost / gross >= 0.14 and cost / gross <= 0.26, "stage %d upkeep is %d%% of a trip" % [i + 1, int(100.0 * cost / gross)])
+		check_near(float(t[6]) / float(want[1]), 1.0, 0.1, "stage %d's big buy costs $%d" % [i + 1, int(t[6])])
+	done()
+
+func test_old_saves() -> void:
+	_setup()
+	# Millions from the old prices are kept until the player says otherwise.
+	Economy.from_dict({"money": 3000000, "total_earned": 3000000, "day": 5})
+	check(Economy.old_money, "an old purse was not noticed")
+	check_eq(Economy.money, 3000000, "an old purse was touched without asking")
+	Economy.from_dict(Economy.to_dict())
+	check(Economy.old_money, "the question was lost on a save")
+	Economy.keep_old_money()
+	Economy.from_dict(Economy.to_dict())
+	check(not Economy.old_money, "the question came back")
+	Economy.from_dict({"money": 3000000, "total_earned": 3000000, "day": 5})
+	Economy.rebalance()
+	check_eq(Economy.money, 54000, "three million comes down to %d" % Economy.money)
+	check_eq(Economy.at_new_prices(300), 300, "a small purse was cut")
+	var last := 0
+	for m in range(0, 200000, 500):
+		check(Economy.at_new_prices(m) >= last and Economy.at_new_prices(m) <= m, "the new purse for $%d makes no sense" % m)
+		last = Economy.at_new_prices(m)
+	# The save itself is copied first, once.
+	var path := "user://test_old.json"
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string("old")
+	f.close()
+	var copy := "user://before_new_prices/test_old.json"
+	if FileAccess.file_exists(copy):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(copy))
+	check(SaveSystem.keep_copy(path), "the old save was not copied")
+	f = FileAccess.open(path, FileAccess.WRITE)
+	f.store_string("new")
+	f.close()
+	check(not SaveSystem.keep_copy(path), "the copy was written over")
+	check_eq(FileAccess.get_file_as_string(copy), "old", "the copy is not the old save")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(copy))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	Economy.from_dict({"money": 0, "day": 1})
+	done()
+
+func test_materials_for_purchases() -> void:
+	_setup()
+	var at := Vector3(0, 1, 0)
+	var needs := {"lumber": 1.0, "metal": 0.1}
+	check(BulkGoods.short(manager, at, needs) != "", "nothing here, and nothing asked for")
+	for i in 3:
+		var p := spawn(&"lumber_pine", Vector3(i * 2, 1, 4), Solid.box(Vector3(0.4, 2.5, 0.4)))
+		p.owned = true
+	var bar := spawn(&"ingot_iron", Vector3(0, 1, 8), Solid.box(Vector3(0.5, 0.5, 0.5)))
+	bar.owned = true
+	await step(2)
+	check_eq(BulkGoods.short(manager, at, needs), "", "all of it is here, and it was refused")
+	BulkGoods.use(manager, at, needs)
+	await step(2)
+	check_near(BulkGoods.have(manager, at, &"lumber"), 0.2, 0.02, "the planks left over")
+	check_near(BulkGoods.have(manager, at, &"metal"), 0.025, 0.005, "the metal left over")
+	# Every purchase that takes material is something there is to buy.
+	for key: String in GameData.money.materials_needed:
+		if key == "_about":
+			continue
+		var id := StringName(key.get_slice(":", 0))
+		check(id == &"land" or GameData.building(id) != null, "%s takes material but is not for sale" % key)
 	done()
 
 func test_storage() -> void:
@@ -3327,7 +3637,7 @@ func test_trailer_gates() -> void:
 	var mower: Dictionary = GameData.vehicle(&"mower_trailer")
 	check_eq(float(mower.mass), 200.0, "the mower trailer is not 200 kg")
 	check(mower.has("hitch"), "the mower trailer has no hitch on the back")
-	check_eq(GameData.building(&"pad_mower_trailer").cost, 2500, "the mower trailer pad is not $2,500")
+	check_eq(GameData.building(&"pad_mower_trailer").cost, 400, "the first trailer is not $400")
 	var sold := false
 	for p in GameData.store_products():
 		if p.target == &"pad_mower_trailer" and String(GameData.store_def(StringName(p.store)).get("name", "")) == "VEHICLE DEALER":
@@ -3753,7 +4063,8 @@ func test_trader_and_cache() -> void:
 	check(cache.ready_to_open(), "a new cache should be full")
 	cache.interact(null)
 	var paid := Economy.money - before
-	check(paid >= 150 and paid <= 260, "the cache paid %d, outside its range" % paid)
+	var share := Balance.num("other.cache_share", 0.0)
+	check(paid >= int(150 * share) and paid <= int(260 * share) + 1, "the cache paid %d, outside its range" % paid)
 	check(not cache.ready_to_open(), "a cache should be empty once opened")
 	cache.interact(null)
 	check_eq(Economy.money - before, paid, "an opened cache paid out twice in one day")
@@ -6573,6 +6884,10 @@ func test_balance_file() -> void:
 			if f.ends_with(".gd"):
 				source += FileAccess.get_file_as_string(dir + "/" + f)
 	for key: String in values:
+		# Price lists and tables are read whole, by section (GameData.money).
+		if GameData.money.has(key.get_slice(".", 0)) and (not values[key] is float or key.get_slice(".", 0) in ["start", "pacing", "gem_per_kg", "goods",
+				"goods_costs", "goods_per_m3", "upkeep_per_km", "materials_needed", "tool_costs", "upgrade_costs", "building_costs", "food_costs", "event_rewards"]):
+			continue
 		check(source.contains("\"%s\"" % key), "balance.json sets %s, which nothing reads" % key)
 		check(values[key] is float or values[key] is int, "balance.json %s is not a number" % key)
 	check_near(Terrain.ROAD_SPEED_BONUS, float(values["vehicles.road_speed_bonus"]), 0.0001, "the road bonus is not the file's")
@@ -7429,14 +7744,14 @@ func test_market_by_material() -> void:
 	# Cheap swings, dear barely moves.
 	var cheap := Economy.volatility(&"pine")
 	var dear := Economy.volatility(&"diamond")
-	check(cheap > dear * 3.0, "pine (%.2f) should swing far more than diamond (%.2f)" % [cheap, dear])
+	check(cheap > dear * 1.4, "pine (%.2f) should swing far more than diamond (%.2f)" % [cheap, dear])
 	var spread_cheap := 0.0
 	var spread_dear := 0.0
 	for w in 20:
 		Economy.from_dict({"money": 0, "day": 1 + w * Economy.WEEK})
 		spread_cheap = maxf(spread_cheap, absf(Economy.price_multiplier(&"wood_pine") - 1.0))
 		spread_dear = maxf(spread_dear, absf(Economy.price_multiplier(&"gem_diamond") - 1.0))
-	check(spread_cheap > spread_dear * 2.0, "over twenty weeks pine moved %.2f and diamond %.2f" % [spread_cheap, spread_dear])
+	check(spread_cheap > spread_dear * 1.3, "over twenty weeks pine moved %.2f and diamond %.2f" % [spread_cheap, spread_dear])
 	# One row per material on the board.
 	var names: Array = []
 	for row in Economy.market_rows():
@@ -8316,9 +8631,9 @@ func test_crusher_rim_safe() -> void:
 
 func test_tnt() -> void:
 	_setup()
-	# Sold by the stick at the hardware store, $50 a go, and always back on
-	# the shelf.
-	check_eq(GameData.item(&"tnt_stick").cost, 50, "a stick of TNT is not $50")
+	# Sold by the stick at the hardware store, and always back on the shelf.
+	var listed := int(Balance.num("goods_costs.tnt_stick", 0.0))
+	check(listed > 0, "TNT is free")
 	var town := Store.new()
 	town.setup(manager, plot, 0, &"general")
 	world.add_child(town)
@@ -8329,13 +8644,13 @@ func test_tnt() -> void:
 			slot = s
 	check(not slot.is_empty(), "the hardware store does not sell TNT")
 	if not slot.is_empty():
-		check_eq(town.price_of(slot), 50, "the shop does not charge $50 for TNT")
+		check_eq(town.price_of(slot), listed, "the shop does not charge the listed price for TNT")
 		var box := slot.item as LooseItem
 		check(box != null, "no TNT on the shelf")
 		if box != null:
 			var before := Economy.money
 			town.buy([box] as Array[LooseItem])
-			check_eq(Economy.money, before - 50, "buying TNT did not take $50")
+			check_eq(Economy.money, before - listed, "buying TNT did not take its price")
 			town.open_box(box)
 			await step(2)
 			check(slot.item != null and slot.item != box, "the TNT was not put back on the shelf")

@@ -4,7 +4,6 @@
       "id": "conveyor",
       "display_name": "Conveyor",
       "kind": "conveyor",
-      "cost": 210,
       "size": [
         1,
         1,
@@ -18,7 +17,6 @@
       "hidden": true,
       "display_name": "Fast Conveyor",
       "kind": "conveyor",
-      "cost": 850,
       "size": [
         1,
         1,
@@ -31,7 +29,6 @@
       "id": "splitter",
       "display_name": "3-Way Splitter",
       "kind": "splitter",
-      "cost": 510,
       "size": [
         3,
         1,
@@ -43,7 +40,6 @@
       "id": "filter",
       "display_name": "Filter",
       "kind": "filter",
-      "cost": 1300,
       "size": [
         2,
         1,
@@ -57,7 +53,6 @@
       "kind": "conveyor",
       "belt": "bend",
       "turn": -1,
-      "cost": 330,
       "size": [
         2,
         1,
@@ -72,7 +67,6 @@
       "kind": "conveyor",
       "belt": "bend",
       "turn": 1,
-      "cost": 330,
       "size": [
         2,
         1,
@@ -86,7 +80,6 @@
       "hidden": true,
       "display_name": "T Splitter",
       "kind": "splitter",
-      "cost": 450,
       "size": [
         2,
         1,
@@ -99,7 +92,6 @@
       "display_name": "3-into-1 Merger",
       "kind": "conveyor",
       "belt": "merge",
-      "cost": 580,
       "size": [
         3,
         1,
@@ -113,7 +105,6 @@
       "display_name": "Aligning Belt",
       "kind": "conveyor",
       "belt": "align",
-      "cost": 1300,
       "size": [
         1,
         1,
@@ -126,7 +117,6 @@
       "id": "sawmill",
       "display_name": "Planker",
       "kind": "inline",
-      "cost": 920,
       "size": [
         2,
         3,
@@ -139,7 +129,6 @@
       "id": "sander",
       "display_name": "Sander",
       "kind": "inline",
-      "cost": 660,
       "size": [
         2,
         3,
@@ -152,7 +141,6 @@
       "id": "furnace",
       "display_name": "Smelter",
       "kind": "inline",
-      "cost": 2080,
       "size": [
         2,
         3,
@@ -165,7 +153,6 @@
       "id": "refiner",
       "display_name": "Refiner",
       "kind": "inline",
-      "cost": 6890,
       "size": [
         2,
         3,
@@ -178,7 +165,6 @@
       "id": "gem_polisher",
       "display_name": "Gem Polisher",
       "kind": "inline",
-      "cost": 2470,
       "size": [
         2,
         3,
@@ -191,20 +177,18 @@
       "id": "gem_cutter",
       "display_name": "Gem Cutter",
       "kind": "inline",
-      "cost": 4030,
       "size": [
         2,
         3,
         5
       ],
       "machine": "gem_cutter",
-      "blurb": "Facets rough stones into jewels. Polish them in the gem polisher first for the best price."
+      "blurb": "Facets rough stones into jewels. Cut or polished, a stone is worth the same by the kilo: one or the other, not both."
     },
     {
       "id": "workbench",
       "display_name": "Workbench",
       "kind": "machine",
-      "cost": 8580,
       "size": [
         4,
         3,
@@ -219,7 +203,6 @@
       "hidden": true,
       "display_name": "Storage Bin",
       "kind": "storage",
-      "cost": 450,
       "size": [
         2,
         2,
@@ -232,7 +215,6 @@
       "id": "crusher",
       "display_name": "Crusher",
       "kind": "inline",
-      "cost": 20000,
       "size": [
         3,
         3,
@@ -249,7 +231,6 @@
         1,
         1
       ],
-      "cost": 10,
       "kind": "schematic",
       "blurb": "A plan. Fill it with material and it turns solid."
     },
@@ -262,7 +243,6 @@
         1,
         2
       ],
-      "cost": 20,
       "kind": "schematic",
       "blurb": "A plan. Fill it with material and it turns solid."
     },
@@ -276,7 +256,6 @@
         1
       ],
       "trim": [0, 0, 3],
-      "cost": 30,
       "kind": "schematic",
       "blurb": "A plan. Fill it with material and it turns solid."
     },
@@ -289,7 +268,6 @@
         3,
         1
       ],
-      "cost": 20,
       "kind": "schematic",
       "blurb": "A plan. Fill it with material and it turns solid."
     },
@@ -301,7 +279,6 @@
         1,
         3
       ],
-      "cost": 15,
       "kind": "schematic",
       "shape": "wedge",
       "blurb": "A ramp: a wedge rising toward its front. Fill it with material and it turns solid."
@@ -314,7 +291,6 @@
         3,
         1
       ],
-      "cost": 10,
       "kind": "schematic",
       "shape": "ladder",
       "blurb": "A ladder up to a roof or a platform. Fill it with material; then climb it (forward or jump to go up, back to come down)."
@@ -327,7 +303,6 @@
         2,
         1
       ],
-      "cost": 10,
       "kind": "schematic",
       "shape": "sign",
       "blurb": "A signboard on two posts. Fill it with material, then [E] at it to write what it says."
@@ -340,7 +315,6 @@
         2,
         1
       ],
-      "cost": 15,
       "kind": "schematic",
       "shape": "door",
       "blurb": "A doorway with a door that swings open. Fill it with material; then [E] opens and shuts it."
@@ -353,7 +327,6 @@
         3,
         1
       ],
-      "cost": 41,
       "kind": "schematic",
       "shape": "garage",
       "blurb": "A wide doorway with a door that swings up overhead - big enough for a truck. Fill it with material; then [E] opens and shuts it."
@@ -362,7 +335,6 @@
       "id": "vehicle_pad",
       "display_name": "Hauler Pad",
       "kind": "pad",
-      "cost": 25000,
       "size": [
         4,
         1,
@@ -376,7 +348,6 @@
       "display_name": "Dirt Bike Pad",
       "kind": "pad",
       "vehicle": "dirtbike",
-      "cost": 1280,
       "size": [
         2,
         1,
@@ -389,7 +360,6 @@
       "display_name": "Quad Bike Pad",
       "kind": "pad",
       "vehicle": "quad",
-      "cost": 3000,
       "size": [
         3,
         1,
@@ -402,7 +372,6 @@
       "display_name": "Pickup Pad",
       "kind": "pad",
       "vehicle": "pickup",
-      "cost": 4100,
       "size": [
         4,
         1,
@@ -415,7 +384,6 @@
       "display_name": "Buggy Pad",
       "kind": "pad",
       "vehicle": "buggy",
-      "cost": 15000,
       "size": [
         4,
         1,
@@ -428,7 +396,6 @@
       "display_name": "Crane Bobtail Pad",
       "kind": "pad",
       "vehicle": "log_truck",
-      "cost": 44000,
       "size": [
         4,
         1,
@@ -441,7 +408,6 @@
       "display_name": "Dump Truck Pad",
       "kind": "pad",
       "vehicle": "dump_truck",
-      "cost": 64000,
       "size": [
         4,
         1,
@@ -454,7 +420,6 @@
       "display_name": "Mobile Crane Pad",
       "kind": "pad",
       "vehicle": "crane_truck",
-      "cost": 110000,
       "size": [
         4,
         1,
@@ -467,7 +432,6 @@
       "display_name": "Utility Trailer Pad",
       "kind": "pad",
       "vehicle": "trailer",
-      "cost": 8000,
       "size": [
         3,
         1,
@@ -480,7 +444,6 @@
       "display_name": "Lawnmower Trailer Pad",
       "kind": "pad",
       "vehicle": "mower_trailer",
-      "cost": 2500,
       "size": [
         2,
         1,
@@ -493,7 +456,6 @@
       "display_name": "Logging Trailer Pad",
       "kind": "pad",
       "vehicle": "log_trailer",
-      "cost": 20000,
       "size": [
         4,
         1,
@@ -506,7 +468,6 @@
       "display_name": "Dump Trailer Pad",
       "kind": "pad",
       "vehicle": "dump_trailer",
-      "cost": 18000,
       "size": [
         4,
         1,
@@ -519,7 +480,6 @@
       "display_name": "Low-Loader Pad",
       "kind": "pad",
       "vehicle": "low_loader",
-      "cost": 14000,
       "size": [
         5,
         1,
@@ -532,7 +492,6 @@
       "display_name": "Front Loader Pad",
       "kind": "pad",
       "vehicle": "loader",
-      "cost": 28000,
       "size": [
         4,
         1,
@@ -544,7 +503,6 @@
       "id": "conveyor_ramp",
       "display_name": "Belt Ramp",
       "kind": "conveyor",
-      "cost": 390,
       "size": [
         1,
         3,
@@ -558,7 +516,6 @@
       "id": "conveyor_open",
       "display_name": "Borderless Belt",
       "kind": "conveyor",
-      "cost": 170,
       "size": [
         1,
         1,
@@ -573,7 +530,6 @@
       "hidden": true,
       "display_name": "Long Belt",
       "kind": "conveyor",
-      "cost": 450,
       "size": [
         1,
         1,
@@ -588,7 +544,6 @@
       "hidden": true,
       "display_name": "Wide Belt",
       "kind": "conveyor",
-      "cost": 580,
       "size": [
         2,
         1,
@@ -602,7 +557,6 @@
       "id": "garage",
       "display_name": "Garage",
       "kind": "garage",
-      "cost": 2400,
       "size": [
         6,
         5,
@@ -614,7 +568,6 @@
       "id": "bunkhouse",
       "display_name": "Bunkhouse",
       "kind": "bunkhouse",
-      "cost": 3000,
       "size": [
         6,
         3,
@@ -626,7 +579,6 @@
       "id": "kennel",
       "display_name": "Watchdog",
       "kind": "kennel",
-      "cost": 450,
       "size": [
         2,
         1,
@@ -638,7 +590,6 @@
       "id": "fence",
       "display_name": "Picket Fence",
       "kind": "doodad",
-      "cost": 20,
       "size": [
         1,
         1,
@@ -650,7 +601,6 @@
       "id": "lamp_post",
       "display_name": "Lamp Post",
       "kind": "doodad",
-      "cost": 61,
       "size": [
         1,
         3,
@@ -662,7 +612,6 @@
       "id": "bench",
       "display_name": "Park Bench",
       "kind": "doodad",
-      "cost": 51,
       "size": [
         1,
         1,
@@ -674,7 +623,6 @@
       "id": "planter",
       "display_name": "Flower Planter",
       "kind": "doodad",
-      "cost": 30,
       "size": [
         1,
         1,
@@ -686,7 +634,6 @@
       "id": "barrel",
       "display_name": "Barrel",
       "kind": "doodad",
-      "cost": 20,
       "size": [
         1,
         1,
@@ -698,7 +645,6 @@
       "id": "crate_stack",
       "display_name": "Crate Stack",
       "kind": "doodad",
-      "cost": 30,
       "size": [
         1,
         2,
@@ -710,7 +656,6 @@
       "id": "flag_pole",
       "display_name": "Flag Pole",
       "kind": "doodad",
-      "cost": 130,
       "size": [
         1,
         5,
@@ -722,7 +667,6 @@
       "id": "signpost",
       "display_name": "Signpost",
       "kind": "doodad",
-      "cost": 30,
       "size": [
         1,
         2,
@@ -734,7 +678,6 @@
       "id": "hay_bale",
       "display_name": "Hay Bales",
       "kind": "doodad",
-      "cost": 20,
       "size": [
         1,
         1,
@@ -746,7 +689,6 @@
       "id": "garden_gnome",
       "display_name": "Garden Gnome",
       "kind": "doodad",
-      "cost": 160,
       "size": [
         1,
         1,
@@ -758,7 +700,6 @@
       "id": "statue",
       "display_name": "Lumberjack Statue",
       "kind": "doodad",
-      "cost": 5300,
       "size": [
         2,
         4,
@@ -770,7 +711,6 @@
       "id": "fountain",
       "display_name": "Fountain",
       "kind": "doodad",
-      "cost": 4100,
       "size": [
         3,
         2,
@@ -782,7 +722,6 @@
       "id": "beacon",
       "display_name": "Crystal Beacon",
       "kind": "doodad",
-      "cost": 2100,
       "size": [
         1,
         3,
@@ -794,7 +733,6 @@
       "id": "topiary",
       "display_name": "Topiary Bush",
       "kind": "doodad",
-      "cost": 710,
       "size": [
         1,
         2,

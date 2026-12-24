@@ -121,6 +121,19 @@ static func save_game(plot: Plot, player: Node3D = null, path: String = "",
 	file.close()
 	return true
 
+## Whether the save read last was made under the old prices.
+static var from_old_prices: bool = false
+
+## A save about to be played under the new prices is copied first, once, to
+## saves/before_new_prices, exactly as it was.
+static func keep_copy(path: String) -> bool:
+	var dir := path.get_base_dir() + "/before_new_prices"
+	var to := "%s/%s" % [dir, path.get_file()]
+	if FileAccess.file_exists(to):
+		return false
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(dir))
+	return DirAccess.copy_absolute(ProjectSettings.globalize_path(path), ProjectSettings.globalize_path(to)) == OK
+
 static func has_save(path: String = "") -> bool:
 	return FileAccess.file_exists(path if path != "" else current_path())
 
@@ -142,6 +155,9 @@ static func load_game(plot: Plot, player: Node3D = null, path: String = "",
 	var doc: Dictionary = parsed
 	if int(doc.get("version", 0)) > VERSION:
 		push_warning("SaveSystem: save is from a newer version; loading anyway")
+	from_old_prices = int((doc.get("economy", {}) as Dictionary).get("prices", 1)) < Economy.PRICES
+	if from_old_prices:
+		keep_copy(path)
 	PlayerState.from_dict(doc.get("player_state", {}))
 	PlayerState.vitals.from_dict(doc.get("survival", {}))
 	Economy.from_dict(doc.get("economy", {}))

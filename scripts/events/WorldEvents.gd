@@ -40,6 +40,11 @@ static func table() -> Array:
 		var doc: Variant = JSON.parse_string(FileAccess.get_file_as_string(PATH))
 		if doc is Dictionary:
 			_table = doc.events
+			# What each one pays is with the rest of the money.
+			var pays: Dictionary = GameData.money.get("event_rewards", {})
+			for r: Dictionary in _table:
+				if pays.has(r.id):
+					r["prizes" if pays[r.id] is Array else "reward"] = pays[r.id]
 	return _table
 
 static func row(id: String) -> Dictionary:
