@@ -173,6 +173,10 @@ func on_batch(batch: Array) -> void:
 					RaceBook.from_dict({"times": e.times})
 				if races != null:
 					races.apply(e.s, func(id: int) -> Variant: return _nodes.get(id, null))
+			"events":
+				var events: WorldEvents = world.get("events")
+				if events != null:
+					events.apply(e.s)
 			"ghost":
 				var on: Races = world.get("races")
 				if on != null and on.track(String(e.on)) != null:
@@ -332,6 +336,7 @@ func _spawn(e: Dictionary) -> void:
 			v.setup(world.get("manager"), 0, StringName(e.veh))
 			if e.has("paint"):
 				v.paint_override = Color(float(e.paint[0]), float(e.paint[1]), float(e.paint[2]))
+			v.stranded = bool(e.get("stranded", false))
 			v.terrain = world.get("terrain")
 			_mirror.add_child(v)
 			_solid_picture(v)

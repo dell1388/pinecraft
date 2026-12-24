@@ -34,6 +34,9 @@ var give_ghost: Callable
 ## A guest's copy: told, not deciding.
 var mirror: bool = false
 
+## Somebody finished: who, how many laps, in how many seconds.
+signal finished(who: Variant, laps: int, total: float)
+
 var loop: bool = false
 var laps: int = 1
 var gates: Array[Dictionary] = []       ## {at, dir}; the last is the finish
@@ -257,6 +260,7 @@ func _finish(r: Dictionary, total: float) -> void:
 	if int(res.rank) > 0:
 		line += ". Number %d in %s" % [res.rank, bracket_text(r.key)]
 	tell.call(r.who, line)
+	finished.emit(r.who, int(r.laps), total)
 	# Whoever is still out there hears who is home.
 	for other in racers:
 		if other.heat == r.heat and is_instance_valid(other.who):

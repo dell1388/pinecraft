@@ -5,7 +5,7 @@ extends Control
 ## controls. Opens over play without pausing it - the belts keep running while
 ## you read the market.
 
-const TABS := ["Orders", "Map", "Market", "Upgrades", "Controls"]
+const TABS := ["Orders", "Events", "Map", "Market", "Upgrades", "Controls"]
 
 var quests: QuestLog
 var plot: Plot
@@ -92,6 +92,9 @@ func _process(delta: float) -> void:
 
 func _signature() -> String:
 	match TABS[_tab]:
+		"Events":
+			var events: WorldEvents = world.get("events") if world != null else null
+			return events.signature() if events != null else ""
 		"Orders":
 			var sig := ""
 			if quests != null:
@@ -124,6 +127,8 @@ func _rebuild() -> void:
 	match TABS[_tab]:
 		"Orders":
 			_orders()
+		"Events":
+			_events_page()
 		"Map":
 			_map_page()
 		"Market":
@@ -132,6 +137,51 @@ func _rebuild() -> void:
 			_upgrades()
 		"Controls":
 			_body.add_child(KeyGuide.sheet())
+
+## What is going on in the world. With unlimited money on (Settings > Debug)
+## there is a button for every event, to try them.
+func _events_page() -> void:
+	_note("Things happen out in the world every few minutes. Whatever has a place is marked on the map and the compass.")
+	var events: WorldEvents = world.get("events") if world != null else null
+	if events == null:
+		return
+	if events.active.is_empty():
+		_note("All quiet just now.")
+	for e in events.active:
+		var scene: EventScene = events.scenes.get(int(e.n), null)
+		if scene == null:
+			continue
+		var shell := UIKit.panel("Row")
+		var col := UIKit.vbox(5)
+		shell.add_child(col)
+		var top := UIKit.hbox(8)
+		var title := UIKit.label(String(scene.def.name), "", 18, events.color_of(e))
+		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		top.add_child(title)
+		top.add_child(UIKit.label("%s left" % UIKit.clock(float(e.left)), "Small"))
+		col.add_child(top)
+		if scene.share() >= 0.0:
+			col.add_child(UIKit.bar(scene.share(), events.color_of(e), 7))
+		var text := UIKit.label(scene.line(), "Small")
+		text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		col.add_child(text)
+		_body.add_child(shell)
+	if not Settings.flag(&"unlimited_money") or events.mirror:
+		return
+	_section("Try one")
+	var grid := GridContainer.new()
+	grid.columns = 4
+	for r: Dictionary in WorldEvents.table():
+		var id := String(r.id)
+		var b := UIKit.button(String(r.name), func() -> void:
+			if events.running(id):
+				events.stop(events.of(id))
+			elif not events.start(id):
+				_note("There is nowhere for that on this map just now.")
+			_built_sig = "")
+		b.custom_minimum_size.x = 190
+		grid.add_child(b)
+	_body.add_child(grid)
 
 func _map_page() -> void:
 	var row := UIKit.hbox(18)

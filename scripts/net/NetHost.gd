@@ -260,6 +260,19 @@ func _send_races() -> void:
 		_race_sent[peer] = [h, RaceBook.version]
 		_post(peer, entry)
 
+## The world events going on, to whoever has not heard how they stand.
+var _events_sent: Dictionary = {}
+func _send_events() -> void:
+	var events: WorldEvents = world.get("events")
+	if events == null:
+		return
+	var s := events.net_state()
+	var h := WorldEvents.net_signature(s)
+	for peer in _ready_peers:
+		if int(_events_sent.get(peer, 0)) != h:
+			_events_sent[peer] = h
+			_post(peer, {"t": "events", "s": s})
+
 func _post(peer: int, entry: Dictionary) -> void:
 	if not _mail.has(peer):
 		_mail[peer] = []
@@ -367,6 +380,8 @@ func _spawn_entry(id: int, thing: Variant, kind: String) -> Dictionary:
 			e.veh = String(v.vehicle_id)
 			e.x = _pose(v.global_transform)
 			e.paint = [v.paint.r, v.paint.g, v.paint.b]
+			if v.stranded:
+				e.stranded = true
 		"p":
 			var p := thing as Player
 			var peer := _peer_of(p)
@@ -530,6 +545,7 @@ func _physics_process(delta: float) -> void:
 				(_mail[peer] as Array).append(mine)
 	if check_state:
 		_send_races()
+		_send_events()
 	if _tick % VIEW_EVERY == 0:
 		for peer in _ready_peers:
 			var p := _guest(peer)

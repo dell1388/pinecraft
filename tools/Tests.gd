@@ -6548,7 +6548,7 @@ func test_balance_file() -> void:
 	check(values.size() >= 20, "balance.json has only %d values" % values.size())
 	var source := ""
 	for dir in ["res://scripts/core", "res://scripts/player", "res://scripts/physics", "res://scripts/vehicle",
-			"res://scripts/world", "res://scripts/systems", "res://scripts/build", "res://scripts/survival", "res://scripts/race"]:
+			"res://scripts/world", "res://scripts/systems", "res://scripts/build", "res://scripts/survival", "res://scripts/race", "res://scripts/events"]:
 		for f in DirAccess.get_files_at(dir):
 			if f.ends_with(".gd"):
 				source += FileAccess.get_file_as_string(dir + "/" + f)

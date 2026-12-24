@@ -168,5 +168,13 @@
     "rock_knock_speed": 4.0,
     "race_countdown_seconds": 3.0,
     "race_checkpoint_metres": 90.0
+  },
+  "events": {
+    "_about": "World events (the list is in events.json). first_seconds: how long into a game the first comes. gap_min_seconds and gap_max_seconds: the wait between one starting and the next. most_at_once: how many run together. clear_metres: how far from every player a road is blocked or a bridge falls.",
+    "first_seconds": 240.0,
+    "gap_min_seconds": 200.0,
+    "gap_max_seconds": 420.0,
+    "most_at_once": 3,
+    "clear_metres": 90.0
   }
 }

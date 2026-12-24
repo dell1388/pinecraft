@@ -103,7 +103,7 @@ func _draw() -> void:
 		fixed.append(["Summit Outfitters", summit.global_position, Color(0.7, 0.62, 1.0)])
 	for f in fixed:
 		_marker(_to_map(f[1], rect), f[0], f[2], 6.0)
-	for poi in world.call("points_of_interest"):
+	for poi in world.call("map_points"):
 		var found: bool = poi.get("known", false) or world.call("discovered", poi.name)
 		var at := _to_map(poi.pos, rect)
 		if found:

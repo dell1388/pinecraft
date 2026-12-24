@@ -88,6 +88,11 @@ func role_at(point: Vector3) -> StringName:
 ## tools.json says, a building costs its unit price (a machine above its
 ## first tier, that level of its track), gear costs its next level.
 func price_of(slot: Dictionary) -> int:
+	var list := _list_price(slot)
+	# A sale or a shortage (see EventEffects) changes it for a while.
+	return int(round(float(list) * EventEffects.shop_price(slot.kind))) if list > 0 else list
+
+func _list_price(slot: Dictionary) -> int:
 	var target: StringName = slot.target
 	match slot.kind:
 		&"tool":
@@ -230,6 +235,7 @@ func _dress_box(box: LooseItem, slot: Dictionary) -> void:
 	label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	label.position = Vector3(0, -size.y * 0.5 + 0.05, face + 0.002)
 	box.add_extra_node(label)
+	slot["tag"] = label
 	if slot.kind == &"tier" or slot.kind == &"part":
 		var badge := Label3D.new()
 		badge.text = ("T%d" % int(slot.tier)) if slot.kind == &"tier" else ("L%d" % int(slot.get("level", 2)))
@@ -241,6 +247,14 @@ func _dress_box(box: LooseItem, slot: Dictionary) -> void:
 		badge.modulate = Color(1, 1, 1)
 		badge.position = Vector3(size.x * 0.5 - 0.14, size.y * 0.5 - 0.12, face + 0.004)
 		box.add_extra_node(badge)
+
+## Writes the prices on the shelf again, for a sale or the end of one.
+func reprice() -> void:
+	for slot in slots:
+		var tag: Variant = slot.get("tag", null)
+		if is_instance_valid(tag) and slot.item != null:
+			var cost := price_of(slot)
+			(tag as Label3D).text = "%s   %s" % [GameData.product_name(slot), UIKit.money(cost) if cost >= 0 else ""]
 
 ## Everything standing on the counter right now.
 func on_counter() -> Array[LooseItem]:

@@ -74,7 +74,7 @@ func _draw() -> void:
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 	# Found places, and the trucks.
-	for poi in world.call("points_of_interest"):
+	for poi in world.call("map_points"):
 		if world.call("discovered", poi.name):
 			var at := _to_mini(poi.pos, here)
 			if rect.has_point(at):

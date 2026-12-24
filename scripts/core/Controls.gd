@@ -60,6 +60,7 @@ const ACTIONS := [
 	# Driving
 	[&"enter_vehicle", "Get in / get out / crane claw", "Driving", ["F"]],
 	[&"hitch", "Hitch / unhitch a trailer", "Driving", ["T"]],
+	[&"lock_truck", "Lock / unlock a vehicle's load", "Driving", ["F6"]],
 	[&"unload", "Tailgate down / up (dump: tip)", "Driving", ["X"]],
 	[&"unload_one", "Drop one off the back", "Driving", ["Z"]],
 	[&"recover", "Recover (set upright)", "Driving", ["C"]],
