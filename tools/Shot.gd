@@ -2093,28 +2093,32 @@ func _draw_now(name: String, from := Vector3.INF, to := Vector3.ZERO) -> void:
 ## Round the Three Steps map (--map=steps): --only=03,07 for some of them.
 ## Each: name, from x, z, metres over the ground or water, at x, z, metres over.
 const STEPS_VIEWS := [
-	["01-above-south", 100, 3000, 1900, 0, 250, 0],
-	["02-above-lakes", -700, 1900, 620, 420, -500, 0],
-	["03-top-falls", 326, -1058, 7, 333, -1172, 14],
-	["04-top-falls-bridge", 270, -915, 22, 335, -1150, 6],
-	["05-low-falls", 262, 722, 7, 330, 676, 5],
-	["06-over-the-lip", 365, -1260, 12, 318, -1090, -20],
-	["07-high-lake", 420, -1290, 75, 250, -1800, 0],
-	["08-middle-lake", 560, 480, 75, 800, -450, 0],
-	["09-mill-isle", 500, -335, 14, 720, -215, 6],
-	["10-low-lake", -120, 760, 60, -620, 1080, 0],
-	["11-armsmeet", 45, 235, 22, -100, 345, 0],
-	["12-frostpan", -480, -2010, 45, -670, -2140, 0],
-	["13-watchman", 1190, -860, 45, 1500, -1350, 40],
-	["14-redrock", 1950, 1250, 60, 2140, 960, 0],
-	["15-bogs", -1600, 1260, 28, -1870, 1520, 0],
-	["16-ashmouth", 860, 1560, 40, 1200, 1950, 90],
-	["17-westfarm", -1250, -200, 25, -1420, -60, 0],
-	["18-home", 150, 210, 45, -20, -20, 0],
-	["19-redcut", 1800, 445, 9, 1990, 350, 3],
-	["20-stairs", 175, 850, 12, 285, 640, 8],
-	["21-slide-corner", 2045, 330, 5, 2180, 222, 5],
-	["22-armsmeet-town", -120, 400, 45, -240, 490, 0],
+	["01-above-south", 100, 3400, 2100, 0, 150, 0],
+	["02-above-west", -3100, 900, 1100, -300, -300, 0],
+	["03-top-falls", -985, -1085, 9, -1056, -1192, 12],
+	["04-top-falls-bridge", -1000, -950, 26, -985, -1130, 4],
+	["05-low-falls", -800, 740, 9, -731, 628, 6],
+	["06-spine", 900, -600, 150, 0, -1600, 60],
+	["07-high-lake", -1000, -1230, 90, -1150, -1800, 0],
+	["08-middle-lake", -560, 330, 70, -760, -450, 0],
+	["09-mill-isle", -400, -310, 16, -640, -215, 5],
+	["10-low-lake", -560, 760, 70, -1150, 1200, 0],
+	["11-armsmeet", 190, 980, 22, 110, 860, 3],
+	["12-frostpan", -1690, -1790, 50, -1930, -1930, 0],
+	["13-watchman", 820, -1080, 45, 250, -1500, 60],
+	["14-redrock", 1880, 480, 60, 2200, 100, 0],
+	["15-bogs", -1350, 1500, 30, -1750, 1800, 0],
+	["16-ashmouth", 1150, 1450, 60, 1760, 2060, 110],
+	["17-westfarm", -1180, 560, 30, -1390, 370, 0],
+	["18-home", 180, 190, 45, -40, -60, 0],
+	["19-redcut", 1520, 190, 9, 1690, -50, 4],
+	["20-stairs", -640, 900, 16, -700, 700, 10],
+	["21-north-fjord", 470, -1350, 60, 560, -2300, 0],
+	["22-the-sound", 150, 900, 60, 650, 1500, 0],
+	["23-the-neck", 1330, 1000, 60, 1640, 1500, 20],
+	["24-pineland", 700, -2150, 60, 1350, -2000, 0],
+	["25-greywall", -1250, -250, 40, -2000, -800, 90],
+	["26-beaver-arm", 760, 300, 45, 930, -500, 0],
 ]
 
 func shot_steps() -> void:
@@ -2181,12 +2185,12 @@ func shot_stepsreport() -> void:
 func shot_stepsplay() -> void:
 	var land := world.terrain
 	var p := world.player
-	p.global_position = Vector3(720, ThreeSteps.MIDDLE_LAKE + 1.0, 60)
+	p.global_position = Vector3(-660, ThreeSteps.MIDDLE_LAKE + 1.0, 60)
 	for i in 240:
 		await get_tree().physics_frame
 	print("swimmer at %.2f (lake %.2f, bed %.2f), swimming %s" % [p.global_position.y, land.water_surface(p.global_position.x, p.global_position.z),
 		land.height_at(p.global_position.x, p.global_position.z), p.swimming()])
-	for spot in [["bridge", Vector3(876, 9, -200.8)], ["lake", Vector3(720, 0, 60)]]:
+	for spot in [["bridge", Vector3(-784, 9, -203.7)], ["lake", Vector3(-660, 0, 60)]]:
 		var v := Hauler.new()
 		v.setup(world.manager, 0, &"pickup")
 		v.terrain = land
@@ -2635,6 +2639,9 @@ func shot_stepsgroves() -> void:
 				left += (pts[i] as Vector3).distance_to(pts[i + 1])
 			if left < 190.0:
 				break
+		# Not from the middle of a bridge: the truck is set down on the ground.
+		while pts.size() > 4 and (land.water_depth(pts[0].x, pts[0].z) > 0.0 or land.height_at(pts[0].x, pts[0].z) < pts[0].y - 0.8):
+			pts.pop_front()
 		print("%s: road end %.1f m from its mark, line of %d points, kind %s" % [name, near, pts.size(), w.kind])
 		for mended in [false, true]:
 			if mended:
@@ -2853,3 +2860,36 @@ func shot_rootstick() -> void:
 			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3.UP * 6.0, p + Vector3.DOWN * 6.0, Layers.WORLD | Layers.TREE | Layers.LOOSE))
 			row += " %5.2f" % (hit.position.y if not hit.is_empty() else -9.0)
 		print("ROW %d%s" % [i, row])
+
+## Ground heights and what stands along a line: `--line=x,z,x,z`.
+func shot_along() -> void:
+	var n: Array = Array(String(args["line"]).split(",")).map(func(s: String) -> float: return float(s))
+	var space := world.get_world_3d().direct_space_state
+	for i in 60:
+		await get_tree().physics_frame
+	for k in 41:
+		var p := Vector3(lerpf(n[0], n[2], k / 40.0), 0, lerpf(n[1], n[3], k / 40.0))
+		var y := world.terrain.height_at(p.x, p.z)
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(p.x, y + 30.0, p.z), Vector3(p.x, y - 2.0, p.z), Layers.WORLD | Layers.TREE | Layers.LOOSE))
+		print("ALONG %.0f,%.0f land %.1f top %.1f %s" % [p.x, p.z, y, hit.position.y if not hit.is_empty() else NAN, String(hit.collider.get_path()).right(50) if not hit.is_empty() else ""])
+
+## How steep each road is at its worst, over any 15 metres of it.
+func shot_grades() -> void:
+	var land := world.terrain
+	for road: Dictionary in land.road_paths:
+		var span := land._path_length(road.path)
+		var worst := 0.0
+		var where := Vector3.ZERO
+		var steep := 0
+		for k in range(0, maxi(1, int(span) - 15), 5):
+			var a := land._point_along(road.path, k)
+			var b := land._point_along(road.path, k + 15.0)
+			# The ground's own height, leaving out what a bridge carries it over.
+			if land.bridges.any(func(d: Dictionary) -> bool: return land._distance_to_path(a, [d.a, d.b]).x < 20.0):
+				continue
+			var g := absf(land.height_at(b.x, b.z) - land.height_at(a.x, a.z)) / 15.0
+			steep += int(g > 0.25) * 5
+			if g > worst:
+				worst = g
+				where = a
+		print("GRADE %4d m from %d,%d: worst %d%% at %d,%d; %d m over 25%%" % [span, road.path[0].x, road.path[0].z, worst * 100.0, where.x, where.z, steep])

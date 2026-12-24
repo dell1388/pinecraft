@@ -277,6 +277,15 @@ distance to water every 6 m. `scripts/world/ThreeSteps.gd` reads it, and holds
 the rivers, falls, roads, sites, tracks and region names. After changing the
 land, run the script and copy the falls it prints into `ThreeSteps.FALLS`.
 
+Redrawn on 2026-12-23. The hills and mountains rise as hard as `RANGES` says
+and are then worn down by the rain running off them (`erode`), which is what
+makes the valleys and spurs. The snow and the High Lake are in the north west,
+the Watchman range runs down the north to the lakes, Pineland and the North
+Fjord lie beyond it, Redrock is in the east behind a canyon, the Bogs in the
+south west, the Sound comes in from the south to Armsmeet, and Ashmouth stands
+on a land of its own over the Neck. Saves from before keep their plot, but
+anything left out in the country is where the old land was.
+
 - **Water above the sea**: the High Lake is at 56 m, the Middle Lake at 16 m
   and the Low Lake at sea level. `Terrain.lake_level(x, z)` is the still
   water's level at a place; use it, not 0, for anything about water.
@@ -304,7 +313,8 @@ land, run the script and copy the falls it prints into `ThreeSteps.FALLS`.
 - All of it is in `ThreeSteps.WORKS` and the tables under it; `FrontierBuilder`
   puts it up. `--shot=stepsplaces` takes its pictures, `--shot=stepscross`
   drives a truck over each mended bridge, `stepstow` trucks with
-  trailers, `stepsgroves` trucks into every grove, `--shot=stepsslide` watches the rocks.
+  trailers, `stepsgroves` trucks into every grove, `--shot=stepsslide` watches the rocks,
+  `--shot=grades` finds the steepest part of every road.
 - **Still to come**: villagers, traffic, weather, and animals if wanted.
 
 ### Ostars

@@ -8407,12 +8407,12 @@ func test_steps_land() -> void:
 	check_eq(int(home[0]), Terrain.Biome.WOODLAND, "home is not in the meadows")
 	for corner in [Vector2(2950, 2950), Vector2(-2950, -2950), Vector2(2950, -2950), Vector2(-2950, 2950)]:
 		check(float(o.sample(corner.x, corner.y)[1]) < -3.0, "the map's corner %s is not sea" % corner)
-	for lake in [[Vector2(250, -1750), ThreeSteps.HIGH_LAKE], [Vector2(720, 0), ThreeSteps.MIDDLE_LAKE]]:
+	for lake in [[Vector2(-1250, -1720), ThreeSteps.HIGH_LAKE], [Vector2(-660, 0), ThreeSteps.MIDDLE_LAKE]]:
 		var i := ThreeSteps._index(lake[0].x, lake[0].y)
 		check_near(o.water[i], lake[1], 0.05, "the lake's level at %s" % lake[0])
 		check(o.heights[i] < o.water[i] - 0.4, "the lake at %s is dry" % lake[0])
-	check(float(o.sample(-600, 950)[1]) < -0.4, "the Low Lake is dry")
-	for isle in [Vector2(330, -1660), Vector2(700, -250)]:
+	check(float(o.sample(-1120, 1100)[1]) < -0.4, "the Low Lake is dry")
+	for isle in [Vector2(-1130, -1690), Vector2(-655, -215)]:
 		var i := ThreeSteps._index(isle.x, isle.y)
 		check(o.heights[i] > o.water[i] + 0.3, "the island at %s is under water" % isle)
 	# Over each fall the water stands at the level the script has for it, and
@@ -8422,8 +8422,8 @@ func test_steps_land() -> void:
 		var below: Vector2 = f.at + f.flow * 14.0
 		check_near(o.water[ThreeSteps._index(above.x, above.y)], f.top, 0.3, "the water over %s" % f.name)
 		check_near(o.water[ThreeSteps._index(below.x, below.y)], f.foot, 0.3, "the water under %s" % f.name)
-	check_eq(int(o.sample(-650, -2130)[0]), Terrain.Biome.ICE, "Frostpan is not ice")
-	check_eq(int(o.sample(2150, 150)[0]), Terrain.Biome.DESERT, "Redrock is not desert")
+	check_eq(int(o.sample(-1930, -1930)[0]), Terrain.Biome.ICE, "Frostpan is not ice")
+	check_eq(int(o.sample(2150, 0)[0]), Terrain.Biome.DESERT, "Redrock is not desert")
 	check_eq(int(o.sample(-1850, 1650)[0]), Terrain.Biome.SWAMP, "the Bogs are not swamp")
 	var c: Vector2 = ThreeSteps.VOLCANO.centre
 	var rim: float = o.sample(c.x + 66.0, c.y)[1]
@@ -8455,8 +8455,8 @@ func test_steps_water() -> void:
 	o.configure(land)
 	land._cells = side - 1
 	land._heights = o.heights
-	check_near(land.water_surface(720, 0), ThreeSteps.MIDDLE_LAKE, 0.05, "the Middle Lake's surface")
-	check(land.water_depth(720, 0) > 0.4, "the Middle Lake has no depth")
+	check_near(land.water_surface(-660, 0), ThreeSteps.MIDDLE_LAKE, 0.05, "the Middle Lake's surface")
+	check(land.water_depth(-660, 0) > 0.4, "the Middle Lake has no depth")
 	check_near(land.water_surface(0, 0), 0.0, 0.001, "water over the plot")
 	check_eq(land.water_depth(0, 0), 0.0, "the plot is wet")
 	var sheet := PackedVector3Array()
