@@ -2093,28 +2093,36 @@ func _draw_now(name: String, from := Vector3.INF, to := Vector3.ZERO) -> void:
 ## Round the Three Steps map (--map=steps): --only=03,07 for some of them.
 ## Each: name, from x, z, metres over the ground or water, at x, z, metres over.
 const STEPS_VIEWS := [
-	["01-above-south", 100, 3000, 1900, 0, 250, 0],
-	["02-above-lakes", -700, 1900, 620, 420, -500, 0],
-	["03-top-falls", 326, -1058, 7, 333, -1172, 14],
-	["04-top-falls-bridge", 270, -915, 22, 335, -1150, 6],
-	["05-low-falls", 262, 722, 7, 330, 676, 5],
-	["06-over-the-lip", 365, -1260, 12, 318, -1090, -20],
-	["07-high-lake", 420, -1290, 75, 250, -1800, 0],
-	["08-middle-lake", 560, 480, 75, 800, -450, 0],
-	["09-mill-isle", 500, -335, 14, 720, -215, 6],
-	["10-low-lake", -120, 760, 60, -620, 1080, 0],
-	["11-armsmeet", 45, 235, 22, -100, 345, 0],
-	["12-frostpan", -480, -2010, 45, -670, -2140, 0],
-	["13-watchman", 1190, -860, 45, 1500, -1350, 40],
-	["14-redrock", 1950, 1250, 60, 2140, 960, 0],
-	["15-bogs", -1600, 1260, 28, -1870, 1520, 0],
-	["16-ashmouth", 860, 1560, 40, 1200, 1950, 90],
-	["17-westfarm", -1250, -200, 25, -1420, -60, 0],
-	["18-home", 150, 210, 45, -20, -20, 0],
-	["19-redcut", 1800, 445, 9, 1990, 350, 3],
-	["20-stairs", 175, 850, 12, 285, 640, 8],
-	["21-slide-corner", 2045, 330, 5, 2180, 222, 5],
-	["22-armsmeet-town", -120, 400, 45, -240, 490, 0],
+	["01-above-south", 100, 3400, 2100, 0, 150, 0],
+	["02-above-west", -3100, 900, 1100, -300, -300, 0],
+	["03-top-falls", -985, -1085, 9, -1056, -1192, 12],
+	["04-top-falls-bridge", -1000, -950, 26, -985, -1130, 4],
+	["05-low-falls", -800, 740, 9, -731, 628, 6],
+	["06-spine", 900, -600, 150, 0, -1600, 60],
+	["07-high-lake", -1000, -1230, 90, -1150, -1800, 0],
+	["08-middle-lake", -560, 330, 70, -760, -450, 0],
+	["09-mill-isle", -400, -310, 16, -640, -215, 5],
+	["10-low-lake", -560, 760, 70, -1150, 1200, 0],
+	["11-armsmeet", 190, 980, 22, 110, 860, 3],
+	["12-frostpan", -1690, -1790, 50, -1930, -1930, 0],
+	["13-watchman", 820, -1080, 45, 250, -1500, 60],
+	["14-redrock", 1880, 480, 60, 2200, 100, 0],
+	["15-bogs", -1350, 1500, 30, -1750, 1800, 0],
+	["16-ashmouth", 1150, 1450, 60, 1760, 2060, 110],
+	["17-westfarm", -1180, 560, 30, -1390, 370, 0],
+	["18-home", 180, 190, 45, -40, -60, 0],
+	["19-redcut", 1520, 190, 9, 1690, -50, 4],
+	["20-stairs", -640, 900, 16, -700, 700, 10],
+	["21-north-fjord", 470, -1350, 60, 560, -2300, 0],
+	["22-the-sound", 150, 900, 60, 650, 1500, 0],
+	["23-the-neck", 1330, 1000, 60, 1640, 1500, 20],
+	["24-pineland", 700, -2150, 60, 1350, -2000, 0],
+	["25-greywall", -1250, -250, 40, -2000, -800, 90],
+	["26-beaver-arm", 760, 300, 45, 930, -500, 0],
+	["27-wood-yard", 8, 138, 7, 44, 122, 1],
+	["28-yard-and-home", 85, 185, 26, 20, 60, 0],
+	["29-frostpan-side", -1700, -1880, 9, -1850, -1900, 0],
+	["30-frostpan-above", -1930, -1640, 230, -1930, -1900, 0],
 ]
 
 func shot_steps() -> void:
@@ -2181,12 +2189,12 @@ func shot_stepsreport() -> void:
 func shot_stepsplay() -> void:
 	var land := world.terrain
 	var p := world.player
-	p.global_position = Vector3(720, ThreeSteps.MIDDLE_LAKE + 1.0, 60)
+	p.global_position = Vector3(-660, ThreeSteps.MIDDLE_LAKE + 1.0, 60)
 	for i in 240:
 		await get_tree().physics_frame
 	print("swimmer at %.2f (lake %.2f, bed %.2f), swimming %s" % [p.global_position.y, land.water_surface(p.global_position.x, p.global_position.z),
 		land.height_at(p.global_position.x, p.global_position.z), p.swimming()])
-	for spot in [["bridge", Vector3(876, 9, -200.8)], ["lake", Vector3(720, 0, 60)]]:
+	for spot in [["bridge", Vector3(-784, 9, -203.7)], ["lake", Vector3(-660, 0, 60)]]:
 		var v := Hauler.new()
 		v.setup(world.manager, 0, &"pickup")
 		v.terrain = land
@@ -2635,6 +2643,9 @@ func shot_stepsgroves() -> void:
 				left += (pts[i] as Vector3).distance_to(pts[i + 1])
 			if left < 190.0:
 				break
+		# Not from the middle of a bridge: the truck is set down on the ground.
+		while pts.size() > 4 and (land.water_depth(pts[0].x, pts[0].z) > 0.0 or land.height_at(pts[0].x, pts[0].z) < pts[0].y - 0.8):
+			pts.pop_front()
 		print("%s: road end %.1f m from its mark, line of %d points, kind %s" % [name, near, pts.size(), w.kind])
 		for mended in [false, true]:
 			if mended:
@@ -2690,3 +2701,271 @@ func shot_solids() -> void:
 					print("  face corner of ", cs.name, " ", w.snapped(Vector3.ONE * 0.01), " over ground %.2f" % (w.y - world.terrain.height_at(w.x, w.z)))
 		elif Vector2(at.x - p.x, at.z - p.z).length() < 8.0:
 			print("  ", cs.name, " ", cs.shape.get("size"), " at ", at, " local ", place.to_local(at))
+
+## Commissions on this map: many of each kind made up and looked over, then one
+## of each taken and done the way a player would leave it. `--snap=1` pictures.
+func shot_jobs() -> void:
+	var c: Commissions = world.commissions
+	world.playing = true
+	for i in 60:
+		await get_tree().physics_frame
+	c.set_process(false)
+	JobBook.offers.clear()
+	var each := int(args.get("each", "12"))
+	var picked := {}
+	for kind: String in ["clear", "build", "fell", "supply"]:
+		var made := 0
+		var pays: Array = []
+		var slowest := 0
+		var where := {}
+		for i in each:
+			var t := Time.get_ticks_msec()
+			var j := c.make(kind, i % 4)
+			slowest = maxi(slowest, Time.get_ticks_msec() - t)
+			if j.is_empty():
+				continue
+			made += 1
+			pays.append(int(j.pay))
+			where[j.to_name] = true
+			if not picked.has(kind) or (kind == "build" and picked[kind].what == "" and j.what != ""):
+				picked[kind] = j
+			if i < 2:
+				print("   %s | %s | $%d" % [j.title, j.text, int(j.pay)])
+		pays.sort()
+		print("JOBS %s: %d of %d made, pay %s to %s, %d places, slowest %d ms" % [kind, made, each, pays[0] if made > 0 else "-", pays[-1] if made > 0 else "-", where.size(), slowest])
+	var space := world.get_world_3d().direct_space_state
+	c.set_process(true)
+	JobBook.day = Economy.day
+	for kind: String in picked:
+		var j: Dictionary = picked[kind]
+		JobBook.offers = [j]
+		print("TAKE ", c.take(int(j.id)))
+		var to := JobBook.point(j.to)
+		var site_at := to if (j.from as Array).is_empty() else JobBook.point(j.from)
+		world.player.global_position = to + Vector3(9, 3, 9)
+		world.player.set_physics_process(false)
+		for i in 60 * 6:
+			await get_tree().physics_frame
+		await _job_snap(j, "%s-before" % kind)
+		var money := Economy.money
+		match kind:
+			"clear":
+				print("   in the way: %d of %d" % [c._debris(j).size(), int(j.need)])
+				var n := 0
+				for p in c._debris(j):
+					p.teleport(Transform3D(Basis(), world.terrain.place(to + Basis(Vector3.UP, float(j.yaw)) * Vector3(11.0 + float(n % 3) * 1.5, 0, -6.0 + 2.0 * float(n))) + Vector3.UP))
+					n += 1
+			"build":
+				for i in 40:
+					if not JobBook.taken.has(j):
+						break
+					var pile := to + Basis(Vector3.UP, float(j.yaw)) * Vector3(0, 0, 8.0) if j.what != "" else to
+					world.manager.spawn(&"lumber_oak", Transform3D(Basis(), world.terrain.place(pile) + Vector3(0, 0.8, 0)), 0, Vector3.ZERO, Solid.box(Vector3(0.6, 0.3, 2.4)), true)
+					for k in 60:
+						await get_tree().physics_frame
+					if i == 2:
+						await _job_snap(j, "%s-during" % kind)
+			"fell":
+				for i in 30:
+					if not JobBook.taken.has(j):
+						break
+					world.manager.spawn(StringName(j.item), Transform3D(Basis(Vector3.RIGHT, PI * 0.5), to + Vector3(0, 0.8, 0)), 0, Vector3.ZERO, Solid.cylinder(0.25, 0.22, 2.4), true)
+					for k in 60:
+						await get_tree().physics_frame
+			"supply":
+				print("   crates waiting: %d of %d, %.0f m apart" % [c._crates().size(), int(j.need), site_at.distance_to(to)])
+				for crate in c._crates():
+					crate.teleport(Transform3D(Basis(), to + Vector3(0, 0.8, 0)))
+					for k in 60:
+						await get_tree().physics_frame
+		for i in 60 * 3:
+			await get_tree().physics_frame
+		print("DONE %s: %s, paid %d of %d, rep %d, left standing %d" % [kind, not JobBook.taken.has(j), Economy.money - money, int(j.pay), JobBook.rep, JobBook.left.size()])
+		await _job_snap(j, "%s-after" % kind)
+	print("JOBS END board %s offers %d" % [JobBook.board, JobBook.offers.size()])
+	if args.has("snap"):
+		for i in 60 * 5:
+			await get_tree().physics_frame
+		var b := JobBook.point(JobBook.board)
+		var out := Vector3(sin(float(JobBook.board[3])), 0, cos(float(JobBook.board[3])))
+		world.player.global_position = b + out * 12.0 + Vector3.UP * 3.0
+		await look(b + out * 5.0 + Vector3(1.5, 1.9, 0), b + Vector3(0, 1.4, 0))
+		await snap("job_board")
+		world.hud.visible = true
+		if not JobBook.offers.is_empty():
+			c.take(int(JobBook.offers[0].id))
+		world.hud.open_journal("Jobs")
+		for i in 40:
+			await get_tree().process_frame
+		await snap("job_journal")
+
+func _job_snap(j: Dictionary, name: String) -> void:
+	if not args.has("snap"):
+		return
+	var to := JobBook.point(j.to)
+	var out := Vector3(sin(float(j.yaw)), 0, cos(float(j.yaw)))
+	var from := to + out * 15.0 + Vector3.UP.cross(out) * 6.0
+	from.y = world.terrain.height_at(from.x, from.z) + 4.2
+	world.player.global_position = from + Vector3.UP * 3.0
+	await look(from, to + Vector3(0, 0.8, 0))
+	for i in 30:
+		await get_tree().process_frame
+	await snap("job_" + name)
+
+## Jobs taken from home, saved half done and loaded again.
+func shot_jobsave() -> void:
+	var c: Commissions = world.commissions
+	world.playing = true
+	for i in 60:
+		await get_tree().physics_frame
+	var road := {}
+	var run := {}
+	for i in 60:
+		road = c.make("clear", 0) if road.is_empty() else road
+		run = c.make("supply", 0) if run.is_empty() else run
+	JobBook.day = Economy.day
+	JobBook.offers = [road, run]
+	c.take(int(road.id))
+	c.take(int(run.id))
+	for i in 60 * 12:
+		await get_tree().physics_frame
+	var id := int(road.id)
+	print("FAR from home (%.0f m): %d of %d in the way, have %d, crates %d of %d" % [world.player.global_position.distance_to(JobBook.point(road.to)),
+		c._debris(road).size(), int(road.need), int(road.have), c._crates().size(), int(run.need)])
+	for p in c._debris(road).slice(0, 4):
+		p.teleport(Transform3D(Basis(), JobBook.point(road.to) + Basis(Vector3.UP, float(road.yaw)) * Vector3(12, 2, 0)))
+	for i in 60 * 2:
+		await get_tree().physics_frame
+	print("MOVED four: have %d" % int(road.have))
+	var path := "user://jobsave_test.json"
+	var money := Economy.money
+	SaveSystem.save_game(world.plot, world.player, path, world.manager)
+	SaveSystem.load_game(world.plot, world.player, path, world.manager)
+	for i in 60 * 8:
+		await get_tree().physics_frame
+	var back := JobBook.find(JobBook.taken, id)
+	print("LOADED: jobs on %d, have %s, in the way %d, crates %d, money moved %d" % [JobBook.taken.size(), back.get("have"),
+		c._debris(back).size() if not back.is_empty() else -1, c._crates().size(), Economy.money - money])
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+## What a stuck hauler touches on the root path: `--at` along the root line.
+func shot_rootstick() -> void:
+	var place := world.get_node(^"BogrootIsland") as FrontierPlace
+	var line: Array = place.root_line().map(func(p: Vector3) -> Vector3: return place.to_global(p))
+	for i in line.size():
+		print("%d  %s  land %.2f" % [i, line[i], world.terrain.height_at(line[i].x, line[i].z)])
+	var space := world.get_world_3d().direct_space_state
+	for i in line.size() - 1:
+		var a: Vector3 = line[i]
+		var b: Vector3 = line[i + 1]
+		var across := (b - a).cross(Vector3.UP).normalized()
+		var row := ""
+		for k in 9:
+			var p := a + across * (float(k) - 4.0) * 0.7
+			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3.UP * 6.0, p + Vector3.DOWN * 6.0, Layers.WORLD | Layers.TREE | Layers.LOOSE))
+			row += " %5.2f" % (hit.position.y if not hit.is_empty() else -9.0)
+		print("ROW %d%s" % [i, row])
+
+## Ground heights and what stands along a line: `--line=x,z,x,z`.
+func shot_along() -> void:
+	var n: Array = Array(String(args["line"]).split(",")).map(func(s: String) -> float: return float(s))
+	var space := world.get_world_3d().direct_space_state
+	for i in 60:
+		await get_tree().physics_frame
+	for k in 41:
+		var p := Vector3(lerpf(n[0], n[2], k / 40.0), 0, lerpf(n[1], n[3], k / 40.0))
+		var y := world.terrain.height_at(p.x, p.z)
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(p.x, y + 30.0, p.z), Vector3(p.x, y - 2.0, p.z), Layers.WORLD | Layers.TREE | Layers.LOOSE))
+		print("ALONG %.0f,%.0f land %.1f top %.1f %s" % [p.x, p.z, y, hit.position.y if not hit.is_empty() else NAN, String(hit.collider.get_path()).right(50) if not hit.is_empty() else ""])
+
+## How steep each road is at its worst, over any 15 metres of it.
+func shot_grades() -> void:
+	var land := world.terrain
+	for road: Dictionary in land.road_paths:
+		var span := land._path_length(road.path)
+		var worst := 0.0
+		var where := Vector3.ZERO
+		var steep := 0
+		for k in range(0, maxi(1, int(span) - 15), 5):
+			var a := land._point_along(road.path, k)
+			var b := land._point_along(road.path, k + 15.0)
+			# The ground's own height, leaving out what a bridge carries it over.
+			if land.bridges.any(func(d: Dictionary) -> bool: return land._distance_to_path(a, [d.a, d.b]).x < 20.0):
+				continue
+			var g := absf(land.height_at(b.x, b.z) - land.height_at(a.x, a.z)) / 15.0
+			steep += int(g > 0.25) * 5
+			if g > worst:
+				worst = g
+				where = a
+		print("GRADE %4d m from %d,%d: worst %d%% at %d,%d; %d m over 25%%" % [span, road.path[0].x, road.path[0].z, worst * 100.0, where.x, where.z, steep])
+
+## Round every frozen track: whether anywhere beside it grips better, and
+## whether a truck that slid off gets back. Then the wood yard by home: a truck
+## in off the road, and a log sold.
+func shot_icefield() -> void:
+	var land := world.terrain
+	# `--field=N` tries another width of ice (its grip, not its looks).
+	if args.has("field"):
+		land.ice_field = float(args["field"])
+		for road in land.road_paths:
+			road.erase("field")
+	var reach := float(args.get("reach", str(land.ice_field - 2.0)))
+	for t in world.races.tracks:
+		if land.ice_road_gap(t.point_at(0.0).x, t.point_at(0.0).z) > 5.0:
+			continue
+		var n := {"all": 0, "firm": 0, "lane": 0, "not ice": 0, "wet": 0}
+		var slopes: Array = []
+		var firm_at: Array = []
+		for d in range(0, int(t._length), 8):
+			var p := t.point_at(d)
+			var side := t.dir_at(d).cross(Vector3.UP)
+			for off in range(-int(reach), int(reach) + 1, 4):
+				var q := p + side * off
+				n.all += 1
+				if land.water_depth(q.x, q.z) > 0.0:
+					n.wet += 1
+				elif not land.is_sheer_ice(q.x, q.z):
+					n["lane" if land.is_road(q.x, q.z) else "firm"] += 1
+					if not land.is_road(q.x, q.z):
+						firm_at.append(q.round())
+				elif land.biome_at(q.x, q.z) != Terrain.Biome.ICE:
+					n["not ice"] += 1
+				slopes.append(1.0 - land.normal_at(q.x, q.z).y if land.has_method(&"normal_at") else absf(land.height_at(q.x + 3.0, q.z) - land.height_at(q.x - 3.0, q.z)) / 6.0)
+		slopes.sort()
+		print("ICEFIELD %s %s, slope middle %.2f, worst twentieth %.2f; firm at %s" % [t.place_name, n, slopes[slopes.size() / 2], slopes[slopes.size() * 19 / 20], firm_at.slice(0, 5)])
+		for k in 8:
+			var d := t._length * k / 8.0
+			for off: float in [-minf(reach, 70.0), minf(reach, 70.0)]:
+				var on := t.point_at(d)
+				var from := on + t.dir_at(d).cross(Vector3.UP) * off
+				if land.water_depth(from.x, from.z) > 0.0:
+					continue
+				from.y = land.height_at(from.x, from.z)
+				var way := [from, from.lerp(on, 0.5), on]
+				way[1].y = land.height_at(way[1].x, way[1].z)
+				var rig: Array = await _rig(&"pickup", [], from, ((on - from) * Vector3(1, 0, 1)).normalized())
+				var r: Dictionary = await _drive_line(rig[0], way, 6.0, 40.0, 25.0)
+				print("  back from %.0f m at %s: %s in %.0f s, grip %.2f" % [off, from.round(), "THROUGH" if r.through else "STOPPED at %s %s" % [r.at, r.why], r.time, rig[0].trail.grip if rig[0].get("trail") != null else NAN])
+				await _put_away(rig)
+	if world.country == null or not world.country.SITES.has("yard"):
+		return
+	var yard := world.depot
+	var heights: Array = [-9.0, 0.0, 9.0].map(func(x: float) -> float:
+		var c := yard.to_global(Vector3(x, 0, x))
+		return snappedf(land.height_at(c.x, c.z) - yard.global_position.y, 0.01))
+	print("YARD at %s, ground %s, %.0f m from the plot, %.0f m from a road" % [yard.global_position.round(), heights, yard.global_position.distance_to(world.plot.global_position), land.road_gap(yard.global_position)])
+	var way_in := [Vector3(6, 0, 86), Vector3(10, 0, 110), yard.to_global(Vector3(0, 0, 16)), yard.to_global(Vector3(0, 0, 1))]
+	for p in 4:
+		way_in[p].y = land.height_at(way_in[p].x, way_in[p].z)
+	for pulls: Array in [[], [&"trailer"]]:
+		var rig: Array = await _rig(&"pickup", pulls, way_in[0], ((way_in[1] - way_in[0]) * Vector3(1, 0, 1)).normalized())
+		var r: Dictionary = await _drive_line(rig[0], way_in, 5.0, 60.0, 8.0)
+		print("  yard with %s: %s in %.0f s" % [pulls, "THROUGH" if r.through else "STOPPED at %s %s" % [r.at, r.why], r.time])
+		await _put_away(rig)
+	for id: StringName in [&"wood_pine", &"lumber_pine", &"ore_iron"]:
+		var had := Economy.money
+		var shape := Solid.cylinder(0.24, 0.22, 3.4) if id == &"wood_pine" else Solid.chunk(0.3)
+		world.manager.spawn(id, Transform3D(LooseItem.lying_basis(0.4), yard.to_global(Vector3(0, 1.0, 1))), 0, Vector3.ZERO, shape, true)
+		for i in 60:
+			await get_tree().physics_frame
+		print("  selling %s: %s, money %+d" % [id, yard.sell_all(), Economy.money - had])
+	print("  on the map: ", world.points_of_interest().filter(func(p: Dictionary) -> bool: return p.kind == "trade").map(func(p: Dictionary) -> String: return p.name))

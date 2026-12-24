@@ -67,6 +67,8 @@ var _debug: Label
 var _saved: Label
 var _banner: Label
 var journal: Journal
+## Finished jobs as last seen, to notice one more; -1 until the game is read in.
+var _jobs_done: int = -1
 var inventory: InventoryPanel
 var machine_config: MachineConfigPanel
 var order_panel: OrderPanel
@@ -829,7 +831,10 @@ func _update_orders() -> void:
 	if quests == null:
 		_orders_card.visible = false
 		return
-	var sig := ""
+	if JobBook.finished > _jobs_done and _jobs_done >= 0:
+		show_banner("Job done", "You are %s: %d reputation" % [JobBook.rank_name().to_lower(), JobBook.rep])
+	_jobs_done = JobBook.finished
+	var sig := "j%d;" % JobBook.version
 	for q in quests.active:
 		sig += "%s:%.3f;" % [q.id, float(q.delivered)]
 	if sig == _orders_sig:
@@ -837,7 +842,19 @@ func _update_orders() -> void:
 	_orders_sig = sig
 	for child in _orders_box.get_children():
 		child.queue_free()
-	_orders_card.visible = not quests.active.is_empty()
+	_orders_card.visible = not quests.active.is_empty() or not JobBook.taken.is_empty()
+	for j: Dictionary in JobBook.taken:
+		var row := UIKit.vbox(3)
+		var line := UIKit.hbox(6)
+		var called := UIKit.label(String(j.title), "", 16, Color(1.0, 0.70, 0.42))
+		called.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		called.clip_text = true
+		line.add_child(called)
+		line.add_child(UIKit.label("+" + UIKit.money(int(j.pay)), "", 16, UITheme.GOOD))
+		row.add_child(line)
+		row.add_child(UIKit.bar(JobBook.share(j), Color(1.0, 0.55, 0.25), 5))
+		row.add_child(UIKit.label(JobBook.progress(j), "Small"))
+		_orders_box.add_child(row)
 	for q in quests.active:
 		var col := UIKit.vbox(3)
 		var top := UIKit.hbox(6)

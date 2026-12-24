@@ -1766,6 +1766,26 @@
       "volatility": 0.35
     },
     {
+      "id": "supply_crate",
+      "display_name": "Supply Crate",
+      "category": "supplies",
+      "shape": "box",
+      "variable": false,
+      "size": [
+        0.7,
+        0.7,
+        0.7
+      ],
+      "density": 70,
+      "value_per_m3": 0,
+      "sellable": false,
+      "color": [
+        0.72,
+        0.50,
+        0.26
+      ]
+    },
+    {
       "id": "crate",
       "display_name": "Shipping Crate",
       "category": "goods",

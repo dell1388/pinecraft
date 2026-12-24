@@ -100,7 +100,9 @@ func _sense(running: bool) -> void:
 	ground = &""
 	var floor_y := land.height_at(at.x, at.z)
 	# Up on a bridge or down a cave, the country's ground is not under it.
-	if absf(at.y - floor_y) < 4.0 and not truck.on_road() and not truck.on_bridge() \
+	if absf(at.y - floor_y) < 4.0 and not truck.on_bridge() and land.is_sheer_ice(at.x, at.z):
+		ground = &"ice_road"
+	elif absf(at.y - floor_y) < 4.0 and not truck.on_road() and not truck.on_bridge() \
 			and not land.in_clear_zone(at.x, at.z):
 		match land.biome_at(at.x, at.z):
 			Terrain.Biome.DESERT:
@@ -111,8 +113,6 @@ func _sense(running: bool) -> void:
 				ground = &"ice"
 			Terrain.Biome.MOUNTAIN:
 				ground = &"mountain"
-	elif truck.on_road() and absf(at.y - floor_y) < 4.0 and land.is_ice_road(at.x, at.z):
-		ground = &"ice_road"
 	# The water is where the land says it is, so a dammed stream is a dry one.
 	var intake := truck.global_transform * Vector3(0, maxf(0.0, INTAKE - (truck.spawn_height() - 0.3 - Hauler.SAG)), truck._front_z)
 	var deep := land.water_depth(intake.x, intake.z)

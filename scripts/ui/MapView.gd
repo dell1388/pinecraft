@@ -111,6 +111,11 @@ func _draw() -> void:
 		else:
 			draw_circle(at, 9.0, Color(0, 0, 0, 0.55))
 			_text("?", at + Vector2(0, 6), 16, UITheme.INK, _bold)
+	for slot in Commissions.MOST_TAKEN:
+		for first: bool in [true, false]:
+			var m: Variant = Commissions.marker(slot, first)
+			if m != null:
+				_marker(_to_map(m[1], rect), m[0], Color(1.0, 0.55, 0.25), 7.0)
 	for v in world.call("vehicles"):
 		var truck := v as Hauler
 		_marker(_to_map(truck.global_position, rect), truck.display_name, truck.paint.lightened(0.2), 5.0)

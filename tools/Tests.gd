@@ -86,6 +86,9 @@ func _run_all() -> void:
 	await _test(&"steps: raised water is water, over its own bed and nowhere else", test_steps_water)
 	await _test(&"steps: roads reach every shop and trader, tracks lie on open ground", test_steps_roads)
 	await _test(&"steps: every place has its ground, and every broken bridge a gap", test_steps_places)
+	await _test(&"jobs: the book saves, loads and ranks", test_job_book)
+	await _test(&"jobs: a site takes what it wants and nothing else", test_job_site)
+	await _test(&"jobs: taking, giving up and being paid", test_job_taking)
 	await _test(&"steps: a town's houses stand on the ground, shut, off the way in", test_settlement)
 	await _test(&"ostars: ore by hardness, the best in the hardest country", test_ostars_ore)
 	await _test(&"traders: each has a model, a tool or a chair, and pivots", test_trader_models)
@@ -8405,12 +8408,12 @@ func test_steps_land() -> void:
 	check_eq(int(home[0]), Terrain.Biome.WOODLAND, "home is not in the meadows")
 	for corner in [Vector2(2950, 2950), Vector2(-2950, -2950), Vector2(2950, -2950), Vector2(-2950, 2950)]:
 		check(float(o.sample(corner.x, corner.y)[1]) < -3.0, "the map's corner %s is not sea" % corner)
-	for lake in [[Vector2(250, -1750), ThreeSteps.HIGH_LAKE], [Vector2(720, 0), ThreeSteps.MIDDLE_LAKE]]:
+	for lake in [[Vector2(-1250, -1720), ThreeSteps.HIGH_LAKE], [Vector2(-660, 0), ThreeSteps.MIDDLE_LAKE]]:
 		var i := ThreeSteps._index(lake[0].x, lake[0].y)
 		check_near(o.water[i], lake[1], 0.05, "the lake's level at %s" % lake[0])
 		check(o.heights[i] < o.water[i] - 0.4, "the lake at %s is dry" % lake[0])
-	check(float(o.sample(-600, 950)[1]) < -0.4, "the Low Lake is dry")
-	for isle in [Vector2(330, -1660), Vector2(700, -250)]:
+	check(float(o.sample(-1120, 1100)[1]) < -0.4, "the Low Lake is dry")
+	for isle in [Vector2(-1130, -1690), Vector2(-655, -215)]:
 		var i := ThreeSteps._index(isle.x, isle.y)
 		check(o.heights[i] > o.water[i] + 0.3, "the island at %s is under water" % isle)
 	# Over each fall the water stands at the level the script has for it, and
@@ -8420,8 +8423,8 @@ func test_steps_land() -> void:
 		var below: Vector2 = f.at + f.flow * 14.0
 		check_near(o.water[ThreeSteps._index(above.x, above.y)], f.top, 0.3, "the water over %s" % f.name)
 		check_near(o.water[ThreeSteps._index(below.x, below.y)], f.foot, 0.3, "the water under %s" % f.name)
-	check_eq(int(o.sample(-650, -2130)[0]), Terrain.Biome.ICE, "Frostpan is not ice")
-	check_eq(int(o.sample(2150, 150)[0]), Terrain.Biome.DESERT, "Redrock is not desert")
+	check_eq(int(o.sample(-1930, -1930)[0]), Terrain.Biome.ICE, "Frostpan is not ice")
+	check_eq(int(o.sample(2150, 0)[0]), Terrain.Biome.DESERT, "Redrock is not desert")
 	check_eq(int(o.sample(-1850, 1650)[0]), Terrain.Biome.SWAMP, "the Bogs are not swamp")
 	var c: Vector2 = ThreeSteps.VOLCANO.centre
 	var rim: float = o.sample(c.x + 66.0, c.y)[1]
@@ -8453,8 +8456,8 @@ func test_steps_water() -> void:
 	o.configure(land)
 	land._cells = side - 1
 	land._heights = o.heights
-	check_near(land.water_surface(720, 0), ThreeSteps.MIDDLE_LAKE, 0.05, "the Middle Lake's surface")
-	check(land.water_depth(720, 0) > 0.4, "the Middle Lake has no depth")
+	check_near(land.water_surface(-660, 0), ThreeSteps.MIDDLE_LAKE, 0.05, "the Middle Lake's surface")
+	check(land.water_depth(-660, 0) > 0.4, "the Middle Lake has no depth")
 	check_near(land.water_surface(0, 0), 0.0, 0.001, "water over the plot")
 	check_eq(land.water_depth(0, 0), 0.0, "the plot is wet")
 	var sheet := PackedVector3Array()
@@ -8539,6 +8542,9 @@ func test_steps_roads() -> void:
 	for road in ThreeSteps.roads():
 		lines.append(road.route if road is Dictionary else road)
 	check_eq(lines[0][0], Vector3(0, 0, 52), "no road from the plot")
+	# Wood can be sold a short walk from the plot.
+	var wood: Array = ThreeSteps.SITES.yard
+	check(Vector2(wood[0], wood[1]).length() < 200.0 and ThreeSteps.WOOD_YARD.accepts.has(&"wood"), "no wood buyer near home")
 	for key in ThreeSteps.SITES:
 		var at: Array = ThreeSteps.SITES[key]
 		check(float(o.sample(at[0], at[1])[1]) > maxf(0.0, o.water[ThreeSteps._index(at[0], at[1])]) + 0.5, "%s is in the water" % key)
@@ -9714,6 +9720,21 @@ func test_ice_road() -> void:
 	truck.set_parts({&"snow_chains": 2})
 	await step(20)
 	check(truck.grip_scale() >= plain, "chains do not grip the ice road")
+	# Beside the track is no better: the same ice as far as a racer may stray,
+	# with the snow beyond it and only another road through it firm.
+	truck.set_parts({})
+	check(Terrain.ICE_FIELD >= RaceTrack.LOST, "a racer can stray off the ice round the track")
+	for off: float in [7.0, 9.0, 12.0, 40.0, 85.0]:
+		check(land.is_sheer_ice(250 + off, 250) and land.is_sheer_ice(250 - off, 250), "no ice %.0f m beside the track" % off)
+	check(not land.is_sheer_ice(345, 250), "the ice has no end")
+	land.road_paths.append({"path": [Vector3(262, 0, 250), Vector3(400, 0, 250)], "style": "dirt"})
+	check(not land.is_sheer_ice(290, 250) and land.is_sheer_ice(290, 275), "the lane to the track is not firm")
+	land.road_paths.pop_back()
+	land.road = false
+	truck.global_position.x = 290.0
+	await step(20)
+	check_near(truck.grip_scale(), plain * TruckTrail.ICE_ROAD_GRIP, 0.001, "a truck grips beside the ice track")
+	land.road = true
 	# The road laid there is one that boots slip on; other roads are not.
 	for style: String in ["ice", "track"]:
 		land.road_paths.clear()
@@ -10510,4 +10531,97 @@ func test_early_guest() -> void:
 	Net.host_side = was
 	Net._waiting = {}
 	check_eq(Net.MAX_GUESTS + 1, 10, "players in one game")
+	done()
+
+func _some_job(kind: String, more: Dictionary = {}) -> Dictionary:
+	var j := {"id": 7, "kind": kind, "title": "Test Job", "text": "", "from": [], "from_name": "", "to": [0, 0, 0], "to_name": "Here",
+		"yaw": 0.0, "item": "", "what": "", "place": "", "need": 1.0, "have": 0.0, "pay": 900, "rep": 3, "rank": 0}
+	j.merge(more, true)
+	return j
+
+func test_job_book() -> void:
+	JobBook.reset()
+	check_eq(JobBook.rank(), 0, "a new game has a name already")
+	JobBook.rep = 17
+	check_eq(JobBook.rank_name(), "Trusted", "rank at 17")
+	check_eq(JobBook.next_rank_at(), 32, "next rank from 17")
+	JobBook.taken = [_some_job("supply", {"need": 4, "have": 2})]
+	JobBook.left = [{"what": "stall", "at": [1, 2, 3], "yaw": 0.5, "name": "Here"}]
+	var text := JSON.stringify(JobBook.to_dict())
+	JobBook.reset()
+	check(JobBook.taken.is_empty() and JobBook.rep == 0, "reset left something behind")
+	JobBook.from_dict(JSON.parse_string(text))
+	check_eq(JobBook.taken.size(), 1, "the job was not saved")
+	check_eq(JobBook.rep, 17, "the name was not saved")
+	check_near(JobBook.share(JobBook.taken[0]), 0.5, 0.001, "how far the job had got")
+	check_eq(JobBook.point(JobBook.left[0].at), Vector3(1, 2, 3), "where the stall stands")
+	JobBook.from_dict(null)
+	check_eq(JobBook.next_id, 1, "a save from before there were jobs")
+	JobBook.reset()
+	done()
+
+func test_job_site() -> void:
+	_setup(false)
+	JobBook.reset()
+	WorldBuilt.reset()
+	var j := _some_job("fell", {"item": "wood_pine", "need": 1.0})
+	var site := JobSite.new()
+	site.setup_task(j, null, manager, null)
+	world.add_child(site)
+	await step(2)
+	check(site.can_accept(&"wood_pine") and site.can_accept(&"lumber_pine"), "pine, as logs or planks, should do")
+	check(not site.can_accept(&"wood_oak") and not site.can_accept(&"supply_crate"), "it takes what was not asked for")
+	var oak := manager.spawn(&"wood_oak", Transform3D(Basis(), Vector3(0, 0.6, 0)), 0, Vector3.ZERO, Solid.cylinder(0.2, 0.2, 1.0), true)
+	for i in 4:
+		manager.spawn(&"wood_pine", Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(-1.5 + float(i), 0.6, 1.0)), 0, Vector3.ZERO, Solid.cylinder(0.25, 0.25, 1.6), true)
+	await step(60 * 6)
+	check(site.done(), "1.26 m3 of pine by the stakes did not fill 1 m3 (%.2f)" % float(j.have))
+	check(is_instance_valid(oak) and oak.state == LooseItem.State.FREE, "the oak was taken as well")
+	site.queue_free()
+	var b := _some_job("build", {"what": "stall", "place": "Test Stall", "need": 1.0})
+	var stall := JobSite.new()
+	stall.setup_task(b, null, manager, null)
+	world.add_child(stall)
+	await step(2)
+	check(stall._body.get_child_count() == 0, "a stall nobody has built is solid")
+	WorldBuilt.add("Test Stall", &"lumber_oak", 1.0)
+	await step(5)
+	check(stall.done() and stall._body.get_child_count() > 3, "the stall did not go up")
+	for what: StringName in JobLooks.BUILDS.keys() + [&"crates", &"logs", &"roadsign"]:
+		var g := Greeble.new()
+		JobLooks.draw(what, g, null, 1.0)
+		check(not g.is_empty(), "%s looks like nothing" % what)
+	check(not GameData.item(Commissions.CRATE).sellable, "supply crates can be sold")
+	stall.queue_free()
+	WorldBuilt.reset()
+	done()
+
+func test_job_taking() -> void:
+	_setup(false)
+	JobBook.reset()
+	var c := Commissions.new()
+	c.manager = manager
+	c.terrain = null
+	var a := _some_job("supply")
+	var b := _some_job("supply", {"id": 8})
+	var f := _some_job("fell", {"id": 9, "item": "wood_pine", "to": [40, 0, 0]})
+	JobBook.offers = [a, b, f]
+	c.take(7)
+	check_eq(JobBook.taken.size(), 1, "the job was not taken")
+	c.take(8)
+	check_eq(JobBook.taken.size(), 1, "two supply runs at once would mix their crates")
+	c.take(9)
+	check_eq(JobBook.taken.size(), 2, "a second kind of job was refused")
+	c.take(99)
+	check_eq(JobBook.taken.size(), 2, "a job nobody offered was taken")
+	c.drop(9)
+	check_eq(JobBook.taken.size(), 1, "the job was not given up")
+	var money := Economy.money
+	a.have = a.need
+	c._work(a, 0.5)
+	check_eq(Economy.money - money, 900, "the pay")
+	check_eq(JobBook.rep, 3, "the name made")
+	check(JobBook.taken.is_empty() and JobBook.left.size() == 1, "the finished job is still on, or left nothing behind")
+	c.free()
+	JobBook.reset()
 	done()

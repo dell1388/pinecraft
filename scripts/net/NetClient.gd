@@ -154,6 +154,8 @@ func on_batch(batch: Array) -> void:
 				PlayerState.from_dict(e.p)
 				if hash(e.get("w", {})) != hash(WorldBuilt.sites):
 					WorldBuilt.from_dict(e.get("w", {}))
+				if hash(e.get("j", {})) != hash(JobBook.to_dict()):
+					JobBook.from_dict(e.get("j", {}))
 				var quests: Variant = world.get("quests")
 				if quests != null and not (e.q as Dictionary).is_empty():
 					quests.call("from_dict", e.q)

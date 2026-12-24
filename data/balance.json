@@ -89,7 +89,7 @@
   },
 
   "trail": {
-    "_about": "Trucks in rough country; none of it touches ordinary ground. sand_speed / sand_grip: top speed and grip off the road on sand without dune tires. bog_every_min / bog_every_max: seconds of driving on sand between getting stuck, bog_min / bog_max: how long it lasts. snow_grip / ice_grip: grip without snow chains. ice_road_grip: the same on a road of sheer ice, the Ice Run. engine_comfort: climate the engine stands without advanced cooling. engine_heat_rate / engine_cool_rate: per second. engine_restart: how cool before it starts again. flood_dry: seconds out of the water before a flooded engine starts.",
+    "_about": "Trucks in rough country; none of it touches ordinary ground. sand_speed / sand_grip: top speed and grip off the road on sand without dune tires. bog_every_min / bog_every_max: seconds of driving on sand between getting stuck, bog_min / bog_max: how long it lasts. snow_grip / ice_grip: grip without snow chains. ice_road_grip: the same on a frozen race track (the Ice Run, Frostpan) and the ice round it. ice_field_metres: how far that ice reaches out from the middle of the track (ice_field_isles_metres: on the first islands, where the track is on a hillside). engine_comfort: climate the engine stands without advanced cooling. engine_heat_rate / engine_cool_rate: per second. engine_restart: how cool before it starts again. flood_dry: seconds out of the water before a flooded engine starts.",
     "sand_speed": 0.45,
     "sand_grip": 0.8,
     "bog_every_min": 14.0,
@@ -99,6 +99,8 @@
     "snow_grip": 0.6,
     "ice_grip": 0.4,
     "ice_road_grip": 0.22,
+    "ice_field_metres": 90,
+    "ice_field_isles_metres": 25,
     "engine_comfort": 0.35,
     "engine_heat_rate": 0.03,
     "engine_cool_rate": 0.04,
@@ -168,5 +170,17 @@
     "rock_knock_speed": 4.0,
     "race_countdown_seconds": 3.0,
     "race_checkpoint_metres": 90.0
+  },
+  "commissions": {
+    "_about": "Jobs out on the map. offers: how many are going at once. most_taken: how many can be on at once. base_pay + pay_per_metre for the way there + pay_per_road_piece, pay_per_crate or pay_per_m3 for the work make up what one pays; rank_bonus is what each step of reputation adds (0.08 is 8%). nearest_metres: no job is nearer home than this.",
+    "offers": 4,
+    "most_taken": 3,
+    "base_pay": 500.0,
+    "pay_per_metre": 0.7,
+    "pay_per_road_piece": 80.0,
+    "pay_per_crate": 90.0,
+    "pay_per_m3": 260.0,
+    "rank_bonus": 0.08,
+    "nearest_metres": 160.0
   }
 }

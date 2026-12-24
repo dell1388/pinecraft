@@ -496,6 +496,54 @@ func is_ice_road(x: float, z: float) -> bool:
 			return true
 	return false
 
+## The ice reaches this far out from the middle of a frozen race track, as far
+## as a racer may stray from it (RaceTrack.LOST), so there is no quicker ground
+## to drive beside one.
+static var ICE_FIELD: float = Balance.num("trail.ice_field_metres", 90.0)
+## The same on this map: less where the ground beside the track is steep.
+var ice_field: float = ICE_FIELD
+
+## Metres from the middle of the nearest frozen track; INF far from any.
+func ice_road_gap(x: float, z: float) -> float:
+	var best := INF
+	for road in road_paths:
+		if String(road.get("style", "")) != "ice":
+			continue
+		if not road.has("field"):
+			var box := Rect2(road.path[0].x, road.path[0].z, 0.0, 0.0)
+			for p: Vector3 in road.path:
+				box = box.expand(Vector2(p.x, p.z))
+			road["field"] = box.grow(ice_field + ROAD_HALF_WIDTH)
+		if (road.field as Rect2).has_point(Vector2(x, z)):
+			best = minf(best, _distance_to_path(Vector3(x, 0.0, z), road.path).x)
+	return best
+
+## On ice as slick as a frozen race track: the track, and the field of ice round
+## it. Another road through the field keeps its grip.
+func is_sheer_ice(x: float, z: float) -> bool:
+	var gap := ice_road_gap(x, z)
+	if gap <= ROAD_HALF_WIDTH:
+		return true
+	if gap > ice_field:
+		return false
+	for road in road_paths:
+		if String(road.get("style", "")) != "ice" and _distance_to_path(Vector3(x, 0.0, z), road.path).x <= ROAD_HALF_WIDTH:
+			return false
+	return true
+
+## Turns the ground round every frozen track to ice: nothing grows on it.
+func _freeze_fields() -> void:
+	for road in road_paths:
+		if String(road.get("style", "")) != "ice":
+			continue
+		ice_road_gap(road.path[0].x, road.path[0].z)
+		var box: Rect2 = road.field
+		for iz in range(maxi(0, int(_grid_coord(box.position.y))), mini(_cells, ceili(_grid_coord(box.end.y))) + 1):
+			for ix in range(maxi(0, int(_grid_coord(box.position.x))), mini(_cells, ceili(_grid_coord(box.end.x))) + 1):
+				var index := _index(ix, iz)
+				if _heights[index] > level_of(index) and ice_road_gap(-half_extent + ix * CELL, -half_extent + iz * CELL) <= ice_field:
+					_biomes[index] = Biome.ICE
+
 ## Every grid point standing in one of `biomes`: dry, off the roads and clear of
 ## the levelled build sites. This is how a species finds its own country instead
 ## of being scattered round a ring drawn about the origin.
@@ -699,6 +747,7 @@ func generate() -> void:
 			_lap("works")
 		await _pause("Saving the map cache, so next time is quicker")
 		_save_cache()
+	_freeze_fields()
 	_block_bridges()
 	await _pause("Building the ground mesh and its collision (%d chunks)" % int(pow(ceil(float(_cells) / float(CHUNK)), 2.0)))
 	await _build_mesh()

@@ -19,7 +19,7 @@ from scipy.spatial import cKDTree
 
 N, H, M = 1001, 3000.0, 6.0
 HIGH, MIDDLE = 56.0, 16.0          # the lakes' levels (the Low Lake is the sea's)
-TARN = 22.0                        # Frostpan's ice
+TARN = 40.0                        # Frostpan's ice
 
 def ribbon(p, w):
     """The outline of a band along `p`, `w` metres either side."""
@@ -37,41 +37,60 @@ def blob(c, rx, rz, m, rot=0.0):
         out.append((c[0] + x * np.cos(rot) - z * np.sin(rot), c[1] + x * np.sin(rot) + z * np.cos(rot)))
     return out
 
-COAST = [(-2400,-1500),(-1800,-2250),(-900,-2200),(-350,-2660),(550,-2380),(1000,-2650),(1750,-2350),(2100,-1750),
-    (2650,-1300),(2300,-600),(2700,-50),(2350,600),(2600,1300),(1900,1700),(1600,2350),(850,2250),(300,2650),(-450,2350),
-    (-1100,2650),(-1750,2250),(-2500,2100),(-2350,1300),(-2700,700),(-2150,200),(-2550,-500)]
-ISLES = [blob((2500,2150),200,140,[1,.7,1.2,.8,1.1],.6), blob((-2600,-1950),100,190,[1,.7,1.2,.8],.4)]
-HIGH_LAKE = [ribbon([(-250,-1850),(300,-1650),(850,-1750)],[90,190,60]), ribbon([(300,-1650),(420,-1350)],[110,60])]
-MIDDLE_LAKE = [ribbon([(350,-850),(700,-450),(720,0),(600,350)],[70,210,230,70]),
-    ribbon([(700,-450),(1250,-420),(1650,-650)],[150,100,40]), ribbon([(720,0),(1200,200),(1500,480)],[140,90,40])]
-LOW_LAKE = [ribbon([(200,950),(-300,1100),(-850,900),(-1350,1050)],[80,220,200,60]),
-    ribbon([(-300,1100),(-250,1550),(50,1900)],[140,110,45]), ribbon([(-850,900),(-1050,550)],[110,40]),
-    ribbon([(-850,950),(-1150,1450)],[120,45])]
-LAKE_ISLES = [blob((700,-250),110,70,[1,.65,1.2,.8,1.1],.8), blob((-500,1050),130,60,[1,.65,1.2,.8,1.1,.7],.1),
-    blob((330,-1660),70,45,[1,.7,1.2,.8],.1)]
-FROSTPAN = blob((-650,-2130),220,115,[1,.8,1.1,.9,1.05,.8],-.3)
-TOP_RIVER = [(420,-1360),(330,-1150),(360,-880)]
-LOW_RIVER = [(600,350),(480,600),(260,720),(220,930)]
-BOG_RIVER = [(-1150,1450),(-1450,1700),(-1700,1950),(-2150,1950),(-2480,2080)]
-BEAVER_ARM = [(-1700,-900),(-1450,-500),(-1300,0),(-1100,300),(-1060,560)]
+# The outline, clockwise from the north west cape, and the sea's arms cut into it:
+# the North Fjord, the Sound (up to the harbour south of home), the West Loch and
+# the bight north of the Neck.
+COAST = [(-2620,-1850),(-2350,-2500),(-1750,-2380),(-1250,-2720),(-500,-2480),(-150,-2700),(700,-2620),(1150,-2350),(1650,-2680),
+    (2250,-2250),(2100,-1700),(2620,-1350),(2350,-850),(2780,-350),(2560,250),(2700,700),(2250,980),(1850,1010),(1640,1240),
+    (1760,1450),(2230,1440),(2420,1750),(2720,2060),(2380,2330),(2400,2640),(1900,2560),(1560,2760),(1330,2480),(980,2420),(1130,2020),(1060,1720),(1330,1330),(1120,1180),
+    (820,1420),(700,2050),(760,2520),(260,2700),(-220,2380),(-700,2660),(-1250,2420),(-1700,2700),(-2350,2520),(-2650,1950),
+    (-2280,1450),(-2600,1000),(-2300,520),(-2720,50),(-2480,-600),(-2180,-1150)]
+SEA_ARMS = [ribbon([(480,-2800),(400,-2250),(560,-1850),(500,-1480)],[150,95,75,35]),
+    ribbon([(900,2750),(960,2000),(640,1350),(330,1040)],[230,190,130,75]), ribbon([(640,1350),(980,1130)],[90,35]),
+    ribbon([(-2900,300),(-2250,330),(-1900,180)],[150,85,35]), ribbon([(2900,-900),(2350,-640),(2050,-700)],[110,70,30]),
+    ribbon([(-1500,2800),(-1420,2250)],[120,45])]
+ISLES = [blob((2620,-1950),110,190,[1,.7,1.2,.8,1.1],.6), blob((-2750,-1250),80,170,[1,.7,1.2,.8],.2), blob((180,2860),130,60,[1,.7,1.2,.8],.1),
+    blob((2760,1330),150,90,[1,.65,1.2,.8,1.1],.5), blob((960,1690),70,45,[1,.7,1.2,.8],.4), blob((-2720,2560),90,70,[1,.7,1.2,.8],0)]
+HIGH_LAKE = [ribbon([(-1650,-1500),(-1250,-1720),(-820,-1620),(-640,-1850)],[60,170,140,45]), ribbon([(-1250,-1720),(-1330,-2050)],[90,40]),
+    ribbon([(-1000,-1680),(-1010,-1420)],[100,55])]
+MIDDLE_LAKE = [ribbon([(-1010,-830),(-820,-520),(-640,-180),(-660,230)],[55,130,185,70]),
+    ribbon([(-820,-520),(-1180,-330),(-1430,-420)],[95,85,35]), ribbon([(-680,-300),(-470,-520)],[90,35])]
+LOW_LAKE = [ribbon([(-900,880),(-1120,1120),(-1050,1480),(-700,1720)],[70,190,170,50]),
+    ribbon([(-1120,1120),(-1560,1060),(-1800,1230)],[130,110,40]), ribbon([(-1050,1480),(-1300,1790)],[110,40])]
+LAKE_ISLES = [blob((-655,-215),85,62,[1,.7,1.15,.8,1.1],.8), blob((-1130,1270),120,58,[1,.65,1.2,.8,1.1,.7],.1),
+    blob((-1130,-1690),62,42,[1,.7,1.2,.8],.1)]
+# Flat ice for a good 90 m all round the track on it.
+FROSTPAN = blob((-1930,-1928),272,206,[1,.96,1.04,.98,1.03,.95],.35)
+TOP_RIVER = [(-1010,-1440),(-1070,-1230),(-960,-1040),(-1000,-860)]
+LOW_RIVER = [(-660,220),(-760,400),(-720,600),(-890,890)]
+BOG_RIVER = [(-1790,1220),(-1950,1480),(-1820,1760),(-2080,2020),(-2230,2420),(-2330,2620)]
+BEAVER_ARM = [(1010,-1700),(1160,-1330),(950,-960),(1060,-560),(880,-180),(960,240),(720,560),(610,830),(340,1050)]
 WOOD, SWAMP, DESERT, MOUNTAIN, TAIGA, SNOW, ICE, ASH = range(8)
 # The same order as ThreeSteps.REGIONS: biome, middle.
-REGIONS = [(SNOW,(200,-2250)),(SNOW,(1200,-2150)),(TAIGA,(-1300,-1500)),(TAIGA,(-200,-1250)),(MOUNTAIN,(1500,-1350)),
-    (MOUNTAIN,(-2000,-600)),(DESERT,(2150,150)),(DESERT,(2050,1150)),(WOOD,(0,0)),(WOOD,(-900,150)),(WOOD,(1050,700)),
-    (SWAMP,(-1700,1500)),(SWAMP,(-900,2050)),(ASH,(1150,1900)),(WOOD,(250,1650))]
-RANGES = [([(900,-2050),(1350,-1550),(1800,-1150),(2050,-700)],320,215),([(-1900,-1500),(-2100,-800),(-1900,-200)],270,170),
-    ([(-300,-1450),(100,-1200),(650,-1150)],150,80),([(150,600),(-150,750)],110,45)]
-VOLCANO = (1200,1950,380)
-# The race tracks' middles and climbs, where the land is eased for them.
-TRACK_GROUND = [((-620,60),230,150),((2130,1000),220,330),((-1850,1500),250,190)]
-CLIMB = [(1250,-930),(1400,-1030),(1290,-1160),(1480,-1230),(1390,-1380),(1580,-1430),(1500,-1590),(1680,-1690)]
+REGIONS = [(SNOW,(-800,-2250)),(SNOW,(-1850,-1950)),(TAIGA,(1500,-2050)),(TAIGA,(-250,-1000)),(MOUNTAIN,(0,-1750)),
+    (MOUNTAIN,(-2050,-600)),(DESERT,(2150,-550)),(DESERT,(2050,450)),(WOOD,(0,0)),(WOOD,(-1450,350)),(WOOD,(1000,450)),
+    (SWAMP,(-1750,1700)),(SWAMP,(-950,2150)),(ASH,(1750,2050)),(WOOD,(100,1700)),(TAIGA,(1050,-1250))]
+# How hard the land rises where, which water then wears down: line, reach, strength.
+RANGES = [([(-250,-2350),(-330,-1950),(-120,-1580),(200,-1320),(330,-950)],470,105),([(-120,-1580),(330,-1750)],290,55),
+    ([(-2330,-1250),(-2080,-800),(-1870,-330),(-1980,20)],400,80),([(-1870,-330),(-1560,-700)],270,42),
+    ([(1520,-1500),(1640,-1000),(1560,-520),(1700,-80),(1620,330)],310,36),
+    ([(-520,620),(-200,860),(60,1250),(-80,1600)],260,11),([(1250,560),(1150,900)],240,12)]
+VOLCANO = (1760,2060,560)
+VOLCANO_TOP, CRATER = 300.0, 60.0
+# The race tracks' middles, and the climb, where the land is eased for them.
+TRACK_GROUND = [((-305,110),215,150),((2180,140),230,330),((-950,2190),220,190)]
+CLIMB = [(680,-1171),(607,-1240),(548,-1331),(515,-1410),(420,-1455),(324,-1475),(285,-1540),(240,-1570),(168,-1579),(110,-1561)]
+# The desert road, kept west of the Redrock Rally.
+DESERT_ROAD = [(1830,-130),(1860,30),(1835,200),(1800,380),(1785,560),(1760,840),(1660,1010),(1560,1160)]
+# The foot of the Stairs, brought down to the Low Lake's shore.
+LANDING = [(-722,770),(-752,850),(-790,920)]
 # The way through the red mesas, cut down between walls.
-REDCUT = [(1700,520),(1860,400),(2000,350),(2130,270),(2230,160),(2310,30),(2350,-80)]
-# Homely country, where the hills are drawn round and high enough to look over.
+REDCUT = [(1330,250),(1500,170),(1620,90),(1690,-60),(1830,-130),(1960,-250),(2060,-330)]
 # Where that is narrowest, and rocks come down (Slide Corner).
-NARROWS = [(2050,322),(2190,212)]
-KNOLLS = [((-330,-380),190,26),((290,-520),170,24),((-560,520),150,17),((-1010,-330),230,30),((1050,980),210,28),
-    ((520,1500),220,30),((-60,1500),150,16),((1330,900),180,24),((330,190),120,13),((-1500,330),200,24)]
+NARROWS = [(1640,60),(1760,-110)]
+# Homely country, where the hills are drawn round and high enough to look over.
+KNOLLS = [((330,-430),190,24),((-330,-330),150,18),((620,120),170,20),((470,-640),200,26),((-1230,60),220,28),((1240,150),190,22),
+    ((180,2050),230,30),((-300,1980),190,20),((420,1700),150,18),((-1650,480),190,20)]
 
 def spline(p, closed=False, n=14):
     p = [np.array(q, float) for q in p]; L = len(p); out = []
@@ -117,32 +136,94 @@ def lower(h, d, near, far, floor):
     """Brings the land down to `floor` within `near` metres, easing out by `far`."""
     return np.where(h > floor, floor + (h - floor) * smooth(near, far, d), h)
 
+STEP = 4                           # the water works on a grid this much coarser
+
+def erode(rise, base, fixed, rounds=70, dt=1.0, seed=51):
+    """Land that rises at `rise` and is worn down by the rain running off it to
+    the cells in `fixed`, which stay at `base`: valleys, spurs and gullies."""
+    import heapq
+    n = rise.shape[0]; dx = M * STEP; flat = n * n
+    rng = np.random.default_rng(seed)
+    h = (base + np.where(fixed, 0, 1 + rng.random((n, n)) * 2)).ravel(); rise = rise.ravel(); fix = fixed.ravel()
+    fix = fix.copy(); edge = np.zeros((n, n), bool); edge[[0, -1]] = edge[:, [0, -1]] = True; fix |= edge.ravel()
+    around = [(-1, 1.0), (1, 1.0), (-n, 1.0), (n, 1.0), (-n-1, 1.414), (-n+1, 1.414), (n-1, 1.414), (n+1, 1.414)]
+    fixed_list = np.flatnonzero(fix).tolist(); up = (rise * dt).tolist()
+    for _ in range(rounds):
+        # Every cell's way down, found from the water up, so nothing is a pit.
+        z = h.tolist(); to = [-1] * flat; far = [1.0] * flat; order = []; seen = bytearray(flat); heap = []
+        for i in fixed_list: seen[i] = 1
+        heap = [(z[i], i) for i in fixed_list]; heapq.heapify(heap)
+        while heap:
+            level, i = heapq.heappop(heap); order.append(i)
+            if edge.flat[i]: continue
+            for d, w in around:
+                k = i + d
+                if not seen[k]:
+                    seen[k] = 1; to[k] = i; far[k] = w
+                    heapq.heappush(heap, (max(z[k], level + 1e-3), k))
+        # The steepest way down where there is one.
+        H2 = np.array(z); best = np.zeros(flat); pick = np.array(to); dist_ = np.array(far); rank = np.empty(flat, int); rank[:] = flat
+        rank[order] = np.arange(len(order))
+        inner = np.flatnonzero(~fix)
+        for d, w in around:
+            fall = (H2[inner] - H2[inner + d]) / w; ok = (fall > best[inner]) & (rank[inner + d] < rank[inner])
+            at = inner[ok]; best[at] = fall[ok]; pick[at] = at + d; dist_[at] = w
+        to = pick.tolist(); far = (dist_ * dx).tolist(); area = [dx * dx] * flat
+        for i in reversed(order):
+            if to[i] >= 0: area[to[i]] += area[i]
+        for i in order:
+            r = to[i]
+            if r < 0: continue
+            f = dt * .06 * area[i] ** .5 / far[i]
+            v = (z[i] + up[i] * .06 + f * z[r]) / (1 + f)
+            z[i] = min(v, z[r] + .85 * far[i])           # no slope stands steeper than scree
+        h = np.array(z)
+    return h.reshape(n, n)
+
 def main():
-    sea = inside(mask([COAST] + ISLES)) + noise(420, 11, 5) * 42
+    sea = inside(mask([COAST]) & ~mask(SEA_ARMS) | mask(ISLES)) + noise(420, 11, 5) * 34 + noise(140, 12, 4) * 17
     wx, wz = X + noise(480, 21, 5) * 190, Z + noise(480, 22, 5) * 190
     region = np.argmin(np.stack([np.hypot(wx - c[0], wz - c[1]) for _, c in REGIONS]), 0)
     kind = np.array([b for b, _ in REGIONS])[region]
-    # --- each country's own lie of the land
-    e = np.clip(noise(520, 31, 5) * .28 + .5, 0, 1); hills = noise(170, 32, 3); bumps = noise(60, 33, 2)
-    m = noise(330, 34, 3); mesa = smooth(.15, .3, m) * 20 + smooth(.75, .95, m) * 18
-    bog = .5 + .55 * noise(95, 35, 3); round_hills = np.maximum(noise(300, 36, 2), 0) ** 1.4 * 13
-    shape = {WOOD: 5 + 13*e + 5.5*np.maximum(hills, 0)**1.3 + round_hills + .5*bumps,
-        SWAMP: np.where(bog < .05, -.9, np.maximum(bog, .35)), DESERT: 5 + 6*e + mesa + .5*bumps,
-        MOUNTAIN: 18 + 34*e + 7*hills, TAIGA: 7 + 28*e + 7*hills + .8*bumps, SNOW: 9 + 18*e + 5*hills, ASH: 9 + 16*e + 5*hills}
-    h = np.zeros((N, N)); total = np.zeros((N, N))
-    for b, s in shape.items():
-        w = nd.gaussian_filter((kind == b).astype(float), 9); h += w * s; total += w
-    h /= total
+    hills = noise(170, 32, 3)
+    # --- the lie of the land: how hard it rises, worn down by its own water
+    islands = mask(LAKE_ISLES)
+    lakes = [inside(mask(q) & ~islands) + noise(130, 71, 3) * 9 for q in (HIGH_LAKE, MIDDLE_LAKE, LOW_LAKE)]
+    bog_d, beaver_d = dist(BOG_RIVER), dist(BEAVER_ARM); top_d, low_d = dist(TOP_RIVER), dist(LOW_RIVER)
+    rise = np.zeros((N, N)); total = np.zeros((N, N))
+    for b, u in {WOOD: 3.4, SWAMP: .25, DESERT: 2.4, MOUNTAIN: 12, TAIGA: 5.5, SNOW: 6.5, ASH: 3.0}.items():
+        w = nd.gaussian_filter((kind == b).astype(float), 16); rise += w * u; total += w
+    rise = rise / total * np.clip(1 + .5 * noise(520, 31, 4), .25, 2.2); peaks = np.zeros((N, N))
+    for path, reach, top in RANGES:
+        peaks = np.maximum(peaks, np.clip(1 - dist(path) / reach, 0, 1) ** .8 * top * np.clip(1 + .35 * noise(330, 41, 3), .45, 1.6))
+    rise = np.maximum(rise, peaks); rise *= smooth(20, 260, np.hypot(X, Z))
+    lines = np.minimum(np.minimum(bog_d, beaver_d), np.minimum(top_d, low_d))
+    water_on = (lines < 16) | (np.maximum.reduce(lakes) > 0) | (sea < 0)
+    base = np.where(sea < 0, 0, np.where(lakes[0] > 0, HIGH, np.where(lakes[1] > 0, MIDDLE, 1.0)))
+    base = np.where((top_d < 16) & (lakes[0] <= 0) & (lakes[1] <= 0), np.where(Z < -1230, HIGH, 20), base)
+    base = np.where((low_d < 16) & (lakes[1] <= 0) & (lakes[2] <= 0), np.where(Z < 430, MIDDLE, 1.5), base)
+    s = slice(None, None, STEP)
+    worn = erode(rise[s, s], base[s, s], nd.binary_dilation(water_on, iterations=1)[s, s])
+    c = np.linspace(0, worn.shape[0] - 1, N); cz, cx = np.meshgrid(c, c, indexing='ij')
+    h = nd.map_coordinates(nd.gaussian_filter(worn, .55), [cz, cx], order=3)
+    # --- each country's own ground on top of that
+    bumps = noise(60, 33, 2); m = noise(330, 34, 3); mesa = smooth(.15, .3, m) * 20 + smooth(.75, .95, m) * 18
+    bog = .5 + .55 * noise(95, 35, 3); round_hills = np.maximum(noise(300, 36, 2), 0) ** 1.4 * 9
+    extra = {WOOD: 3 + round_hills + .5 * bumps, SWAMP: np.where(bog < .05, -.9, np.maximum(bog, .35)), DESERT: 3 + mesa + .5 * bumps,
+        MOUNTAIN: 3 + 3 * hills + 1.2 * bumps, TAIGA: 3 + 2.5 * np.maximum(hills, -1) + .8 * bumps, SNOW: 3 + 2 * hills, ASH: 4 + 4 * hills + bumps}
+    add = np.zeros((N, N)); total = np.zeros((N, N))
+    for b, e in extra.items():
+        w = nd.gaussian_filter((kind == b).astype(float), 9); add += w * e; total += w
+    marsh = nd.gaussian_filter((kind == SWAMP).astype(float), 9)
+    h = h * (1 - .8 * marsh) + add / total
     for c, r, top in KNOLLS:
         h += top * smooth(1, 0, np.hypot(X - c[0], Z - c[1]) / r) * (1 + .12 * hills)
-    home = 1 - smooth(120, 280, np.hypot(X, Z)); h = h * (1 - home) + (2.6 + 3 * e) * home
-    # --- mountains and the volcano
-    ridge = 1 - np.abs(noise(300, 41, 4)) * .75 + .12 * noise(90, 42, 2); peaks = np.zeros((N, N))
-    for path, reach, top in RANGES:
-        peaks = np.maximum(peaks, np.clip(1 - dist(path) / reach, 0, 1) ** 1.25 * top * np.clip(ridge, .25, 1.2))
-    h += peaks
-    v = np.hypot(X - VOLCANO[0], Z - VOLCANO[1]) / VOLCANO[2]; crater = 60 / VOLCANO[2]
-    cone = np.clip(1 - v, 0, 1) ** 1.25 * 250; rim = (1 - crater) ** 1.25 * 250
+    home = 1 - smooth(120, 280, np.hypot(X, Z)); h = h * (1 - home) + (3.4 + .5 * bumps) * home
+    peaks = np.where(rise > 14, h, 0)
+    # --- the volcano, gullied down its sides
+    a = np.arctan2(Z - VOLCANO[1], X - VOLCANO[0]); v = np.hypot(X - VOLCANO[0], Z - VOLCANO[1]) / VOLCANO[2]; crater = CRATER / VOLCANO[2]
+    folds = np.clip(np.abs(noise(230, 61, 3)) * .8 + sum(np.abs(np.sin(a * k + p + 2.6 * noise(420, 60 + k, 3) * v)) * g for k, p, g in ((3, .3, .35), (7, 1.1, .25))), 0, 1)
+    cone = np.clip(1 - v, 0, 1) ** 1.45 * VOLCANO_TOP * (1 - .5 * (1 - folds) * smooth(crater * 1.6, .45, v)); rim = (1 - crater) ** 1.45 * VOLCANO_TOP
     cone = np.where(v < crater, rim - 52 * (1 - smooth(.55 * crater, crater, v)), cone)
     h = np.where(v < 1, np.maximum(cone + h * np.clip(v, 0, 1), h * .3), h)
     # --- easier going where there is racing
@@ -151,21 +232,20 @@ def main():
         w = .75 - .75 * smooth(1.05, 1.6, np.hypot((X - c[0]) / rx, (Z - c[1]) / rz)); h = h * (1 - w) + soft * w
         h = np.where(w > .5, np.maximum(h, .7), h)              # no pools across a track
     w = (1 - smooth(15, 90, dist(CLIMB))) * .75; h = h * (1 - w) + nd.gaussian_filter(h, 14) * w
+    w = (1 - smooth(20, 95, dist(DESERT_ROAD))) * .92; h = h * (1 - w) + nd.gaussian_filter(h, 16) * w
     cut = dist(REDCUT); tight = smooth(110, 40, dist(NARROWS))
     walls = np.maximum(h, 9 + 24 * tight * smooth(75, 50, cut))
     h = np.where((h > 9) & (kind == DESERT), 9 + (walls - 9) * smooth(17 - 7 * tight, 40 + 9 * noise(70, 96, 2) * (1 - tight) - 11 * tight, cut), h)
-    h = 1.3 + (h - 1.3) * smooth(0, 1, sea / 200)
+    # Beaches here, cliffs there: how quickly the land comes up from the sea.
+    h = 1.3 + (h - 1.3) * smooth(0, 1, sea / np.clip(110 + 75 * noise(600, 13, 3), 30, 230))
     # --- water: the lakes, each lifted to its level, and the rivers between
-    islands = mask(LAKE_ISLES)
-    lakes = [inside(mask(q) & ~islands) + noise(130, 71, 3) * 9 for q in (HIGH_LAKE, MIDDLE_LAKE, LOW_LAKE)]
     water = np.full((N, N), -99.0)
-    bog_d, beaver_d = dist(BOG_RIVER), dist(BEAVER_ARM)
     h = lower(h, bog_d, 14, 110, 1.5); h = lower(h, beaver_d, 12, 90, 1.8)
     for q, level, reach in ((lakes[0], HIGH, 420), (lakes[1], MIDDLE, 330)):
         shore = level + 1.6 + np.clip(-q, 0, 60) * .05 + 1.2 * np.clip(noise(110, 77, 3), 0, 2)
         h = np.where(h < shore, h + (shore - h) * (1 - smooth(45, reach, -q)), h)
         h = lower(h, -q, 6, 150, level + 1.4)
-    h = lower(h, -lakes[2], 8, 150, 1.3)
+    h = lower(h, -lakes[2], 8, 150, 1.3); h = lower(h, dist(LANDING), 22, 130, 2.0)
     falls = []; river_d = [bog_d, beaver_d]
     for i, (path, a, b, share, foot, half) in enumerate(((TOP_RIVER, HIGH, MIDDLE, .42, 20.0, 15.0), (LOW_RIVER, MIDDLE, 0.0, .60, 1.5, 13.0))):
         p = walk(path); along = np.r_[0, np.cumsum(np.hypot(*np.diff(p, axis=0).T))]
@@ -187,8 +267,8 @@ def main():
     # Nowhere may standing water end in the air: its rim is ground.
     leak = (water > -90) & (h < water + .3) & (nd.minimum_filter(water, 3) < -90); h = np.where(leak, water + .5, h)
     # --- what country each point is
-    biome = np.where((peaks > 30) & (kind != DESERT), MOUNTAIN, kind)
-    biome = np.where((biome == MOUNTAIN) & ((h > 112) | (kind == SNOW)), SNOW, biome)
+    biome = np.where((peaks > 34) & (kind != DESERT), MOUNTAIN, kind)
+    biome = np.where((biome == MOUNTAIN) & ((h > 125) | (kind == SNOW)), SNOW, biome)
     gorge = river_d[2] < 210 + noise(120, 95, 3) * 40
     biome = np.where(gorge & (lakes[0] < -25), np.where(river_d[2] < 70, MOUNTAIN, TAIGA), biome)
     biome = np.where((v < .97) & (sea > 0), ASH, biome); biome = np.where(tarn > 0, ICE, biome)
@@ -197,12 +277,12 @@ def main():
         np.clip(near_water, 0, 255).astype('u1').tobytes(), biome.astype('u1').tobytes(), region.astype('u1').tobytes()])
     out = os.path.join(os.path.dirname(__file__), '..', '..', 'data', 'maps', 'three_steps.bin')
     open(out, 'wb').write(zlib.compress(data, 9))
-    print('%.1f MB, highest %.0f m, home %.2f m, %.1f km2 of land' % (os.path.getsize(out) / 1e6, h.max(), h[500, 500], (h > 0).sum() * 36e-6))
+    print('volcano: peak %.0f' % rim); print('%.1f MB, highest %.0f m, home %.2f m, %.1f km2 of land' % (os.path.getsize(out) / 1e6, h.max(), h[500, 500], (h > 0).sum() * 36e-6)); print('biomes', {n: (int((biome == i).sum() * 36e-4), int(h[(biome == i) & (h > 0)].max())) for i, n in enumerate('wood swamp desert mountain taiga snow ice ash'.split())})
     for f in falls: print('falls: at (%.1f, %.1f), flow (%.3f, %.3f), top %.2f, foot %.2f, half %.1f' % f)
     if len(sys.argv) > 1:
         c = np.array([[106,152,70],[88,106,62],[222,184,116],[134,130,122],[62,108,80],[236,241,248],[150,200,235],[70,60,60]])[biome].astype(float)
         gy, gx = np.gradient(h, M); c *= np.clip(.85 - (gx + gy) * .7, .35, 1.3)[..., None]; c[(h < 0) | (h < water)] = [40, 90, 140]
-        Image.fromarray(np.clip(c, 0, 255).astype('u1')).save(sys.argv[1])
+        Image.fromarray(np.clip(c, 0, 255).astype('u1')).resize((1501, 1501), 1).save(sys.argv[1])
 
 if __name__ == '__main__':
     main()

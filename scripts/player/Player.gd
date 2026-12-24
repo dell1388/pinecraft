@@ -1149,20 +1149,24 @@ func _aim_plan() -> Dictionary:
 		skip.append(h.rid)
 	return {}
 
-## Standing on something slick (a frost-wood build).
+## Standing on something slick (a frost-wood build, or the ice of a frozen track).
 func on_ice() -> bool:
 	if not is_on_floor():
 		return false
 	for i in get_slide_collision_count():
 		var c := get_slide_collision(i)
 		var body := c.get_collider() as Node
-		if body != null and body.has_meta(&"slippery") and c.get_normal().y > 0.6:
+		if body != null and _slick(body) and c.get_normal().y > 0.6:
 			return true
 	# Standing still there may be no fresh contact: look straight down too.
 	var q := PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 0.2, 0),
 		global_position - Vector3(0, 1.4, 0), Layers.WORLD | Layers.MACHINE, [get_rid()])
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
-	return not hit.is_empty() and (hit.collider as Node).has_meta(&"slippery")
+	return not hit.is_empty() and _slick(hit.collider as Node)
+
+func _slick(body: Node) -> bool:
+	return body.has_meta(&"slippery") or (body == terrain and terrain != null
+		and terrain.is_sheer_ice(global_position.x, global_position.z))
 
 func aim_hit() -> Dictionary:
 	var space := get_world_3d().direct_space_state

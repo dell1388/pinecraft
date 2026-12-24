@@ -5,7 +5,7 @@ extends Control
 ## controls. Opens over play without pausing it - the belts keep running while
 ## you read the market.
 
-const TABS := ["Orders", "Map", "Market", "Upgrades", "Controls"]
+const TABS := ["Orders", "Jobs", "Map", "Market", "Upgrades", "Controls"]
 
 var quests: QuestLog
 var plot: Plot
@@ -100,6 +100,8 @@ func _signature() -> String:
 			if tutorial != null:
 				sig += "t%d" % tutorial.done_count()
 			return sig
+		"Jobs":
+			return "j%d" % JobBook.version
 		"Market":
 			return "day%d" % Economy.day
 		"Upgrades":
@@ -124,6 +126,8 @@ func _rebuild() -> void:
 	match TABS[_tab]:
 		"Orders":
 			_orders()
+		"Jobs":
+			_jobs()
 		"Map":
 			_map_page()
 		"Market":
@@ -213,6 +217,69 @@ static func _order_row(quest: Dictionary) -> Control:
 	col.add_child(UIKit.bar(got / need, UITheme.ACCENT, 7))
 	col.add_child(UIKit.label("%.2f of %.2f m³ %s delivered" % [got, need, want], "Small"))
 	return shell
+
+## Work wanted out on the map: what is on, what is going, and your name.
+func _jobs() -> void:
+	var next := JobBook.next_rank_at()
+	_note("People out on the map want things done, and what you do there stays. A job you take is marked on your compass and map. New jobs go up every day.")
+	_section("%s  ·  %d reputation%s" % [JobBook.rank_name(), JobBook.rep, "" if next < 0 else "  ·  %d to the next step up" % (next - JobBook.rep)])
+	_note("A better name brings bigger jobs and better pay. %d done so far." % JobBook.finished)
+	_section("Taken on  %d / %d" % [JobBook.taken.size(), Commissions.MOST_TAKEN])
+	if JobBook.taken.is_empty():
+		_note("Nothing yet - take one below.")
+	for j: Dictionary in JobBook.taken:
+		_body.add_child(_job_row(j, true))
+	_section("Going")
+	if JobBook.offers.is_empty():
+		_note("Nothing going just now.")
+	for j: Dictionary in JobBook.offers:
+		_body.add_child(_job_row(j, false))
+
+func _job_row(j: Dictionary, on: bool) -> Control:
+	var shell := UIKit.panel("Row")
+	var row := UIKit.hbox(14)
+	shell.add_child(row)
+	var col := UIKit.vbox(5)
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(col)
+	var title := UIKit.label(String(j.title), "", 18)
+	title.add_theme_font_override("font", UITheme.font(600))
+	col.add_child(title)
+	var text := UIKit.label(String(j.text), "Small")
+	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	col.add_child(text)
+	if on:
+		col.add_child(UIKit.bar(JobBook.share(j), UITheme.ACCENT, 7))
+		col.add_child(UIKit.label(JobBook.progress(j), "Small"))
+	else:
+		var here: Node3D = world.get("player") if world != null else null
+		if here != null:
+			var first: Array = j.to if (j.from as Array).is_empty() else j.from
+			col.add_child(UIKit.label("%d m from here" % int(here.global_position.distance_to(JobBook.point(first))), "Small"))
+	var side := UIKit.vbox(5)
+	side.custom_minimum_size.x = 130
+	row.add_child(side)
+	for part: Array in [["+" + UIKit.money(int(j.pay)), 18], ["+%d reputation" % int(j.rep), 14]]:
+		var l := UIKit.label(part[0], "", part[1], UITheme.GOOD)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		side.add_child(l)
+	var id := int(j.id)
+	var b := UIKit.button("Give up" if on else "Take it", func() -> void: _ask_job("drop" if on else "take", id), "Ghost" if on else "")
+	b.focus_mode = Control.FOCUS_NONE
+	side.add_child(b)
+	return shell
+
+## A guest asks the host; the host's own player just does it.
+func _ask_job(what: String, id: int) -> void:
+	var client: Variant = world.get("net_client")
+	if Net.is_client() and client != null:
+		(client as NetClient).send_event({"t": "job", "do": what, "id": id})
+		return
+	var jobs: Commissions = world.get("commissions")
+	if jobs != null:
+		var said := jobs.take(id) if what == "take" else jobs.drop(id)
+		(world.get("hud") as GameHUD).log_message(said)
+		_rebuild()
 
 func _market() -> void:
 	_note(_market_note())
