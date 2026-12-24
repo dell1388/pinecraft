@@ -65,7 +65,7 @@ func _look() -> Greeble:
 	g.block(Vector3(0.95, 1.95, 0.1), Vector3(0, 0.98, z0 - 0.12), Color(0.24, 0.36, 0.30))
 	for s: float in [-1.0, 1.0]:
 		g.block(Vector3(0.9, 0.7, 0.08), Vector3(s * w * 0.32, 1.35, z0 - 0.12), Color(0.88, 0.84, 0.74))
-		g.box(Vector3(0.74, 0.54, 0.05), Transform3D(Basis(), Vector3(s * w * 0.32, 1.35, z0 - 0.16)), Color(1.0, 0.82, 0.46), true)
+		g.box(Vector3(0.74, 0.54, 0.05), Transform3D(Basis(), Vector3(s * w * 0.32, 1.35, z0 - 0.16)), Color(0.62, 0.42, 0.18), true)
 		g.block(Vector3(0.05, 0.56, 0.07), Vector3(s * w * 0.32, 1.35, z0 - 0.17), Color(0.88, 0.84, 0.74))
 		g.block(Vector3(0.14, 2.1, 0.14), Vector3(s * (w * 0.5 - 0.1), 1.05, -_size.z * 0.5 + 0.15), log_c)
 		g.box(Vector3(w * 0.5 + 0.5, 0.1, _size.z + 0.3), Transform3D(Basis(Vector3.BACK, s * -0.32), Vector3(s * w * 0.25, h + 0.42, 0)), Color(0.36, 0.26, 0.20))

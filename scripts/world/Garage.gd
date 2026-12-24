@@ -54,11 +54,11 @@ func _look(w: float, h: float, l: float) -> Greeble:
 	var n := int(top / 0.3)
 	for s: float in [-1.0, 1.0]:
 		for k in n:
-			g.block(Vector3(0.09, 0.27, l - 0.4), Vector3(s * (w * 0.5 - 0.2), 0.18 + 0.3 * k, 0), board.darkened(0.06 * (k % 3)))
+			g.block(Vector3(0.09, 0.3, l - 0.4), Vector3(s * (w * 0.5 - 0.2), 0.18 + 0.3 * k, 0), board.darkened(0.06 * (k % 3)))
 		for z in [-l * 0.5 + 0.25, 0.0, l * 0.5 - 0.3]:
 			g.block(Vector3(0.24, top + 0.1, 0.24), Vector3(s * (w * 0.5 - 0.2), top * 0.5, z), post)
 	for k in n:
-		g.block(Vector3(w - 0.4, 0.27, 0.09), Vector3(0, 0.18 + 0.3 * k, l * 0.5 - 0.3), board.darkened(0.06 * ((k + 1) % 3)))
+		g.block(Vector3(w - 0.4, 0.3, 0.09), Vector3(0, 0.18 + 0.3 * k, l * 0.5 - 0.3), board.darkened(0.06 * ((k + 1) % 3)))
 	# A low tin gable, ribbed, with the name over the way in.
 	for s: float in [-1.0, 1.0]:
 		var tilt := Transform3D(Basis(Vector3.BACK, s * -0.12), Vector3(s * w * 0.25, h - 0.3, 0))

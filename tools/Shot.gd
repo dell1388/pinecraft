@@ -2690,3 +2690,38 @@ func shot_solids() -> void:
 					print("  face corner of ", cs.name, " ", w.snapped(Vector3.ONE * 0.01), " over ground %.2f" % (w.y - world.terrain.height_at(w.x, w.z)))
 		elif Vector2(at.x - p.x, at.z - p.z).length() < 8.0:
 			print("  ", cs.name, " ", cs.shape.get("size"), " at ", at, " local ", place.to_local(at))
+
+## A base: a garage with a truck in it, a bunkhouse and its hands, a watchdog.
+func shot_base() -> void:
+	var o := world.plot.global_position
+	var g := world.plot.place(GameData.building(&"garage"), Vector2i(-36, -30), Vector3i.ZERO, false)
+	var b := world.plot.place(GameData.building(&"bunkhouse"), Vector2i(6, -30), Vector3i.ZERO, false)
+	var k := world.plot.place(GameData.building(&"kennel"), Vector2i(-6, -26), Vector3i.ZERO, false)
+	var s := world.plot.place(GameData.building(&"storage"), Vector2i(22, 6), Vector3i.ZERO, false)
+	print("LAND base ", g != null, b != null, k != null, s != null)
+	var truck := Hauler.new()
+	truck.setup(world.manager, 0, &"pickup")
+	truck.terrain = world.terrain
+	truck.position = g.global_position + Vector3(0, truck.spawn_height() + 0.1, 0)
+	world.add_child(truck)
+	for i in 6:
+		world.manager.spawn(&"wood_pine", Transform3D(LooseItem.lying_basis(float(i)), o + Vector3(-1.5 + 0.9 * float(i), 0.3, 3.0 + 0.4 * float(i % 3))), 0, Vector3.ZERO, Solid.cylinder(0.09, 0.08, 1.2), true)
+	world.player.global_position = o + Vector3(0, 1, 60)
+	# The hands at work: caught carrying, from the yard's side.
+	for i in 900:
+		await get_tree().physics_frame
+		if i > 60 and (b as Bunkhouse)._hands.any(func(h: Dictionary) -> bool: return h.get("load", false)):
+			break
+	for i in 25:
+		await get_tree().physics_frame
+	await look(o + Vector3(-3.5, 2.6, 10.5), o + Vector3(2.0, 0.6, 1.0))
+	await snap("hands")
+	var front := func(n: Node3D, side: float, up: float, far: float) -> Vector3: return n.to_global(Vector3(side, up, -far))
+	await look(front.call(g, 5.0, 3.2, 12.0), g.global_position + Vector3(0, 1.8, 0))
+	await snap("garage")
+	await look(front.call(b, -4.0, 2.6, 8.5), b.global_position + Vector3(0, 1.3, 0))
+	await snap("bunkhouse")
+	await look(front.call(k, 1.4, 1.2, 2.9), k.global_position + Vector3(0, 0.6, 0))
+	await snap("kennel")
+	await look(o + Vector3(-9, 7, 14), o + Vector3(0, 0, -3))
+	await snap("yard")
