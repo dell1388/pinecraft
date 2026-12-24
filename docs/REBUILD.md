@@ -106,6 +106,12 @@ of 53 kg logs moved them up to 0.22 m.
   chains matter there; Greenwood Sprint and Spine Hillclimb are single runs, end to
   end, with no five-lap race. **(owner)**
 
+- Trucks stand a little higher, so their wheels do not come up through the bodywork when
+  somebody gets in or loads them. **(owner)** Bodies are 8 to 20 cm up with the weight as
+  low as it was; each row's `arch_room` in `data/vehicles.json` is the furthest up a wheel
+  is drawn, which a new vehicle needs too (`scenes/ride_probe.tscn` measures it).
+  **(proposed)**
+
 Built so far: the seven places and the collapsed bridge, five groves of valuable
 wood, the four tracks with their races, ghosts and boards.
 

@@ -233,6 +233,7 @@ func _run_all() -> void:
 	await _test(&"what the player owns is never deleted, however many pieces there are", test_owned_never_recycled)
 	# --- The look ---
 	await _test(&"look 3 vehicles fit their wheels, bed and tailgate", test_look_vehicles)
+	await _test(&"wheels stay out of the bodywork", test_arch_room)
 	await _test(&"a full bed stays aboard when the driver jumps out at speed", test_full_bed_driver_jumps)
 	await _test(&"a full bed of loose pieces does not stop the truck or burst", test_full_bed_loose_at_speed)
 	await _test(&"a trailer's full bed stays aboard when the driver jumps out at speed", test_full_trailer_driver_jumps)
@@ -9404,6 +9405,31 @@ func test_bjorns_tree() -> void:
 
 ## The new models are built from the same numbers as the colliders; this says
 ## so if either one moves without the other being rebuilt.
+func test_arch_room() -> void:
+	_setup()
+	var x := -56.0
+	var all: Array[Hauler] = []
+	for id: StringName in GameData.vehicles:
+		var v := Hauler.new()
+		v.setup(manager, 0, id)
+		world.add_child(v)
+		v.global_position = Vector3(x, v.spawn_height(), 0)
+		x += 8.0
+		all.append(v)
+	await step(120)
+	for v in all:
+		check(v.arch_room < 0.3, "%s has no limit to how far its wheels are drawn up" % v.vehicle_id)
+		for i in v.wheel_bodies.size():
+			var rise := (v.global_transform.affine_inverse() * v.wheel_bodies[i].global_position).y - v._anchors[i].y
+			check(rise < v.arch_room + 0.005, "%s stands with a wheel %.3f m up, over the %.3f there is room for" % [v.vehicle_id, rise, v.arch_room])
+			# Slammed up by a bump: drawn no higher than the arch.
+			v.wheel_bodies[i].global_position = v.global_transform * (v._anchors[i] + Vector3(0, 0.22, 0))
+		v._process(0.0)
+		for i in v.wheel_bodies.size():
+			var drawn := (v.global_transform.affine_inverse() * v._wheels[i].global_position).y - v._anchors[i].y
+			check_near(drawn, v.arch_room, 0.005, "%s's wheel drawn up into the bodywork" % v.vehicle_id)
+	done()
+
 func test_look_vehicles() -> void:
 	_setup(false)
 	var seen := 0

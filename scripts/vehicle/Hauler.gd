@@ -235,6 +235,7 @@ func _apply_spec() -> void:
 	bed_mid_z = (bed_front + bed_back) * 0.5
 	is_trailer = bool(spec.get("trailer", false))
 	bike = bool(spec.get("bike", false))
+	arch_room = float(spec.get("arch_room", INF))
 	hitch_offset = _vec(spec.get("hitch", [0, 0, 0]))
 	tongue_offset = _vec(spec.get("tongue", [0, 0, 0]))
 	rear_steer = float(spec.get("rear_steer", 0.0))
@@ -1825,6 +1826,23 @@ func _build_wheels() -> void:
 		wheel_bodies.append(body)
 		_joints.append(j)
 		_anchors.append(anchor)
+
+## How far up from its place each wheel is drawn at the most: the room there
+## is under the arches. The spring may take the wheel further on a hard bump,
+## and for that moment the tyre is drawn squashed into the ground rather than
+## out through the wing.
+var arch_room: float = INF
+
+func _process(_delta: float) -> void:
+	if arch_room == INF:
+		return
+	var up := global_transform.basis.y.normalized()
+	for i in wheel_bodies.size():
+		if i >= _wheels.size():
+			return
+		var hub := wheel_bodies[i].global_position
+		var over := (hub - global_transform * _anchors[i]).dot(up) - arch_room
+		_wheels[i].global_position = hub - up * maxf(0.0, over)
 
 func _brake_torque() -> float:
 	return mass * 9.8 / float(maxi(1, wheel_offsets.size())) * wheel_radius * 1.6

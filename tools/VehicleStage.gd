@@ -66,6 +66,10 @@ func _show(id: String) -> void:
 	add_child(v)
 	for i in 90:
 		await get_tree().physics_frame
+	if args.has("arch"):
+		await _arches(v, id)
+		v.queue_free()
+		return
 	var d := maxf(v.body_size.z, 3.0) * 1.55
 	var at := v.global_position + Vector3(0, 0.25, 0)
 	var views := {"front": Vector3(-0.75, 0.32, -0.9), "back": Vector3(0.8, 0.45, 0.9), "side": Vector3(-1.25, 0.12, 0.0), "top": Vector3(0.3, 1.1, 0.35)}
@@ -101,3 +105,24 @@ func _snap(id: String, name: String) -> void:
 		RenderingServer.force_draw(false)
 	get_viewport().get_texture().get_image().save_png("%s/%s_%s.png" % [args["out"], id, name])
 	print("saved ", id, " ", name)
+
+## --arch: the wheels in their arches from the side, as they stand and pressed
+## up by each of the given metres (--arch=0,0.1,0.2).
+func _arches(v: Hauler, id: String) -> void:
+	v.freeze = true
+	_cam.fov = 24
+	for press in String(args["arch"]).split(","):
+		for i in v.wheel_bodies.size():
+			var w := v.wheel_bodies[i]
+			w.freeze = true
+			w.global_position = v.global_transform * (v._anchors[i] + Vector3(0, float(press), 0))
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var d := maxf(v.body_size.z, 2.0) * 1.9 + 2.0
+		_cam.global_position = v.global_transform * Vector3(-d, 0.5, -d * 0.22)
+		_cam.look_at(v.global_transform * Vector3(0, 0.0, 0))
+		RenderingServer.render_loop_enabled = true
+		RenderingServer.force_draw()
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("%s_%s_%s.png" % [args["out"], id, press])
+		RenderingServer.render_loop_enabled = false
