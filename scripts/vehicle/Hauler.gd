@@ -57,6 +57,7 @@ var is_trailer: bool = false
 var stranded: bool = false
 ## Locked by its owner: nobody lifts a load off it.
 var locked: bool = false
+var locked_by: String = ""        ## who holds the key in co-op (see Crew)
 var hitch_offset: Vector3 = Vector3.ZERO       ## a truck's hitch, in its frame
 var tongue_offset: Vector3 = Vector3.ZERO      ## a trailer's coupling, in its frame
 var towing: Hauler = null
@@ -2065,19 +2066,20 @@ func to_dict() -> Dictionary:
 		aboard.append_array(loader.locked_items())
 	for item in aboard:
 		var t := inverse * item.global_transform
-		entries.append({"id": String(item.item_id), "dims": Solid.to_dict(item.dims),
+		entries.append({"id": String(item.item_id), "dims": Solid.to_dict(item.dims), "claim": item.claim,
 			"local": [t.origin.x, t.origin.y, t.origin.z,
 				t.basis.x.x, t.basis.x.y, t.basis.x.z,
 				t.basis.y.x, t.basis.y.y, t.basis.y.z,
 				t.basis.z.x, t.basis.z.y, t.basis.z.z]})
 	return {"vehicle": String(vehicle_id),
 		"position": [global_position.x, global_position.y, global_position.z],
-		"yaw": global_rotation.y, "locked": locked, "cargo": entries, "food": Vitals.food_to_dict(larder),
+		"yaw": global_rotation.y, "locked": locked, "locked_by": locked_by, "cargo": entries, "food": Vitals.food_to_dict(larder),
 		"loader": [loader.lift, loader.tilt, loader.locked, String(loader.attachment)] if loader != null else []}
 
 func from_dict(d: Dictionary) -> void:
 	larder = Vitals.food_from_dict(d.get("food", {}))
 	locked = bool(d.get("locked", false))
+	locked_by = String(d.get("locked_by", ""))
 	var p: Array = d.get("position", [0, 2, 0])
 	var at := Vector3(p[0], p[1], p[2])
 	# Never back under the land: saved mid-bounce, or sunk, it comes back
@@ -2125,6 +2127,7 @@ func from_dict(d: Dictionary) -> void:
 			Vector3(l[9], l[10], l[11])), Vector3(l[0], l[1], l[2]))
 		var item := manager.spawn(id, xform * local, plot_id, Vector3.ZERO, dims, true)
 		if item != null:
+			item.claim = String(entry.get("claim", ""))
 			_take(item)
 	cargo_changed.emit(_load.size(), cargo_capacity_m3)
 	if loader != null and arms.size() >= 3 and bool(arms[2]):

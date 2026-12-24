@@ -402,7 +402,7 @@ func _state_of(thing: Variant, kind: String) -> Variant:
 	match kind:
 		"i":
 			var item := thing as LooseItem
-			return {"l": item.limbs_to_array()} if not item.limbs.is_empty() else {"l": []}
+			return {"l": item.limbs_to_array(), "c": item.claim}
 		"t":
 			return (thing as ChoppableTree).net_state()
 		"r":
@@ -426,7 +426,7 @@ func _state_of(thing: Variant, kind: String) -> Variant:
 		"v":
 			var v := thing as Hauler
 			var s := {"tub": v._tub_angle, "held": v.held, "ramps": v.ramp_pose,
-				"parts": v.part_levels, "trail": v.trail.to_net()}
+				"parts": v.part_levels, "trail": v.trail.to_net(), "lock": [v.locked, v.locked_by]}
 			if v.rig != null:
 				var r := v.rig
 				s.rig = {"j": r.joints.duplicate(), "op": r.operating, "out": r.outriggers_down, "cs": String(r.claw_state),

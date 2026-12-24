@@ -278,6 +278,7 @@ func _run_all() -> void:
 	# Bases: reasons to build.
 	await _test(&"a garage looks a truck over", test_garage)
 	await _test(&"yard hands put loose pieces in the bins, for a wage", test_bunkhouse)
+	await _test(&"co-op: whose logs, whose truck, whose money", test_crew)
 	await _test(&"a watchdog and a lamp cover what is near them", test_yard_guards)
 
 	_say("")
@@ -10625,4 +10626,77 @@ func test_yard_guards() -> void:
 		await step(3)
 	var lamp := plot.place(GameData.building(&"lamp_post"), Vector2i(10, 10), 0, false)
 	check(lamp != null and lamp.is_in_group(&"yard_lamps"), "a lamp post is no use against thieves")
+	done()
+
+# --- Co-op: whose is what ----------------------------------------------------
+
+func test_crew() -> void:
+	_setup()
+	var ann := _make_player()
+	var bob := _make_player()
+	ann.called = "Ann"
+	bob.called = "Bob"
+	world.add_child(ann)
+	world.add_child(bob)
+	bob.position = Vector3(3, 1, 0)
+	await step(5)
+	var far := Vector3(60, 1.0, 60)
+	var log_piece := manager.spawn(&"wood_pine", Transform3D(Basis(), far), 0, Vector3.ZERO, Solid.cylinder(0.08, 0.08, 1.0))
+	check_eq(log_piece.claim, "", "a log nobody touched")
+	check(ann.pick_up(log_piece), "Ann cannot pick up a log")
+	check_eq(log_piece.claim, "Ann", "whoever takes it first")
+	ann._drop(1)
+	log_piece.set_state(LooseItem.State.FREE)
+	log_piece.teleport(Transform3D(Basis(), far))
+	# Shared unless she says otherwise, and the credit stays hers.
+	check_eq(Crew.may_take(bob, log_piece), "", "a shared log")
+	ann.keeps = true
+	check(Crew.may_take(bob, log_piece).contains("Ann"), "Bob takes what Ann is keeping")
+	check(not bob.pick_up(log_piece) and not bob._grab_drag_item(log_piece), "Bob got hold of it anyway")
+	check_eq(Crew.may_take(ann, log_piece), "", "Ann and her own log")
+	log_piece.holders.append(ann)
+	check_eq(Crew.may_take(bob, log_piece), "", "lending a hand with the other end")
+	log_piece.holders.clear()
+	bob.plot = plot
+	log_piece.teleport(Transform3D(Basis(), plot.global_position + Vector3(0, 1, 0)))
+	check_eq(Crew.may_take(bob, log_piece), "", "in the shared yard")
+	# Cut in two, both halves are still hers.
+	var cut := manager.split_item(log_piece)
+	for piece in cut:
+		check(piece.claim == "Ann", "a half is somebody else's")
+	# A truck's key.
+	var truck := Hauler.new()
+	truck.setup(manager, 0, &"pickup")
+	world.add_child(truck)
+	truck.global_position = Vector3(12, truck.spawn_height(), 0)
+	await step(5)
+	check_eq(Crew.may_use(bob, truck), "", "an open truck")
+	truck.locked = true
+	truck.locked_by = "Ann"
+	check(Crew.may_use(bob, truck).contains("Ann"), "Bob drives a truck Ann locked")
+	check_eq(Crew.may_use(ann, truck), "", "Ann and her own truck")
+	var saved := truck.to_dict()
+	check(saved.locked_by == "Ann", "the key is not saved")
+	# Gone from the game, her truck and logs are not lost to the others.
+	ann.remove_from_group(&"players")
+	check_eq(Crew.may_use(bob, truck), "", "a truck whose owner has left")
+	ann.add_to_group(&"players")
+	# Sold together: one purse, and each their own credit.
+	Economy.from_dict({"money": 0, "day": 1})
+	var yard := SellYard.new()
+	yard.manager = manager
+	world.add_child(yard)
+	yard.global_position = Vector3(-20, 0, 0)
+	await step(2)
+	var pieces: Array[LooseItem] = []
+	for who in ["Ann", "Bob", "Bob", ""]:
+		var it := manager.spawn(&"wood_pine", Transform3D(Basis(), Vector3(-20, 1 + pieces.size(), 0)), 0, Vector3.ZERO, Solid.cylinder(0.15, 0.15, 2.0), true)
+		it.claim = who
+		pieces.append(it)
+	yard.sell_all(pieces, "Ann")
+	check(Economy.money > 0 and int(Economy.brought.Ann) + int(Economy.brought.Bob) == Economy.money, "the shares are not the whole: %s of $%d" % [Economy.brought, Economy.money])
+	check(absi(int(Economy.brought.Ann) - int(Economy.brought.Bob)) <= 2, "unclaimed wood is not the seller's: %s" % Economy.brought)
+	var kept := Economy.to_dict()
+	Economy.from_dict(kept)
+	check(int(Economy.brought.Bob) > 0, "the credit was not saved")
 	done()

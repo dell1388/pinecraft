@@ -3105,11 +3105,18 @@ func stop_hosting() -> void:
 func add_guest(peer: int, display: String) -> Player:
 	if guests.has(peer) and is_instance_valid(guests[peer]):
 		return guests[peer]
+	# Two of one name would hold each other's keys.
+	var asked := display
+	var n := 2
+	while display == Net.player_name or _guest_names.values().has(display):
+		display = "%s %d" % [asked, n]
+		n += 1
 	_guest_names[peer] = display
 	var p := _make_player()
 	p.name = "Guest_%d" % peer
 	p.input.remote = true
 	p.net_follow = true
+	p.called = display
 	(p.get_node("Camera3D") as Camera3D).current = false
 	# Off to one side of the spawn, so guests do not land on each other.
 	p.position = Vector3(2.0 + 1.5 * float(guests.size()), 2.0, 12.0)
@@ -3125,7 +3132,7 @@ func add_guest(peer: int, display: String) -> Player:
 	p.interacted.connect(func(m: String): _tell(p, m))
 	# Their own tools and gear, as they left them last time in this world.
 	p.kit = PlayerKit.new()
-	p.kit.from_dict(PlayerState.guest_kits.get(display, {}))
+	p.kit.from_dict(PlayerState.guest_kits.get(display, PlayerState.guest_kits.get(asked, {})))
 	p.kit.changed.connect(func(): PlayerState.guest_kits[display] = p.kit.to_dict())
 	PlayerState.guest_kits[display] = p.kit.to_dict()
 	guests[peer] = p
@@ -3149,6 +3156,11 @@ func remove_guest(peer: int) -> void:
 			riding.driver = null
 	p._release_dragged()
 	p._drop(p.held.size())
+	# Whatever they locked or kept is not shut away from the rest.
+	for v in vehicles():
+		if v.locked_by == display:
+			v.locked = false
+			v.locked_by = ""
 	for field in tree_fields + rock_fields:
 		field.extra_focus.erase(p)
 	p.queue_free()
@@ -3237,12 +3249,12 @@ func handle_key(p: Player, event: InputEvent) -> void:
 			var deck := _deck_near(p, 8.0, v)
 			if deck != null:
 				v = deck
-		if v != null:
+		if v != null and not _barred(p, v):
 			_tell(p, v.work_tailgate())
 	elif Controls.pressed(event, &"unload_one"):
 		p.act(&"lever" if p.driving() else &"use")
 		var v := vehicle_at_hand(8.0, p)
-		if v != null and v.unload_one():
+		if v != null and not _barred(p, v) and v.unload_one():
 			_tell(p, "dropping one off the back (%d left)" % (v.cargo_count() - 1))
 	elif Controls.pressed(event, &"winch_hook") and not p.driving():
 		p.act(&"use")
@@ -3250,14 +3262,14 @@ func handle_key(p: Player, event: InputEvent) -> void:
 		var wv := vehicle_at_hand(10.0, p)
 		if wv == null or wv.rig == null or _distance_to(wv, p) > 10.0:
 			_tell(p, "stand by a truck with a winch to use it")
-		else:
+		elif not _barred(p, wv):
 			_tell(p, p.hook_winch(wv.rig))
 	elif Controls.pressed(event, &"outriggers") and not p.driving():
 		p.act(&"use")
 		var ov := vehicle_at_hand(10.0, p)
 		if ov == null or ov.rig == null or not ov.rig.has_crane() or _distance_to(ov, p) > 10.0:
 			_tell(p, "stand by a crane truck to put its outriggers out")
-		else:
+		elif not _barred(p, ov):
 			_tell(p, p.toggle_outriggers(ov.rig))
 	elif Controls.pressed(event, &"recover"):
 		p.act(&"lever" if p.driving() else &"use")
@@ -3325,11 +3337,21 @@ func _toggle_vehicle(p: Player = null) -> void:
 
 ## Locks the vehicle you are in or stand by, trailers and all, or unlocks it.
 func _toggle_lock(p: Player) -> String:
+	var aimed := p.aim_hit()
+	var piece := p._owner_of(aimed.collider) as LooseItem if not aimed.is_empty() else null
+	if piece != null and piece.claim == p.known_as() and piece.carrier == null and players().size() > 1:
+		p.keeps = not p.keeps
+		return "your pieces out in the country are yours alone - [F6] at one to share again" if p.keeps else "anybody can lend a hand with your pieces"
 	var v := vehicle_at_hand(6.0, p)
 	if v == null:
 		return "stand by a vehicle to lock it [F6]"
 	v = v.lead()
+	# The host can always get at a truck: it is their world to put right.
+	var shut := Crew.may_use(p, v) if p != player else ""
+	if shut != "":
+		return shut
 	v.locked = not v.locked
+	v.locked_by = p.known_as() if v.locked else ""
 	Sfx.play(&"click", v.global_position)
 	return "%s the %s" % ["locked" if v.locked else "unlocked", v.display_name.to_lower()]
 
@@ -3358,6 +3380,9 @@ func _toggle_hitch(p: Player = null) -> String:
 			truck = near
 	if truck == null:
 		return "stand by a truck and a trailer to hitch them [T]"
+	var shut := Crew.may_use(p, truck)
+	if shut != "":
+		return shut
 	if not truck.has_hitch():
 		return "the %s has no hitch" % truck.display_name.to_lower()
 	# Trailers with hitches of their own make a train: the free trailer
@@ -3378,6 +3403,9 @@ func _toggle_hitch(p: Player = null) -> String:
 	var best: Hauler = _free_trailer_near(truck)
 	if best == null:
 		return "no trailer to hitch - they are sold at the Store"
+	shut = Crew.may_use(p, best)
+	if shut != "":
+		return shut
 	var err := truck.hitch(best)
 	return err if err != "" else "hitched the %s - [T] to let it go" % best.display_name.to_lower()
 
@@ -3392,6 +3420,13 @@ func _free_trailer_near(v: Hauler) -> Hauler:
 				best_d = d
 				best = other
 	return best
+
+## Somebody else holds the key to `v`: says so.
+func _barred(p: Player, v: Hauler) -> bool:
+	var shut := Crew.may_use(p, v)
+	if shut != "":
+		_tell(p, shut)
+	return shut != ""
 
 ## Into the driving seat of `v`.
 func drive(v: Hauler, p: Player = null) -> void:
@@ -3411,6 +3446,8 @@ func drive(v: Hauler, p: Player = null) -> void:
 		return
 	if v.is_trailer:
 		_tell(p, "a trailer has no seat - back a truck up to it and hitch it [T]")
+		return
+	if _barred(p, v):
 		return
 	if p == player:
 		hauler = v

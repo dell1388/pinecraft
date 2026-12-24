@@ -197,6 +197,7 @@ func _host() -> void:
 		await get_tree().create_timer(0.25).timeout
 		t += 0.25
 	_check(log_piece.state == LooseItem.State.HELD, "the guest picked up a log on the host")
+	_check(log_piece.claim == guest.called and guest.called != world.player.known_as(), "the log is the guest's (%s, host %s)" % [log_piece.claim, world.player.known_as()])
 	# A big log between the two of them: each takes an end, and it comes up.
 	var host_player := world.player
 	var big := world.manager.spawn(&"wood_ironwood", Transform3D(LooseItem.lying_basis(PI * 0.5), guest.global_position + Vector3(0, 1.0, -2.0)),
@@ -248,6 +249,13 @@ func _host() -> void:
 		await get_tree().create_timer(0.25).timeout
 		t += 0.25
 	_check(not guest.driving() and truck.driver == null, "the guest got out")
+	# Locked by the host, it is not the guest's to drive.
+	truck.locked = true
+	truck.locked_by = world.player.known_as()
+	world.drive(truck, guest)
+	_check(not guest.driving() and truck.driver == null, "a truck the host locked stays shut to the guest")
+	truck.locked = false
+	truck.locked_by = ""
 	# Now the host drives, and the guest rides along in the passenger seat.
 	world.drive(truck)
 	t = 0.0

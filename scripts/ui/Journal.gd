@@ -102,7 +102,7 @@ func _signature() -> String:
 					sig += "%s:%.3f;" % [q.id, float(q.delivered)]
 			if tutorial != null:
 				sig += "t%d" % tutorial.done_count()
-			return sig
+			return sig + str(Economy.brought)
 		"Market":
 			return "day%d" % Economy.day
 		"Upgrades":
@@ -127,6 +127,7 @@ func _rebuild() -> void:
 	match TABS[_tab]:
 		"Orders":
 			_orders()
+			_crew()
 		"Events":
 			_events_page()
 		"Map":
@@ -137,6 +138,22 @@ func _rebuild() -> void:
 			_upgrades()
 		"Controls":
 			_body.add_child(KeyGuide.sheet())
+
+## In co-op: one purse, and who brought in what.
+func _crew() -> void:
+	if Economy.brought.size() < 2:
+		return
+	_section("Who brought in what")
+	var names := Economy.brought.keys()
+	names.sort_custom(func(a: String, b: String) -> bool: return int(Economy.brought[a]) > int(Economy.brought[b]))
+	for who: String in names:
+		var row := UIKit.hbox(8)
+		var title := UIKit.label(who)
+		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(title)
+		row.add_child(UIKit.label(UIKit.money(int(Economy.brought[who]))))
+		_body.add_child(row)
+	_note("It all goes in the one purse. A log is to the credit of whoever felled it or took hold of it first.")
 
 ## What is going on in the world. With unlimited money on (Settings > Debug)
 ## there is a button for every event, to try them.

@@ -186,6 +186,7 @@ static func _loose_to_array(manager: LooseItemManager, plot: Plot) -> Array:
 		out.append({
 			"id": String(item.item_id),
 			"dims": Solid.to_dict(item.dims),
+			"claim": item.claim,
 			"limbs": item.limbs_to_array(),
 			"position": [t.origin.x, t.origin.y, t.origin.z],
 			"basis": [t.basis.x.x, t.basis.x.y, t.basis.x.z,
@@ -206,6 +207,7 @@ static func _loose_from_array(manager: LooseItemManager, entries: Array, plot_id
 			Transform3D(basis, Vector3(pos[0], pos[1], pos[2])), plot_id,
 			Vector3.ZERO, Solid.from_dict(entry.get("dims", {})), true)
 		if item != null:
+			item.claim = String(entry.get("claim", ""))
 			for l in entry.get("limbs", []):
 				var a: Array = l
 				if a.size() >= 8:

@@ -26,6 +26,7 @@ var spawn_index: int = 0
 ## machine on their plot. Owned pieces are what the yard buys and what a save
 ## remembers; a trunk lying in the forest is neither.
 var owned: bool = false
+var claim: String = ""            ## the player who cut it or took it first (see Crew)
 ## Shop stock waiting on a shelf (or bought and not yet opened): never
 ## recycled to make room, and not counted against the per-plot ceiling, or a
 ## busy base would empty the shops.
@@ -70,6 +71,7 @@ func configure(def: ItemDef, p_dims: Dictionary = {}) -> void:
 	mass = def.mass_of(dims)
 	cut_progress = 0.0
 	owned = false
+	claim = ""
 	clear_extras()
 	clear_limbs()
 	# Round stock rolls; a little extra spin damping stops a felled trunk

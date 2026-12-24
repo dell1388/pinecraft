@@ -461,6 +461,7 @@ func _state(id: int, s: Variant) -> void:
 			Sfx.play(&"clink", (node as Node3D).global_position)
 		"i":
 			var item := node as LooseItem
+			item.claim = String(s.get("c", ""))
 			var want: Array = s.get("l", [])
 			if want.size() != item.limbs.size() or item.limbs_to_array() != want:
 				item.clear_limbs()
@@ -580,6 +581,9 @@ func _vehicle_state(v: Hauler, s: Dictionary) -> void:
 		if r.planted() != was:
 			r._apply_plant()
 		r._draw()
+	if s.has("lock"):
+		v.locked = bool(s.lock[0])
+		v.locked_by = String(s.lock[1])
 	if s.has("ld") and v.loader != null:
 		var l := v.loader
 		if not here:

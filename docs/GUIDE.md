@@ -759,6 +759,13 @@ buildings, vehicles (wheels, crane, bucket, tub), other players, money,
 unlocks and orders. Looking about is instant on the guest; moving goes
 through the host, so it lags by the round trip.
 
+**Whose is what** (`scripts/net/Crew.gd`, asked on the host only): every piece
+remembers who cut it or took it first (`LooseItem.claim`), and that name gets the
+credit when it sells (`Economy.brought`, in the journal under Orders). Anybody can
+help with anybody's logs until the owner presses F6 at one of theirs; then others
+keep off them away from the yard. F6 by a truck locks it to you. Two players of
+one name are told apart: the second is called "Name 2".
+
 Not yet in co-op: building from a guest's machine (the host builds), the
 guest's inventory screen (hotbar changes), and on-screen aids that live only
 on the host (drag line, crane ghost, winch reticle). Tested end to end by

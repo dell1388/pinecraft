@@ -101,7 +101,8 @@ func premium_text() -> String:
 ## Spec: speaking to the shopkeep makes every owned material in the yard
 ## disappear and pays the equivalent in cash. `carried` is whatever the player
 ## is holding as they ask, which goes over the counter without being put down.
-func sell_all(carried: Array[LooseItem] = []) -> Dictionary:
+## Each piece is to the credit of whoever claimed it, else of `seller`.
+func sell_all(carried: Array[LooseItem] = [], seller: String = "") -> Dictionary:
 	var items := stock()
 	for item in carried:
 		if not is_instance_valid(item) or items.has(item):
@@ -116,7 +117,9 @@ func sell_all(carried: Array[LooseItem] = []) -> Dictionary:
 	var total := 0
 	var bonus := 0
 	var extra := 0
+	var shares := {}
 	for item in items:
+		var had := total + bonus + extra
 		# Branches still on a trunk are wood too, and are paid for with it.
 		var pieces: Array[Dictionary] = [item.dims]
 		for i in item.limbs.size():
@@ -129,7 +132,11 @@ func sell_all(carried: Array[LooseItem] = []) -> Dictionary:
 				extra += int(round(float(paid) * (mult - 1.0)))
 			if quests != null:
 				bonus += quests.deliver(item.item_id, item.category, Solid.volume(dims))
+		var who := item.claim if item.claim != "" else seller
+		shares[who] = int(shares.get(who, 0)) + total + bonus + extra - had
 		manager.despawn(item)
+	for who: String in shares:
+		Economy.credit(who, shares[who])
 	if extra > 0:
 		Economy.add_money(extra)
 		bonus += extra
@@ -145,6 +152,8 @@ func sell_all(carried: Array[LooseItem] = []) -> Dictionary:
 		last_receipt += "  (+$%d trader's premium)" % extra
 	if bonus > 0:
 		last_receipt += "  (+$%d in filled orders)" % bonus
+	if shares.size() > 1:
+		last_receipt += "  -  " + ", ".join(shares.keys().filter(func(w: String) -> bool: return w != "").map(func(w: String) -> String: return "%s $%d" % [w, shares[w]]))
 	sold.emit(total + bonus, items.size())
 	return {"count": items.size(), "total": total, "bonus": bonus}
 
