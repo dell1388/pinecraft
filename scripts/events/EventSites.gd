@@ -87,7 +87,7 @@ func want() -> Dictionary:
 
 func need() -> float:
 	if def.has("stages"):
-		return float(def.stages[mini(stage(), def.stages.size() - 1)].need)
+		return float(def.stages[mini(stage(), def.stages.size() - 1)].need) * effort()
 	return num("need", 1.0)
 
 func by_piece() -> bool:

@@ -108,7 +108,8 @@ class Fire extends Stock:
 		_burning = not d.has("out")
 		if _burning:
 			for k in mini(9, d.trees.size()):
-				_flames.append(_flame(to_local(vec(d.trees[k]))))
+				_flames.append(_flame(to_local(vec(d.trees[k])), k))
+			changed()
 		var smoke := plume(Vector3(0, 5.0, 0), Color(0.24, 0.22, 0.21, 0.62), 60, 13.0, 7.0, 9.0, r * 0.4)
 		smoke.name = "Smoke"
 
@@ -138,7 +139,34 @@ class Fire extends Stock:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
 
-	func _flame(at: Vector3) -> Node3D:
+	## Beaten out one by one with [E] while it still burns: `d.beaten`.
+	func prompt(key: StringName) -> String:
+		return "Burning. [E] beat it out   %d of %d done" % [(d.get("beaten", []) as Array).size(), mini(9, d.trees.size())]
+
+	func use(key: StringName, player: Player, _post: EventPost) -> String:
+		var k := int(String(key).trim_prefix("fire"))
+		# Out of a save, whole numbers come back as fractions.
+		var whole := func(j: Variant) -> int: return int(j)
+		var beaten: Array = (d.get("beaten", []) as Array).map(whole)
+		var was: Array = (d.get("hits", []) as Array).map(whole)
+		if d.has("out") or beaten.has(k):
+			return ""
+		player.act(&"use")
+		Sfx.play(&"step", player.global_position)
+		was.append(k)
+		d["hits"] = was
+		if was.count(k) < int(num("beats", 4.0)):
+			return ""
+		d["hits"] = was.filter(func(j: Variant) -> bool: return int(j) != k)
+		beaten.append(k)
+		d["beaten"] = beaten
+		if beaten.size() >= mini(9, d.trees.size()):
+			d["out"] = true
+			events.pay(int(num("reward", 0.0)), "You put the fire out")
+		events.touch(self)
+		return "that one is out"
+
+	func _flame(at: Vector3, k: int) -> Node3D:
 		var holder := Node3D.new()
 		holder.position = at
 		add_child(holder)
@@ -155,6 +183,9 @@ class Fire extends Stock:
 		fire.scale_amount_curve = thin
 		fire.reparent(holder, false)
 		glow(Vector3(0, 2.0, 0), Color(1.0, 0.52, 0.18), 15.0, 3.0).reparent(holder, false)
+		var hot_spot := post(StringName("fire%d" % k), Transform3D(), Vector3(1.8, 2.2, 1.8))
+		hot_spot.collision_layer = Layers.MACHINE
+		hot_spot.reparent(holder, false)
 		return holder
 
 	func tick(delta: float) -> void:
@@ -164,10 +195,17 @@ class Fire extends Stock:
 			events.touch(self)
 
 	func changed() -> void:
+		for k: Variant in d.get("beaten", []):
+			if int(k) < _flames.size() and is_instance_valid(_flames[int(k)]):
+				_flames[int(k)].visible = false
+				for part in _flames[int(k)].get_children():
+					if part is EventPost:
+						(part as EventPost).collision_layer = 0
 		if _burning and d.has("out"):
 			_burning = false
 			for f in _flames:
-				f.queue_free()
+				if is_instance_valid(f):
+					f.queue_free()
 			_flames.clear()
 			var smoke := get_node_or_null("Smoke") as CPUParticles3D
 			if smoke != null:
@@ -185,7 +223,7 @@ class Fire extends Stock:
 		return [{"at": Vector2(p.x, p.z), "radius": num("radius", 30.0) + 8.0, "climate": 0.35 if d.has("out") else 1.1}]
 
 	func line() -> String:
-		return "%s %d trees left." % ["The fire is out. The burnt wood sells cheap, but it stands ready to cut." if d.has("out") else "A grove is burning, and it is hot in there.", remaining()]
+		return "%s %d trees left." % ["The fire is out. The burnt wood sells cheap, but it stands ready to cut." if d.has("out") else "A grove is burning, and it is hot in there: eat something cold first, then beat the flames out with [E].", remaining()]
 
 
 ## An old mine opened up again, or a tunnel an earthquake broke into.
@@ -351,7 +389,8 @@ class Ancient extends Stock:
 			return
 		# A redwood grown on for a thousand years: the same tree, half as big again.
 		var giant := species("Redwood")
-		giant.merge({"radius": [1.42, 1.55], "height": [27.0, 30.0], "taper": 0.42, "branches": [9, 11], "foliage": 9.0, "crown": [8.5, 0.42], "min": 1}, true)
+		var k := lerpf(0.75, 1.0, inverse_lerp(SOLO, 1.0, effort()))
+		giant.merge({"radius": [1.42 * k, 1.55 * k], "height": [27.0 * k, 30.0 * k], "taper": 0.42, "branches": [9, 11], "foliage": 9.0, "crown": [8.5, 0.42], "min": 1}, true)
 		grow([giant], [place()], true)
 
 	func build() -> void:
@@ -378,7 +417,7 @@ class Ancient extends Stock:
 	func all_gone() -> void:
 		# It is down. The wood is there for as long as the event would have been.
 		d["down"] = true
-		events.tell_all("The ancient tree is down. Now to get it home.")
+		events.pay(int(num("reward", 0.0)), "The ancient tree is down. Now to get it home")
 
 	func tick(delta: float) -> void:
 		if not d.has("down"):

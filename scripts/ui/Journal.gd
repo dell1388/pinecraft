@@ -155,10 +155,10 @@ func _events_page() -> void:
 		var col := UIKit.vbox(5)
 		shell.add_child(col)
 		var top := UIKit.hbox(8)
-		var title := UIKit.label(String(scene.def.name), "", 18, events.color_of(e))
+		var title := UIKit.label(scene.title(), "", 18, events.color_of(e))
 		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		top.add_child(title)
-		top.add_child(UIKit.label("%s left" % UIKit.clock(float(e.left)), "Small"))
+		top.add_child(UIKit.label("in %s" % UIKit.clock(float(e.soon)) if e.has("soon") else "%s left" % UIKit.clock(float(e.left)), "Small"))
 		col.add_child(top)
 		if scene.share() >= 0.0:
 			col.add_child(UIKit.bar(scene.share(), events.color_of(e), 7))
@@ -173,7 +173,7 @@ func _events_page() -> void:
 	grid.columns = 4
 	for r: Dictionary in WorldEvents.table():
 		var id := String(r.id)
-		var b := UIKit.button(String(r.name), func() -> void:
+		var b := UIKit.button(String(r.name) + ("" if r.get("on", true) else " (resting)"), func() -> void:
 			if events.running(id):
 				events.stop(events.of(id))
 			elif not events.start(id):

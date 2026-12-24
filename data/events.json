@@ -1,5 +1,5 @@
 {
- "_note": "World events, one row each. kind picks the script in scripts/events. seconds is how long it lasts (a game day is 900), weight how often it comes up next to the others. biomes: 0 woodland, 1 swamp, 2 desert, 3 mountain, 4 taiga, 5 snow, 6 ice, 7 ash. near/far: metres from home. zone: what it does to the weather there. prices and shop: what it does to prices. How often events come is in balance.json under events.",
+ "_note": "World events, one row each. kind picks the script in scripts/events. seconds is how long it lasts (a game day is 900), weight how often it comes up next to the others. biomes: 0 woodland, 1 swamp, 2 desert, 3 mountain, 4 taiga, 5 snow, 6 ice, 7 ash. near/far: metres from home. zone: what it does to the weather there. prices and shop: what it does to prices. How often events come is in balance.json under events. on: false rests an event without losing it - it never comes by itself. warn: seconds of notice, with the warning text and a mark on the map, before it happens. reward: dollars for seeing it through. need (and the size of the giant tree) is for a crew of four; fewer players get a smaller job, see solo_share in balance.json.",
  "events": [
   {
    "id": "forest_fire",
@@ -18,7 +18,11 @@
    "near": 140,
    "far": 900,
    "radius": 30,
-   "count": 14
+   "count": 14,
+   "warn": 60,
+   "warning": "Smoke over the trees. A grove is about to go up: bring something cold to eat, or an axe for what is left.",
+   "reward": 900,
+   "beats": 4
   },
   {
    "id": "flash_flood",
@@ -28,14 +32,15 @@
    "text": "The river is over its banks and the ford is under water. It will go down by itself.",
    "seconds": 420,
    "weight": 1.0,
-   "rise": 1.5
+   "rise": 1.5,
+   "on": false
   },
   {
    "id": "blizzard",
    "name": "Blizzard",
    "group": "nature",
    "kind": "road",
-   "text": "Snow is blocking the mountain roads. Drive a truck at a drift, or dig with [E].",
+   "text": "Snow is blocking the mountain roads. Drive a truck at a drift, or dig with [E]. The county pays when all are clear.",
    "seconds": 900,
    "weight": 1.0,
    "block": "snow",
@@ -63,7 +68,9 @@
     "dim": 0.45,
     "fall": "snow"
    },
-   "reward": 900
+   "reward": 900,
+   "warn": 75,
+   "warning": "Heavy snow is on its way to the mountain roads. Get off them, or eat something hot and fit chains."
   },
   {
    "id": "sandstorm",
@@ -94,7 +101,8 @@
     ],
     "dim": 0.5,
     "fall": "sand"
-   }
+   },
+   "on": false
   },
   {
    "id": "heat_wave",
@@ -117,7 +125,8 @@
      0.62
     ],
     "dim": 0.0
-   }
+   },
+   "on": false
   },
   {
    "id": "cold_snap",
@@ -142,14 +151,15 @@
     ],
     "dim": 0.1,
     "fall": "flurry"
-   }
+   },
+   "on": false
   },
   {
    "id": "thunderstorm",
    "name": "Thunderstorm",
    "group": "nature",
    "kind": "storm",
-   "text": "Lightning is splitting trees. The logs are anybody's.",
+   "text": "Lightning is splitting trees. The logs are anybody's, already felled.",
    "seconds": 360,
    "weight": 1.0,
    "where": "map",
@@ -167,7 +177,9 @@
     "dim": 0.6,
     "fall": "rain",
     "lightning": 1
-   }
+   },
+   "warn": 45,
+   "warning": "Thunder in the distance. Lightning will split trees: have a truck ready for the logs."
   },
   {
    "id": "fog_bank",
@@ -193,14 +205,15 @@
      0.86
     ],
     "dim": 0.3
-   }
+   },
+   "on": false
   },
   {
    "id": "rockslide",
    "name": "Rockslide",
    "group": "nature",
    "kind": "road",
-   "text": "Rocks have come down over a road. Break them up or drag them off.",
+   "text": "Rocks have come down over a road. Break them up or drag them off: the stone is yours, and the county pays.",
    "seconds": 1800,
    "weight": 1.0,
    "block": "rocks",
@@ -214,7 +227,9 @@
    "steep": 1,
    "spots": 1,
    "near": 160,
-   "reward": 700
+   "reward": 700,
+   "warn": 60,
+   "warning": "Stones are trickling down over a road. Go round, or bring a hammer."
   },
   {
    "id": "mudslide",
@@ -232,7 +247,8 @@
    "spots": 1,
    "near": 160,
    "need": 1.2,
-   "reward": 900
+   "reward": 900,
+   "on": false
   },
   {
    "id": "windstorm",
@@ -265,7 +281,8 @@
     "dim": 0.2,
     "fall": "leaves",
     "short": 240
-   }
+   },
+   "on": false
   },
   {
    "id": "drought",
@@ -278,7 +295,8 @@
    "zone": {
     "radius": 260,
     "climate": 0.2
-   }
+   },
+   "on": false
   },
   {
    "id": "aurora",
@@ -298,7 +316,8 @@
    },
    "zone": {
     "aurora": 1
-   }
+   },
+   "on": false
   },
   {
    "id": "earthquake",
@@ -329,7 +348,8 @@
    "volume": [
     0.5,
     1.6
-   ]
+   ],
+   "on": false
   },
   {
    "id": "ash_fall",
@@ -359,7 +379,8 @@
     ],
     "dim": 0.55,
     "fall": "ash"
-   }
+   },
+   "on": false
   },
   {
    "id": "timber_boom",
@@ -370,7 +391,9 @@
    "seconds": 600,
    "weight": 1.3,
    "pick": "wood",
-   "factor": 2.0
+   "factor": 2.0,
+   "warn": 90,
+   "warning": "Builders are asking about {what}. Have some ready: the price is about to double."
   },
   {
    "id": "market_crash",
@@ -382,7 +405,8 @@
    "weight": 1.0,
    "prices": {
     "@stone": 0.5
-   }
+   },
+   "on": false
   },
   {
    "id": "train_delay",
@@ -392,7 +416,8 @@
    "text": "The next train is running late. Stack your pallets and wait.",
    "seconds": 300,
    "weight": 1.0,
-   "late": 240
+   "late": 240,
+   "on": false
   },
   {
    "id": "express_train",
@@ -402,7 +427,8 @@
    "text": "An extra train is coming. Load it fast and it pays more.",
    "seconds": 420,
    "weight": 1.0,
-   "bonus": 1.5
+   "bonus": 1.5,
+   "on": false
   },
   {
    "id": "town_festival",
@@ -420,7 +446,8 @@
    },
    "need": 3.0,
    "pay": 1.6,
-   "reward": 2500
+   "reward": 2500,
+   "on": false
   },
   {
    "id": "harbour_ship",
@@ -435,7 +462,8 @@
    "pick": "lumber",
    "need": 8.0,
    "pay": 1.8,
-   "reward": 3000
+   "reward": 3000,
+   "on": false
   },
   {
    "id": "shop_sale",
@@ -447,7 +475,8 @@
    "weight": 1.2,
    "shop": {
     "part": 0.65
-   }
+   },
+   "on": false
   },
   {
    "id": "fuel_shortage",
@@ -465,7 +494,8 @@
    "unit": "pieces",
    "need": 4,
    "reward": 1800,
-   "toll": 4
+   "toll": 4,
+   "on": false
   },
   {
    "id": "grocery_shortage",
@@ -485,7 +515,8 @@
    "reward": 1500,
    "shop": {
     "food": 3.0
-   }
+   },
+   "on": false
   },
   {
    "id": "settler_camp",
@@ -523,18 +554,22 @@
    "need": 2.0,
    "pay": 1.2,
    "reward": 4000,
-   "keeps": 1
+   "keeps": 1,
+   "warn": 60,
+   "warning": "Wagons have been seen looking for a place to stop. They will want stone, then boards."
   },
   {
    "id": "bridge_collapse",
    "name": "Bridge Collapse",
    "group": "town",
    "kind": "bridge",
-   "text": "A bridge has gone down. Bring planks to rebuild it, or the county will get to it in time.",
+   "text": "A bridge has gone down. Bring planks and you are paid for the rebuilding, or the county will get to it in time.",
    "seconds": 2700,
    "weight": 0.7,
    "need": 4.0,
-   "reward": 3500
+   "reward": 3500,
+   "warn": 90,
+   "warning": "A bridge is creaking badly. Get across now, or start sawing planks."
   },
   {
    "id": "rival_company",
@@ -555,7 +590,8 @@
    "radius": 24,
    "count": 14,
    "every": 38,
-   "reward": 2000
+   "reward": 2000,
+   "on": false
   },
   {
    "id": "stranded_driver",
@@ -585,7 +621,8 @@
    ],
    "near": 220,
    "far": 1000,
-   "reward": 1200
+   "reward": 1200,
+   "on": false
   },
   {
    "id": "celebrity_buyer",
@@ -601,7 +638,8 @@
    "need": 1,
    "unit": "pieces",
    "pay": 5.0,
-   "reward": 1500
+   "reward": 1500,
+   "on": false
   },
   {
    "id": "inspector_visit",
@@ -612,7 +650,8 @@
    "seconds": 360,
    "weight": 1.0,
    "most": 24,
-   "reward": 1800
+   "reward": 1800,
+   "on": false
   },
   {
    "id": "traveling_trader",
@@ -624,7 +663,8 @@
    "weight": 1.0,
    "near": 90,
    "far": 420,
-   "off": 0.75
+   "off": 0.75,
+   "on": false
   },
   {
    "id": "logging_contest",
@@ -646,7 +686,8 @@
     4000,
     1800,
     700
-   ]
+   ],
+   "on": false
   },
   {
    "id": "race_day",
@@ -656,17 +697,22 @@
    "text": "{town} is open today. Finish a race there to win the purse.",
    "seconds": 1500,
    "weight": 1.0,
-   "reward": 5000
+   "reward": 5000,
+   "on": false
   },
   {
    "id": "road_thief",
    "name": "Thief on the Road",
    "group": "people",
    "kind": "thief",
-   "text": "Somebody is lifting loads off trucks left alone. Lock yours with [F6].",
+   "text": "Somebody is lifting loads off trucks and out of yards left alone. Lock up with [F6]; a watchdog keeps him off.",
    "seconds": 720,
    "weight": 1.0,
-   "every": 40
+   "every": 40,
+   "warn": 60,
+   "warning": "A thief has been seen about. Lock your trucks with [F6], and put what lies in the yard in a bin or a garage.",
+   "every_yard": 90,
+   "reward": 750
   },
   {
    "id": "meteor_strike",
@@ -696,14 +742,15 @@
     0.3,
     1.0
    ],
-   "shake": 1.0
+   "shake": 1.0,
+   "on": false
   },
   {
    "id": "ancient_tree",
    "name": "Ancient Tree Found",
    "group": "find",
    "kind": "ancient",
-   "text": "There is a giant in the deep woods. Bring a crane and some help.",
+   "text": "There is a giant in the deep woods, and a prize for bringing it down. Bring a good axe and a big truck or a crane.",
    "seconds": 3600,
    "weight": 1.0,
    "biomes": [
@@ -712,7 +759,8 @@
    ],
    "near": 220,
    "far": 1400,
-   "radius": 16
+   "radius": 16,
+   "reward": 1200
   },
   {
    "id": "shipwreck",
@@ -722,7 +770,8 @@
    "text": "A wreck has come ashore with good timber all over the beach.",
    "seconds": 2400,
    "weight": 1.0,
-   "count": 16
+   "count": 16,
+   "on": false
   },
   {
    "id": "old_mine",
@@ -751,7 +800,8 @@
    "volume": [
     0.5,
     1.8
-   ]
+   ],
+   "on": false
   },
   {
    "id": "gold_rush",
@@ -769,7 +819,8 @@
     0.05,
     0.3
    ],
-   "cars": 8
+   "cars": 8,
+   "on": false
   }
  ]
 }

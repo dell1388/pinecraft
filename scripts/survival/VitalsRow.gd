@@ -6,6 +6,7 @@ extends VBoxContainer
 var player: Player
 var _fed: ProgressBar
 var _pack: Label
+var _meal: Label
 var _temp_row: Control
 var _temp_name: Label
 var _temp: ProgressBar
@@ -24,6 +25,8 @@ func _ready() -> void:
 	add_child(row)
 	_fed = UIKit.bar(1.0, UITheme.GOOD, 5)
 	add_child(_fed)
+	_meal = UIKit.label("", "Small")
+	add_child(_meal)
 	_temp_row = UIKit.vbox(4)
 	_temp_name = UIKit.label("", "Subheader", 14)
 	_temp_row.add_child(_temp_name)
@@ -45,6 +48,8 @@ func refresh() -> void:
 	# Nothing left in you, the bar turns round: it fills as you starve.
 	_fed.value = v.fed if v.starving <= 0.0 else v.starving
 	_fed.modulate = Color.WHITE if v.well_fed() else UITheme.BAD
+	_meal.text = v.meal_line()
+	_meal.visible = _meal.text != ""
 	var bits: Array[String] = []
 	if v.starving > 0.0:
 		bits.append("STARVING - %d min left" % maxi(1, ceili((1.0 - v.starving) * Vitals.STARVE_SECONDS / 60.0)))

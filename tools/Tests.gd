@@ -268,12 +268,17 @@ func _run_all() -> void:
 	await _test(&"overheated, you sit down until you cool off", test_vitals_heat)
 	await _test(&"shade, water, hat and cloak keep you cool", test_vitals_cooling)
 	await _test(&"cold slows you, fire and jackets warm you", test_vitals_cold)
-	await _test(&"hungry, you work at a fifth of the speed", test_vitals_hunger)
+	await _test(&"meals do you good for a while, one at a time", test_meals)
+	await _test(&"an empty stomach works at a fifth of the speed", test_vitals_hunger)
 	await _test(&"the grocery sells food you can eat", test_grocery)
 	await _test(&"starving long enough kills you, and you come round at base", test_starving)
 	await _test(&"trucks keep food, through a save and a new truck", test_truck_food)
 	await _test(&"heat, hunger and food are saved, and old saves load", test_vitals_save)
 	await _test(&"driving from the cab, and back to behind", test_cab_view)
+	# Bases: reasons to build.
+	await _test(&"a garage looks a truck over", test_garage)
+	await _test(&"yard hands put loose pieces in the bins, for a wage", test_bunkhouse)
+	await _test(&"a watchdog and a lamp cover what is near them", test_yard_guards)
 
 	_say("")
 	if _failures.is_empty():
@@ -9841,7 +9846,10 @@ func test_vitals_hunger() -> void:
 	v.fed = 0.0
 	p._swing_cd = 100.0
 	await step(60)
-	check_near((100.0 - p._swing_cd) / fed_work, 0.2, 0.01, "hungry work is not a fifth as fast")
+	check_near((100.0 - p._swing_cd) / fed_work, 0.2, 0.01, "work on an empty stomach is not a fifth as fast")
+	v.fed = Vitals.WELL_FED * 0.5
+	check_near(v.work_rate(), Vitals.HUNGRY_WORK, 0.001, "hungry work goes at the wrong pace")
+	v.fed = 0.0
 	check(not p.resting(), "hunger stopped them")
 	v.add_food(&"apple")
 	v.add_food(&"feast")
@@ -9851,6 +9859,43 @@ func test_vitals_hunger() -> void:
 	var hours := Vitals.new()
 	hours.tick(Vitals.HUNGER_SECONDS * 0.5, 0.0)
 	check_near(hours.fed, 0.5, 0.01, "hunger comes on at the wrong pace")
+	done()
+
+func test_meals() -> void:
+	_setup()
+	var v := Vitals.new()
+	check_near(v.work_rate(), 1.0, 0.001, "with no meal, work is not at its usual pace")
+	v.fed = 0.3
+	v.add_food(&"feast")
+	check(v.consume().contains("work"), "it does not say what the meal does")
+	check_near(v.work_rate(), 1.25, 0.001, "a big breakfast does not speed up work")
+	check(v.meal_line().contains("min"), "nothing to show for the meal")
+	# Saved, and sent to a guest, with the time it has left.
+	v.tick(120.0, 0.0)
+	var again := Vitals.new()
+	again.from_dict(JSON.parse_string(JSON.stringify(v.to_dict())))
+	check(again.meal == &"feast" and absf(again.meal_left - v.meal_left) < 1.1, "the meal was not kept")
+	v.tick(v.meal_left + 1.0, 0.0)
+	check(v.work_rate() == 1.0 and v.meal_line() == "", "the meal never wears off")
+	# Stew before the snow: as good as a layer of clothes, and picked by itself there.
+	var fed := Vitals.new()
+	fed.add_food(&"sandwich")
+	fed.add_food(&"stew")
+	fed.consume({}, -0.6)
+	check(fed.meal == &"stew", "in the cold they did not have the stew")
+	var plain := Vitals.new()
+	for i in 120:
+		fed.tick(1.0, -0.6)
+		plain.tick(1.0, -0.6)
+	check(fed.cold < plain.cold * 0.3, "a hot stew does not keep the cold out (%.2f, bare %.2f)" % [fed.cold, plain.cold])
+	# One at a time: the last one eaten.
+	fed.add_food(&"coffee")
+	check(fed.consume().contains("not hungry"), "wasted a meal on top of another")
+	fed.meal_left = 0.0
+	fed.consume()
+	check(fed.meal == &"coffee" and fed.boost("warm") == 0.0 and fed.pace() > plain.pace(), "two meals count at once")
+	for row: Dictionary in GameData.foods.values():
+		check(not row.has("meal") or float(row.meal.minutes) >= 4.0, "%s does you good for no time at all" % row.id)
 	done()
 
 func test_starving() -> void:
@@ -10484,4 +10529,100 @@ func test_early_guest() -> void:
 	Net.host_side = was
 	Net._waiting = {}
 	check_eq(Net.MAX_GUESTS + 1, 10, "players in one game")
+	done()
+
+# --- Bases -------------------------------------------------------------------
+
+func test_garage() -> void:
+	_setup()
+	var g := plot.place(GameData.building(&"garage"), Vector2i(-6, -10), 0, false) as Garage
+	check(g != null, "no garage on the plot")
+	if g == null:
+		done()
+		return
+	var truck := Hauler.new()
+	truck.setup(manager, 0, &"pickup")
+	world.add_child(truck)
+	truck.global_position = g.global_position + Vector3(0, truck.spawn_height() + 0.05, 0)
+	truck.rotation.y = g.rotation.y + PI
+	await step(60)
+	truck.trail.heat = 0.8
+	check(Garage.covers(get_tree(), truck.global_position), "parked in it, but not covered")
+	check(not Garage.covers(get_tree(), g.to_global(Vector3(0, 0, -12))), "covers what is out in front of it")
+	await step(60)
+	check(truck.trail.heat == 0.0, "the engine did not cool")
+	check(truck.trail.serviced == 0.0, "looked over in no time at all")
+	await step(int(Garage.LOOK_OVER * 60.0) + 60)
+	check(truck.trail.serviced > 0.0, "not looked over")
+	check(truck.linear_velocity.length() < 0.3 and truck.global_transform.basis.y.y > 0.98, "the truck does not stand quietly in it")
+	# It fits: every truck that is not a machine for the woods goes in.
+	for id: StringName in [&"pickup", &"hauler", &"log_truck", &"dump_truck"]:
+		var t := Hauler.new()
+		t.setup(manager, 0, id)
+		check(t.body_size.x < 5.2 and t.body_size.z < 10.4, "%s does not fit (%s)" % [id, t.body_size])
+		t.free()
+	done()
+
+func test_bunkhouse() -> void:
+	_setup()
+	var bin := plot.place(GameData.building(&"storage"), Vector2i(14, 0), 0, false) as StorageBin
+	var b := plot.place(GameData.building(&"bunkhouse"), Vector2i(-30, -34), 0, false) as Bunkhouse
+	check(bin != null and b != null, "no bin or bunkhouse on the plot")
+	if bin == null or b == null:
+		done()
+		return
+	await step(3)
+	check_eq(Bunkhouse.living(get_tree()), Bunkhouse.HANDS, "hands living here")
+	var near := plot.global_position + Vector3(0, 0.4, 0)
+	var billet := Solid.box(Vector3(0.26, 0.5, 0.14))
+	var mine := [manager.spawn(&"ingot_iron", Transform3D(Basis(), near), 0, Vector3.ZERO, billet, true),
+		manager.spawn(&"ingot_iron", Transform3D(Basis(), near + Vector3(1.5, 0, 1.0)), 0, Vector3.ZERO, billet, true)]
+	var heavy := manager.spawn(&"stone_granite", Transform3D(Basis(), near + Vector3(-3, 0.5, 2)), 0, Vector3.ZERO, Solid.box(Vector3(0.8, 0.8, 0.8)), true)
+	check(heavy == null or heavy.mass > Bunkhouse.LIFTS, "the heavy one is not heavy")
+	var money := Economy.money
+	for i in 40:
+		await step(60)
+		if bin.count() == 2:
+			break
+	check_eq(bin.count(), 2, "pieces put away")
+	check(heavy == null or (is_instance_valid(heavy) and heavy.state == LooseItem.State.FREE), "they carried what is too heavy for them")
+	# Wages: a day's worth comes to a day's wage.
+	b.hired = false
+	b._wages(500.0)
+	var before := Economy.money
+	b.hired = true
+	var minutes := int(Economy.day_length() / 60.0)
+	b._pay_t = 0.0
+	b._owed = 0.0
+	for i in minutes:
+		b._wages(60.0)
+	var paid := before - Economy.money
+	check(absf(float(paid) - Bunkhouse.WAGE * Bunkhouse.HANDS) < 25.0, "a day costs $%d" % paid)
+	check(money >= before, "paid for tidying")
+	# Nothing in the purse: they sit down, and nobody goes into debt.
+	Economy.from_dict({"money": 0, "day": 1})
+	b._owed = 50.0
+	b._pay_t = 0.0
+	b._wages(1.0)
+	check(b.broke and Economy.money == 0 and Bunkhouse.living(get_tree()) == 0, "worked for nothing")
+	b.interact()
+	check(not b.hired and not b.broke, "not sent home")
+	var again := Bunkhouse.new()
+	again.from_dict(b.to_dict())
+	check(not again.hired, "it forgot they were sent home")
+	again.free()
+	done()
+
+func test_yard_guards() -> void:
+	_setup()
+	var k := plot.place(GameData.building(&"kennel"), Vector2i(0, 0), 0, false) as Kennel
+	check(k != null, "no kennel on the plot")
+	if k != null:
+		await step(2)
+		check(Kennel.at(get_tree(), k.global_position + Vector3(Kennel.REACH - 2.0, 0, 0)) == k, "not watching over what is near")
+		check(Kennel.at(get_tree(), k.global_position + Vector3(Kennel.REACH + 5.0, 0, 0)) == null, "watching over the whole country")
+		k.bark()
+		await step(3)
+	var lamp := plot.place(GameData.building(&"lamp_post"), Vector2i(10, 10), 0, false)
+	check(lamp != null and lamp.is_in_group(&"yard_lamps"), "a lamp post is no use against thieves")
 	done()

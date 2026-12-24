@@ -413,7 +413,7 @@ class Collapse extends EventScene:
 		_down(false)
 
 	func need() -> float:
-		return num("need", 4.0)
+		return num("need", 4.0) * effort()
 
 	func share() -> float:
 		return clampf(float(e.got) / need(), 0.0, 1.0)

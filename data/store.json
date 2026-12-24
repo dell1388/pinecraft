@@ -96,6 +96,18 @@
           "products": [
             {
               "kind": "unlock",
+              "target": "garage"
+            },
+            {
+              "kind": "unlock",
+              "target": "bunkhouse"
+            },
+            {
+              "kind": "unlock",
+              "target": "kennel"
+            },
+            {
+              "kind": "unlock",
               "target": "fence"
             },
             {
@@ -594,6 +606,10 @@
             {
               "kind": "food",
               "target": "coffee"
+            },
+            {
+              "kind": "food",
+              "target": "melon"
             }
           ]
         }

@@ -67,10 +67,11 @@
   },
 
   "survival": {
-    "_about": "Heat, cold and hunger. Climate runs from -1 (freezing) to +1 (scorching). hungry_work: work speed when not well fed, as a share of normal. well_fed: how full (0 to 1) still counts as well fed. hunger_minutes: play time from full to empty. starve_minutes: play time on empty before you die of it. wake_fed: how full you are when you come round at base after. truck_food: meals a truck's food box holds. heat_comfort / cold_comfort: how far from mild bare skin can take before heat or cold builds. heat_rate / chill_rate: how fast it then builds, per second. cool_rate / warm_rate: how fast it goes again. rest_rate: cooling while sat down overheated; rest_until: how cool before you can get up. shade: how much cooler shade is. shelter: how much warmer a roof is. cold_pace: walking speed frozen through, as a share of normal. sip: how much heat one drink takes off.",
-    "hungry_work": 0.2,
+    "_about": "Heat, cold and hunger. Climate runs from -1 (freezing) to +1 (scorching). hungry_work: work speed when not well fed, as a share of normal; empty_work: with nothing in you at all. What a meal does for you is in food.json. well_fed: how full (0 to 1) still counts as well fed. hunger_minutes: play time from full to empty. starve_minutes: play time on empty before you die of it. wake_fed: how full you are when you come round at base after. truck_food: meals a truck's food box holds. heat_comfort / cold_comfort: how far from mild bare skin can take before heat or cold builds. heat_rate / chill_rate: how fast it then builds, per second. cool_rate / warm_rate: how fast it goes again. rest_rate: cooling while sat down overheated; rest_until: how cool before you can get up. shade: how much cooler shade is. shelter: how much warmer a roof is. cold_pace: walking speed frozen through, as a share of normal. sip: how much heat one drink takes off.",
+    "hungry_work": 0.7,
+    "empty_work": 0.2,
     "well_fed": 0.25,
-    "hunger_minutes": 30.0,
+    "hunger_minutes": 40.0,
     "starve_minutes": 10.0,
     "wake_fed": 0.5,
     "truck_food": 12,
@@ -175,6 +176,19 @@
     "gap_min_seconds": 200.0,
     "gap_max_seconds": 420.0,
     "most_at_once": 3,
+    "solo_share": 0.6,
+    "full_crew": 4,
     "clear_metres": 90.0
+  },
+  "base": {
+    "_about": "What a base does for you. garage_seconds: how long a truck stands in a garage before it has been looked over; service_minutes: how long, driving, that helps; service_heat: how fast its engine then heats, as a share of normal. bunkhouse_hands: how many live in one; hand_wage: dollars a game day each; hand_lifts: the heaviest piece one carries, kg. dog_reach / lamp_reach: metres round a kennel or a lit lamp post where nothing is taken.",
+    "garage_seconds": 15.0,
+    "service_minutes": 20.0,
+    "service_heat": 0.6,
+    "bunkhouse_hands": 2,
+    "hand_wage": 60.0,
+    "hand_lifts": 60.0,
+    "dog_reach": 26.0,
+    "lamp_reach": 8.0
   }
 }

@@ -565,7 +565,7 @@ func _on_key(event: InputEvent) -> void:
 	if Controls.pressed(event, &"eat") and not (build_system != null and build_system.active):
 		act(&"use")
 		var by := food_truck()
-		interacted.emit(kit_of().vitals.consume(by.larder if by != null else {}))
+		interacted.emit(kit_of().vitals.consume(by.larder if by != null else {}, survival.air))
 		return
 	if Controls.pressed(event, &"food_box") and not (build_system != null and build_system.active):
 		var by := food_truck()

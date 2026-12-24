@@ -857,11 +857,11 @@ func _update_events() -> void:
 			continue
 		var col := UIKit.vbox(3)
 		var top := UIKit.hbox(6)
-		var t := UIKit.label(String(scene.def.name), "", 16, events.color_of(e))
+		var t := UIKit.label(scene.title(), "", 16, events.color_of(e))
 		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		t.clip_text = true
 		top.add_child(t)
-		top.add_child(UIKit.label(UIKit.clock(float(e.left)), "Small"))
+		top.add_child(UIKit.label(UIKit.clock(float(e.get("soon", e.left))), "Small"))
 		col.add_child(top)
 		if scene.share() >= 0.0:
 			col.add_child(UIKit.bar(scene.share(), events.color_of(e), 5))

@@ -13,6 +13,7 @@ const SECTIONS := [
 	["Belts and sorting", [&"conveyor", &"splitter", &"filter"]],
 	["Machines", [&"inline", &"machine"]],
 	["Storage", [&"storage"]],
+	["Base", [&"garage", &"bunkhouse", &"kennel"]],
 	["Vehicle pads", [&"pad"]],
 	["Plans (filled with material)", [&"schematic"]],
 	["Doodads", [&"doodad"]],

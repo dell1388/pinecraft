@@ -14,7 +14,8 @@ static var GAP_MAX: float = Balance.num("events.gap_max_seconds", 420.0)
 static var MOST: int = int(Balance.num("events.most_at_once", 3.0))
 static var CLEAR: float = Balance.num("events.clear_metres", 90.0)
 const COLORS := {"nature": Color(0.55, 0.82, 0.92), "town": Color(0.98, 0.80, 0.36), "people": Color(0.98, 0.62, 0.42), "find": Color(0.80, 0.66, 1.0)}
-const RECENT := 14
+const RECENT := 5
+const STAND_CLEAR := 45.0
 
 static var _table: Array = []
 
@@ -111,6 +112,10 @@ func scene_of(id: String) -> EventScene:
 	var e := of(id)
 	return scenes.get(int(e.n), null) if not e.is_empty() else null
 
+## The ones that come by themselves. A row with "on": false is kept but rests.
+static func in_play() -> Array:
+	return table().filter(func(r: Dictionary) -> bool: return bool(r.get("on", true)))
+
 ## Could this one come now? (Whether there is a place for it is found out by
 ## trying.)
 func may(r: Dictionary) -> bool:
@@ -133,7 +138,8 @@ func may(r: Dictionary) -> bool:
 
 func start_any() -> bool:
 	var bag: Array = []
-	for r: Dictionary in table():
+	var tries := 0
+	for r: Dictionary in in_play():
 		if may(r) and not recent.has(r.id):
 			bag.append(r)
 	while not bag.is_empty():
@@ -147,20 +153,22 @@ func start_any() -> bool:
 			if pick <= 0.0:
 				chosen = r
 				break
-		if start(chosen.id):
+		if start(chosen.id, true):
 			return true
 		bag.erase(chosen)
 		# Looking for a place takes a moment: a few tries, then wait a while.
-		if bag.size() < table().size() - 6:
+		tries += 1
+		if tries >= 6:
 			break
 	return false
 
 ## Starts one. False if it is on already or has nowhere to happen here.
-func start(id: String) -> bool:
+## `warned`: with its warning first, if it has one, and the thing itself after.
+func start(id: String, warned: bool = false) -> bool:
 	var r := row(id)
 	if mirror or r.is_empty() or running(id):
 		return false
-	var e := {"id": id, "n": _next, "left": float(r.seconds), "got": 0.0, "d": {}}
+	var e := {"id": id, "n": _next, "left": float(r.seconds), "got": 0.0, "d": {}, "crew": maxi(1, world.players().size())}
 	var scene := scene_for(r.kind).setup(self, e, r)
 	var places := EventPlaces.new(world, rng)
 	for other: EventScene in scenes.values():
@@ -173,12 +181,33 @@ func start(id: String) -> bool:
 		return false
 	_next += 1
 	active.append(e)
+	if warned and r.has("warn"):
+		e["soon"] = float(r.warn)
+		scene.free()
+		scene = _scene(e)
 	_raise(scene)
 	recent.append(id)
 	while recent.size() > RECENT:
 		recent.pop_front()
 	_announce(scene)
 	return true
+
+## The scene for what is saved or sent: the thing itself, or the word of it.
+func _scene(e: Dictionary) -> EventScene:
+	var r := row(e.id)
+	var scene: EventScene = EventScene.Soon.new() if e.has("soon") else scene_for(r.kind)
+	return scene.setup(self, e, r)
+
+## What was coming is here.
+func _arrive(e: Dictionary) -> void:
+	e.erase("soon")
+	var was: EventScene = scenes.get(int(e.n), null)
+	if was != null:
+		was.name = "Was"
+		was.queue_free()
+	var scene := _scene(e)
+	_raise(scene)
+	_announce(scene)
 
 func _raise(scene: EventScene) -> void:
 	scenes[int(scene.e.n)] = scene
@@ -193,8 +222,8 @@ func _raise(scene: EventScene) -> void:
 
 func _announce(scene: EventScene) -> void:
 	if world.hud != null and world.playing:
-		world.hud.show_banner(String(scene.def.name), scene.line())
-		world.hud.log_message("%s: %s" % [scene.def.name, scene.line()])
+		world.hud.show_banner(scene.title(), scene.line())
+		world.hud.log_message("%s: %s" % [scene.title(), scene.line()])
 
 ## Ends one. `won`: somebody did what it asked.
 func stop(e: Dictionary, won: bool = false) -> void:
@@ -246,12 +275,22 @@ func vehicles() -> Array[Hauler]:
 func _physics_process(delta: float) -> void:
 	if mirror:
 		for e in active:
-			e.left = maxf(0.0, float(e.left) - delta)
+			var key := "soon" if e.has("soon") else "left"
+			e[key] = maxf(0.0, float(e[key]) - delta)
 		return
 	if EventBook.version != _seen:
 		_read_book()
 	for e in active.duplicate():
 		var scene: EventScene = scenes[int(e.n)]
+		if e.has("soon"):
+			e.soon = float(e.soon) - delta
+			if float(e.soon) <= 0.0:
+				# Not on top of anybody.
+				if scene.where() != Vector3.INF and scene.nearest(scene.where()) < STAND_CLEAR:
+					e.soon = 5.0
+				else:
+					_arrive(e)
+			continue
 		e.left = float(e.left) - delta
 		scene.tick(delta)
 		if scene.over:
@@ -286,6 +325,8 @@ func refresh() -> void:
 	var bonus := 1.0
 	var live := {}
 	for e in active:
+		if e.has("soon"):
+			continue
 		var r := row(e.id)
 		for key in r.get("prices", {}):
 			prices[key] = float(prices.get(key, 1.0)) * float(r.prices[key])
@@ -356,7 +397,7 @@ func signature() -> String:
 	for e in active:
 		var scene: EventScene = scenes.get(int(e.n), null)
 		if scene != null:
-			s += "%d:%s:%.2f:%d;" % [int(e.n), scene.line(), scene.share(), int(float(e.left))]
+			s += "%d:%s:%.2f:%d;" % [int(e.n), scene.line(), scene.share(), int(float(e.get("soon", e.left)))]
 	return s
 
 # --- Save and co-op ------------------------------------------------------------------------------
@@ -378,7 +419,7 @@ func _read_book() -> void:
 		if saved is Dictionary and saved.has("d") and not row(String(saved.get("id", ""))).is_empty():
 			var e: Dictionary = (saved as Dictionary).duplicate(true)
 			active.append(e)
-			_raise(scene_for(row(e.id).kind).setup(self, e, row(e.id)))
+			_raise(_scene(e))
 
 func settle_camp(at: Vector3, yaw: float) -> void:
 	camps.append([snappedf(at.x, 0.01), snappedf(at.y, 0.01), snappedf(at.z, 0.01), snappedf(yaw, 0.001)])
@@ -408,6 +449,8 @@ static func net_signature(s: Dictionary) -> int:
 	for e: Dictionary in s.on:
 		var copy := e.duplicate()
 		copy.erase("left")
+		if copy.has("soon"):
+			copy.soon = true
 		parts.append(copy)
 	return hash(parts)
 
@@ -422,7 +465,7 @@ func apply(s: Dictionary) -> void:
 		if scene == null:
 			var e := sent.duplicate(true)
 			active.append(e)
-			scene = scene_for(row(e.id).kind).setup(self, e, row(e.id))
+			scene = _scene(e)
 			_raise(scene)
 			_announce(scene)
 		else:
@@ -433,7 +476,10 @@ func apply(s: Dictionary) -> void:
 			for key in sent:
 				if key != "d":
 					scene.e[key] = sent[key]
-			scene.changed()
+			if scene is EventScene.Soon and not sent.has("soon"):
+				_arrive(scene.e)
+			else:
+				scene.changed()
 	for e in active.duplicate():
 		if not still.has(int(e.n)):
 			stop(e)

@@ -599,6 +599,42 @@
       "hidden": true
     },
     {
+      "id": "garage",
+      "display_name": "Garage",
+      "kind": "garage",
+      "cost": 2400,
+      "size": [
+        6,
+        5,
+        11
+      ],
+      "blurb": "A roof for a truck: safe from thieves, and its engine is looked over so it runs cooler on the next trip."
+    },
+    {
+      "id": "bunkhouse",
+      "display_name": "Bunkhouse",
+      "kind": "bunkhouse",
+      "cost": 3000,
+      "size": [
+        6,
+        3,
+        5
+      ],
+      "blurb": "Two hired hands live here and put loose pieces in your yard away in your storage bins, for a daily wage."
+    },
+    {
+      "id": "kennel",
+      "display_name": "Watchdog",
+      "kind": "kennel",
+      "cost": 450,
+      "size": [
+        2,
+        1,
+        3
+      ],
+      "blurb": "Nothing lying near him is stolen while you are away. A lit lamp post helps a little too."
+    },
+    {
       "id": "fence",
       "display_name": "Picket Fence",
       "kind": "doodad",

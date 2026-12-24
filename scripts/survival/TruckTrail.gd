@@ -31,6 +31,7 @@ var truck: Hauler
 var ground: StringName = &""     ## &"" firm, or &"sand", &"snow", &"ice", &"ice_road", &"mountain"
 var speed: float = 1.0           ## on top speed
 var grip: float = 1.0            ## on tyre grip
+var serviced: float = 0.0        ## seconds a looking-over in a garage still helps
 var heat: float = 0.0            ## engine: 0 cool .. 1 boiling over
 var boiled: bool = false         ## stopped until it cools
 var flooded: bool = false        ## water in the engine
@@ -69,6 +70,8 @@ func step(delta: float) -> void:
 	if truck.is_trailer or truck.terrain == null:
 		return
 	var running := truck.driver != null or truck.autopilot
+	if running:
+		serviced = maxf(0.0, serviced - delta)
 	_look -= delta
 	if _look <= 0.0:
 		_look = LOOK_EVERY
@@ -130,7 +133,7 @@ func _sense(running: bool) -> void:
 func _engine(delta: float, running: bool) -> void:
 	var over := _air - ENGINE_COMFORT - truck.part_stat(&"cooling", "cool", 0.0)
 	if running and not dead() and over > 0.0:
-		heat = minf(1.0, heat + over * (0.3 + 0.7 * absf(truck.input_throttle)) * ENGINE_HEAT_RATE * _hot * delta)
+		heat = minf(1.0, heat + over * (0.3 + 0.7 * absf(truck.input_throttle)) * ENGINE_HEAT_RATE * _hot * (Garage.HEAT if serviced > 0.0 else 1.0) * delta)
 	elif heat > 0.0:
 		heat = maxf(0.0, heat - ENGINE_COOL_RATE * delta)
 	if heat >= 1.0 and not boiled:
@@ -209,7 +212,7 @@ func line() -> String:
 
 ## Carried over when a co-op truck changes hands.
 func to_net() -> Array:
-	return [snappedf(heat, 0.05), boiled, flooded, _into]
+	return [snappedf(heat, 0.05), boiled, flooded, _into, snappedf(serviced, 30.0)]
 
 func from_net(a: Array) -> void:
 	if a.size() < 4:
@@ -218,3 +221,5 @@ func from_net(a: Array) -> void:
 	boiled = bool(a[1])
 	flooded = bool(a[2])
 	_into = float(a[3])
+	if a.size() > 4:
+		serviced = float(a[4])

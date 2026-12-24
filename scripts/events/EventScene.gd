@@ -7,6 +7,21 @@ extends Node3D
 ## and can be built again from it. The host decides everything; a guest's copy
 ## only draws. This base is an event with nothing to see (heat, a sale).
 
+static var SOLO: float = Balance.num("events.solo_share", 0.6)
+static var FULL_CREW: float = Balance.num("events.full_crew", 4.0)
+
+## Word of something on its way: marked on the map with a while to get ready,
+## to go and see to it, or to keep clear. Then the event itself takes its place.
+class Soon extends EventScene:
+	func title() -> String:
+		return "%s coming" % def.name
+
+	func line() -> String:
+		return String(def.warning).format({"what": String(d.get("label", "it")), "town": String(d.get("town", "town"))})
+
+	func marks() -> Array:
+		return [["%s (coming)" % def.name, where()]] if where() != Vector3.INF else []
+
 var events: WorldEvents
 var world: World
 var t: Terrain
@@ -81,6 +96,14 @@ func wants(_item_id: StringName) -> bool:
 
 func take(_item: LooseItem) -> bool:
 	return false
+
+func title() -> String:
+	return String(def.name)
+
+## How big a job it is made for the crew there was as it came: the whole of it
+## for four, well over half of it for one alone.
+func effort() -> float:
+	return lerpf(SOLO, 1.0, clampf((float(e.get("crew", FULL_CREW)) - 1.0) / maxf(1.0, FULL_CREW - 1.0), 0.0, 1.0))
 
 ## What the card, the journal and the map say about it.
 func line() -> String:

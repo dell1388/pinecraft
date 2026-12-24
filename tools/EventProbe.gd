@@ -143,6 +143,82 @@ func _play() -> void:
 	check(ev.camps.size() == 1, "the settlers did not stay")
 	ev.camps.clear()
 	ev._show_camps()
+	# Word of one first, then the thing itself: for the host, a guest and a save.
+	for id in ["rockslide", "timber_boom", "road_thief"]:
+		if not ev.start(id, true):
+			continue
+		var e := ev.of(id)
+		check(e.has("soon") and ev.scene_of(id) is EventScene.Soon and not ev.scene_of(id).line().contains("{"), "%s comes without a warning" % id)
+		check(is_equal_approx(EventEffects.price(&"wood_pine"), 1.0) and EventEffects.prices.is_empty(), "%s has begun already" % id)
+		var copy := WorldEvents.new()
+		copy.world = world
+		copy.mirror = true
+		world.add_child(copy)
+		copy.apply(bytes_to_var(var_to_bytes(ev.net_state())))
+		check(copy.scene_of(id) is EventScene.Soon, "%s: the guest is not warned" % id)
+		ev._write_book()
+		EventBook.from_dict(JSON.parse_string(JSON.stringify(EventBook.to_dict())))
+		await frames(4)
+		check(ev.scene_of(id) is EventScene.Soon, "%s: the warning was lost in the save" % id)
+		ev.of(id).soon = 0.02
+		await frames(6)
+		check(ev.running(id) and not ev.scene_of(id) is EventScene.Soon, "%s never came" % id)
+		copy.apply(bytes_to_var(var_to_bytes(ev.net_state())))
+		check(copy.scene_of(id) != null and not copy.scene_of(id) is EventScene.Soon, "%s never came for the guest" % id)
+		check(id != "timber_boom" or not EventEffects.prices.is_empty(), "the boom changed no price")
+		copy.free()
+		EventEffects.terrain = world.terrain
+		ev.stop_all()
+		await frames(3)
+	# Beating a fire out, one flame at a time.
+	if ev.start("forest_fire"):
+		var scene := ev.scene_of("forest_fire") as EventFinds.Fire
+		var had := Economy.money
+		for k in mini(9, scene.d.trees.size()):
+			for n in 4:
+				scene.use(StringName("fire%d" % k), world.player, null)
+		check(scene.d.has("out") and Economy.money > had, "beating the fire out paid nothing")
+		await frames(4)
+		ev.stop_all()
+	# Fewer hands, a smaller job.
+	if ev.start("settler_camp"):
+		var scene := ev.scene_of("settler_camp") as EventSites
+		scene.e["crew"] = 1
+		var alone := scene.need()
+		scene.e["crew"] = 4
+		check(alone < scene.need() * 0.7 and scene.need() >= 2.0, "one alone is asked for as much as four")
+		ev.stop_all()
+	check(WorldEvents.in_play().size() == 10, "%d events in play" % WorldEvents.in_play().size())
+	for r: Dictionary in WorldEvents.in_play():
+		check(r.has("warn") or r.id in ["stranded_driver", "ancient_tree"], "%s gives no warning" % r.id)
+		check(float(r.get("reward", 0.0)) > 0.0 or r.id in ["thunderstorm", "timber_boom"], "%s has nothing in it for you" % r.id)
+	# The thief in the yard: what lies about goes, unless a dog is by it.
+	if ev.start("road_thief"):
+		var scene := ev.scene_of("road_thief") as EventPeople.Thief
+		var was := world.player.global_position
+		var home: Vector3 = world.plot.global_position
+		var piece := _give(&"wood_pine", home + Vector3(2, 0, 2), 0.05)
+		await frames(20)
+		world.player.global_position = home
+		check(scene.yard_pickings().is_empty(), "he comes while you are at home")
+		world.player.global_position = home + Vector3(300, 60, 0)
+		check(scene.yard_pickings().has(piece), "a piece lying in the yard is safe without a guard")
+		var dog := Kennel.new()
+		dog.setup(GameData.building(&"kennel"))
+		world.add_child(dog)
+		dog.global_position = home + Vector3(6, 0, 2)
+		check(scene.yard_pickings().is_empty(), "the dog does not keep him off")
+		dog.free()
+		var n := scene._take(scene.yard_pickings())
+		scene._robbed(n, "from your yard")
+		check(n >= 1 and EventPlaces.flat(piece.global_position, scene.place()) < 8.0, "nothing was taken from the yard")
+		var had := Economy.money
+		world.player.global_position = scene.place()
+		await frames(90)
+		check(Economy.money > had and not ev.running("road_thief"), "there is no bounty on him")
+		world.player.global_position = was
+		ev.stop_all()
+		await frames(5)
 	# The thief: an unlocked load is taken and lies at the camp; a locked one is left.
 	if ev.start("road_thief"):
 		var scene := ev.scene_of("road_thief") as EventPeople.Thief

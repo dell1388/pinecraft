@@ -16,6 +16,7 @@ var wet: bool = false
 var _look: float = 0.0
 var _sit: float = 0.0            ## 0 standing .. 1 sat down
 var _said := {}
+var _meal: float = 0.0
 
 func _init(p: Player) -> void:
 	player = p
@@ -48,11 +49,14 @@ func step(delta: float) -> void:
 		"you are overheating - find shade or water, or have a drink [N]")
 	_warn(&"cold", v.cold > 0.35, v.cold < 0.1, "the cold is slowing you down - get to a fire, a roof or a warm jacket")
 	_warn(&"peckish", v.fed < Vitals.WELL_FED + 0.12, v.fed > 0.5, "getting hungry - eat something [N]")
-	_warn(&"hungry", not v.well_fed(), v.fed > Vitals.WELL_FED + 0.05, "too hungry to work properly - eat something [N]")
+	_warn(&"hungry", not v.well_fed(), v.fed > Vitals.WELL_FED + 0.05, "hungry enough to slow you down - eat something [N]")
 
 	var left := (1.0 - v.starving) * Vitals.STARVE_SECONDS / 60.0
 	_warn(&"starving", v.starving > 0.0, v.fed > 0.0, "you are STARVING - eat within %d minutes or you will die [N]" % maxi(1, ceili(left)))
 	_warn(&"dying", v.starving > 0.7, v.fed > 0.0, "you are about to starve to death - eat now! [N]")
+	if _meal > 0.0 and v.meal_left <= 0.0:
+		player.interacted.emit("that meal has worn off")
+	_meal = v.meal_left
 	if v.starved():
 		player.starve()
 

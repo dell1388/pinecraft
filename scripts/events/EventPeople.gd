@@ -597,6 +597,7 @@ class Thief extends EventScene:
 	var _watching: Dictionary = {}      ## truck -> seconds alone
 	var _camp: Node3D
 	var _step: float = 0.0
+	var _yard: float = 0.0              ## seconds the yard has been left alone
 
 	func choose(places: EventPlaces) -> bool:
 		var s := places.open_spot([], 200.0, 700.0, 6.0, Vector3.INF, 0.3)
@@ -608,7 +609,17 @@ class Thief extends EventScene:
 	func begin() -> void:
 		clear_ground(place(), 8.0)
 
+	## Somebody walks into the camp: he is caught, and there is a bounty on him.
+	func _caught() -> bool:
+		if int(d.hits) == 0 or nearest(place()) > 9.0:
+			return false
+		events.pay(int(num("reward", 0.0)), "Caught him. Your things are here, and there was a bounty")
+		over = true
+		return true
+
 	func tick(delta: float) -> void:
+		if _caught():
+			return
 		_step += delta
 		if _step < 1.0:
 			return
@@ -627,6 +638,7 @@ class Thief extends EventScene:
 				_watching.erase(v)
 				steal(v)
 				return
+		_look_over_yard(dt)
 
 	## A truck with the player's things on it, nobody near, not at home and not
 	## locked. One lock does for the truck and what it tows.
@@ -634,11 +646,59 @@ class Thief extends EventScene:
 		if v.stranded or v.lead().locked or v.locked or v.driver != null or v.cargo_count() == 0:
 			return false
 		var p := v.global_position
-		return not world.plot.contains_world(p, 25.0) and nearest(p) > ALONE
+		return nearest(p) > ALONE and not guarded(p)
+
+	## In a garage, by a watchdog or under a lit lamp: left alone.
+	func guarded(p: Vector3) -> bool:
+		if Garage.covers(get_tree(), p) or Kennel.at(get_tree(), p) != null:
+			return true
+		for lamp in get_tree().get_nodes_in_group(&"yard_lamps"):
+			if (lamp as Node3D).global_position.distance_to(p) < Kennel.LAMP:
+				return true
+		return false
+
+	## What lies about in the yard with nobody home. In a storage bin it is safe.
+	func yard_pickings() -> Array[LooseItem]:
+		var out: Array[LooseItem] = []
+		if nearest(world.plot.global_position) < ALONE:
+			return out
+		for item in world.manager.owned_items(world.plot.global_position, world.plot.half_extent * 1.4142):
+			if item.state == LooseItem.State.FREE and item.carrier == null and not item.shop_stock \
+					and world.plot.contains_world(item.global_position) and not guarded(item.global_position):
+				out.append(item)
+		return out
+
+	func _look_over_yard(dt: float) -> void:
+		var there := yard_pickings()
+		if there.is_empty():
+			_yard = 0.0
+			return
+		var was := _yard
+		_yard += dt
+		if was < LOOK_AFTER and _yard >= LOOK_AFTER:
+			for k in get_tree().get_nodes_in_group(&"kennels"):
+				(k as Kennel).bark()
+			events.tell_all("Somebody is hanging about your yard. A bin, a watchdog or a lit lamp keeps your things safe")
+		if _yard >= num("every_yard", 90.0):
+			_yard = 0.0
+			var n := _take(there)
+			_robbed(n, "from your yard")
 
 	func steal(v: Hauler) -> int:
 		var load := v.cargo_list()
 		v.release_load()
+		var n := _take(load)
+		_robbed(n, "off your %s" % v.display_name.to_lower())
+		return n
+
+	func _robbed(n: int, from: String) -> void:
+		if n == 0:
+			return
+		d["hits"] = int(d.hits) + 1
+		events.tell_all("Somebody took %d pieces %s. There are tracks leading to a camp" % [n, from])
+		events.touch(self)
+
+	func _take(load: Array[LooseItem]) -> int:
 		var n := 0
 		for item in load:
 			if n >= MOST_TAKEN:
@@ -649,10 +709,6 @@ class Thief extends EventScene:
 			var p := t.place(place() + transform.basis * Vector3(cos(a) * 3.0, 0, 3.0 + sin(a) * 2.4), 0.8)
 			item.teleport(Transform3D(Basis(Vector3.RIGHT, PI * 0.5), p))
 			n += 1
-		if n > 0:
-			d["hits"] = int(d.hits) + 1
-			events.tell_all("Somebody took %d pieces off your %s. There are tracks leading to a camp" % [n, v.display_name.to_lower()])
-			events.touch(self)
 		return n
 
 	func changed() -> void:
@@ -676,4 +732,4 @@ class Thief extends EventScene:
 		return [["Thief's Camp", place()]] if int(d.hits) > 0 else []
 
 	func line() -> String:
-		return super.line() if int(d.hits) == 0 else "Your load is at a camp out in the country. Go and fetch it, and lock your trucks with [F6]."
+		return super.line() if int(d.hits) == 0 else "Your load is at a camp out in the country. Go and fetch it: there is a bounty on him."

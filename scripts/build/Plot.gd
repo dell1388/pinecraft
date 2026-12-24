@@ -513,6 +513,18 @@ func _instantiate(def: BuildingDef) -> Node3D:
 			f.speed = def.speed
 			f.sink_finder = find_sink_near
 			return f
+		&"garage":
+			var ga := Garage.new()
+			ga.setup(def)
+			return ga
+		&"kennel":
+			var ke := Kennel.new()
+			ke.setup(def)
+			return ke
+		&"bunkhouse":
+			var bu := Bunkhouse.new()
+			bu.setup(manager, def, self)
+			return bu
 		&"storage":
 			var b := StorageBin.new()
 			b.setup(manager, def, plot_id)
