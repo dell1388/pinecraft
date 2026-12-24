@@ -2836,3 +2836,20 @@ func shot_jobsave() -> void:
 	print("LOADED: jobs on %d, have %s, in the way %d, crates %d, money moved %d" % [JobBook.taken.size(), back.get("have"),
 		c._debris(back).size() if not back.is_empty() else -1, c._crates().size(), Economy.money - money])
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+## What a stuck hauler touches on the root path: `--at` along the root line.
+func shot_rootstick() -> void:
+	var place := world.get_node(^"BogrootIsland") as FrontierPlace
+	var line: Array = place.root_line().map(func(p: Vector3) -> Vector3: return place.to_global(p))
+	for i in line.size():
+		print("%d  %s  land %.2f" % [i, line[i], world.terrain.height_at(line[i].x, line[i].z)])
+	var space := world.get_world_3d().direct_space_state
+	for i in line.size() - 1:
+		var a: Vector3 = line[i]
+		var b: Vector3 = line[i + 1]
+		var across := (b - a).cross(Vector3.UP).normalized()
+		var row := ""
+		for k in 9:
+			var p := a + across * (float(k) - 4.0) * 0.7
+			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3.UP * 6.0, p + Vector3.DOWN * 6.0, Layers.WORLD | Layers.TREE | Layers.LOOSE))
+			row += " %5.2f" % (hit.position.y if not hit.is_empty() else -9.0)
+		print("ROW %d%s" % [i, row])
