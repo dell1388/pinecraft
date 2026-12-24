@@ -39,7 +39,7 @@ static func land(point: Vector3) -> float:
 	var sum := 0.0
 	for off in [Vector2.ZERO, Vector2(BLEND, 0), Vector2(-BLEND, 0), Vector2(0, BLEND), Vector2(0, -BLEND)]:
 		sum += of_biome(terrain.biome_at(point.x + off.x, point.z + off.y), point.y)
-	return sum / 5.0
+	return sum / 5.0 + EventEffects.climate(point)
 
 static func of_biome(biome: Terrain.Biome, height: float) -> float:
 	match biome:

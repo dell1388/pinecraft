@@ -1,44 +1,12 @@
 {
-  "_note": "What the grocery sells. fills: how much of a full stomach it is (0 to 1). cools / warms: how much heat or cold it takes off at once (0 to 1).",
-  "foods": [
-    {
-      "id": "apple",
-      "display_name": "Apples",
-      "cost": 6,
-      "fills": 0.25
-    },
-    {
-      "id": "sandwich",
-      "display_name": "Sandwich",
-      "cost": 12,
-      "fills": 0.5
-    },
-    {
-      "id": "stew",
-      "display_name": "Hot Stew",
-      "cost": 22,
-      "fills": 0.8,
-      "warms": 0.6
-    },
-    {
-      "id": "feast",
-      "display_name": "Lumberjack Feast",
-      "cost": 40,
-      "fills": 1.0
-    },
-    {
-      "id": "water",
-      "display_name": "Bottled Water",
-      "cost": 4,
-      "fills": 0.0,
-      "cools": 0.5
-    },
-    {
-      "id": "coffee",
-      "display_name": "Hot Coffee",
-      "cost": 8,
-      "fills": 0.05,
-      "warms": 0.5
-    }
-  ]
+ "_note": "What the grocery sells. fills: how much of a full stomach it is (0 to 1). cools / warms: how much heat or cold it takes off at once (0 to 1). meal: what it does for you for so many minutes - work: that much faster with a tool, pace: that much faster on foot, warm / cool: that much more cold or heat before you feel it, like clothes. One meal counts at a time, the last.",
+ "foods": [
+  {"id": "apple", "display_name": "Apples", "cost": 6, "fills": 0.25, "meal": {"name": "Fresh", "pace": 0.05, "minutes": 5}},
+  {"id": "sandwich", "display_name": "Sandwich", "cost": 12, "fills": 0.5, "meal": {"name": "Fed for work", "work": 0.12, "minutes": 9}},
+  {"id": "stew", "display_name": "Hot Stew", "cost": 22, "fills": 0.8, "warms": 0.6, "meal": {"name": "Warm inside", "warm": 0.35, "minutes": 10}},
+  {"id": "feast", "display_name": "Lumberjack Feast", "cost": 40, "fills": 1.0, "meal": {"name": "Lumberjack's breakfast", "work": 0.25, "pace": 0.05, "minutes": 14}},
+  {"id": "water", "display_name": "Bottled Water", "cost": 4, "fills": 0.0, "cools": 0.5},
+  {"id": "coffee", "display_name": "Hot Coffee", "cost": 8, "fills": 0.05, "warms": 0.5, "meal": {"name": "Wide awake", "pace": 0.12, "minutes": 6}},
+  {"id": "melon", "display_name": "Iced Melon", "cost": 16, "fills": 0.3, "cools": 0.3, "meal": {"name": "Cool inside", "cool": 0.35, "minutes": 10}}
+ ]
 }

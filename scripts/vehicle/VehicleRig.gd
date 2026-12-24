@@ -383,6 +383,7 @@ func _work_winch() -> void:
 			anchor_rock = null
 			if freed != null:
 				freed.owned = true
+				Crew.claim(_worker(), freed)
 				anchor_body = freed
 				anchor_local = Vector3.ZERO
 	if fairlead().distance_to(anchor_point) > reach + 3.0:
@@ -808,9 +809,9 @@ func _between_jaws() -> Node3D:
 				n = who
 		elif o is OreRock and not (o as OreRock).consumed():
 			n = o
-		elif o is LooseItem and (o as LooseItem).state == LooseItem.State.FREE:
+		elif o is LooseItem and (o as LooseItem).state == LooseItem.State.FREE and Crew.may_take(_worker(), o as LooseItem) == "":
 			n = o
-		elif o is Hauler and can_lift_vehicle(o as Hauler):
+		elif o is Hauler and can_lift_vehicle(o as Hauler) and Crew.may_use(_worker(), o as Hauler) == "":
 			# A vehicle is picked up by its roof: it counts as near as the
 			# jaws are to its top.
 			var v := o as Hauler
@@ -821,9 +822,14 @@ func _between_jaws() -> Node3D:
 			best = n
 	return best
 
+## Whoever is working the crane.
+func _worker() -> Player:
+	return vehicle.get("driver") as Player if vehicle != null else null
+
 func _take(item: LooseItem) -> void:
 	held = item
 	item.owned = true
+	Crew.claim(_worker(), item)
 	item.set_state(LooseItem.State.CAPTURED)
 	var frame := _frame()
 	_held_basis_from = (frame.basis.inverse() * item.global_transform.basis).orthonormalized()

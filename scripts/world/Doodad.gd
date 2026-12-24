@@ -37,6 +37,7 @@ func _ready() -> void:
 	mesh.scale = stretch
 	add_child(mesh)
 	if def.id == &"lamp_post":
+		add_to_group(&"yard_lamps")
 		var light := OmniLight3D.new()
 		light.light_color = Color(1.0, 0.85, 0.55)
 		light.omni_range = 9.0

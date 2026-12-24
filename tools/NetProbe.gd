@@ -150,6 +150,15 @@ func _host() -> void:
 	var ring := world.races.track("Redsand Raceway")
 	ring.change_laps()
 	RaceBook.enter(RaceBook.bracket(ring.place_name, 5, "pickup", 1), "Host", 71.5)
+	# A supply run is going, for the guest to take.
+	var run := {}
+	for i in 60:
+		run = world.commissions.make("supply", 0)
+		if not run.is_empty():
+			break
+	JobBook.day = Economy.day
+	JobBook.offers = [run]
+	JobBook.version += 1
 	# The guest walks forward for a while (it presses W at its end).
 	t = 0.0
 	while guest.global_position.distance_to(from) < 2.0 and t < 30.0:
@@ -197,9 +206,35 @@ func _host() -> void:
 		await get_tree().create_timer(0.25).timeout
 		t += 0.25
 	_check(log_piece.state == LooseItem.State.HELD, "the guest picked up a log on the host")
+	_check(log_piece.claim == guest.called and guest.called != world.player.known_as(), "the log is the guest's (%s, host %s)" % [log_piece.claim, world.player.known_as()])
+	# The guest's machine gives the host permission for the guest's pieces (the
+	# journal's button there); the host gives theirs by looking and pressing.
+	var host_player := world.player
+	t = 0.0
+	while not Crew.allows(guest.called, host_player.known_as()) and t < 30.0:
+		await get_tree().create_timer(0.25).timeout
+		t += 0.25
+	_check(Crew.allows(guest.called, host_player.known_as()), "the guest gave the host permission from their own journal")
+	var hosts_log := world.manager.spawn(&"wood_pine", Transform3D(Basis(), guest.global_position + Vector3(0, 6, 0)),
+		0, Vector3.ZERO, Solid.cylinder(0.1, 0.1, 1.0), true)
+	hosts_log.claim = host_player.known_as()
+	_check(not guest.pick_up(hosts_log), "the host's log is not the guest's to take")
+	var before_look := host_player.global_transform
+	var pitch := host_player.camera.rotation.x
+	host_player.global_position = guest.global_position + Vector3(0, 0.1, 2.5)
+	host_player.rotation.y = 0.0
+	host_player.camera.rotation.x = 0.0
+	var f6 := InputEventKey.new()
+	f6.keycode = KEY_F6
+	f6.physical_keycode = KEY_F6
+	f6.pressed = true
+	world.handle_key(host_player, f6)
+	_check(Crew.allows(host_player.known_as(), guest.called) and Crew.may_take(guest, hosts_log) == "", "[F6] at the guest gives them permission")
+	host_player.global_transform = before_look
+	host_player.camera.rotation.x = pitch
+	world.manager.despawn(hosts_log)
 	await _host_handling(guest)
 	# A big log between the two of them: each takes an end, and it comes up.
-	var host_player := world.player
 	var big := world.manager.spawn(&"wood_ironwood", Transform3D(LooseItem.lying_basis(PI * 0.5), guest.global_position + Vector3(0, 1.0, -2.0)),
 		0, Vector3.ZERO, Solid.cylinder(0.3, 0.3, 3.4), true)
 	_check(big.takes_two(), "the big log takes two (%.0f kg)" % big.mass)
@@ -249,6 +284,13 @@ func _host() -> void:
 		await get_tree().create_timer(0.25).timeout
 		t += 0.25
 	_check(not guest.driving() and truck.driver == null, "the guest got out")
+	# Locked by the host, it is not the guest's to drive.
+	truck.locked = true
+	truck.locked_by = world.player.known_as()
+	world.drive(truck, guest)
+	_check(not guest.driving() and truck.driver == null, "a truck the host locked stays shut to the guest")
+	truck.locked = false
+	truck.locked_by = ""
 	# Now the host drives, and the guest rides along in the passenger seat.
 	world.drive(truck)
 	t = 0.0
@@ -401,6 +443,34 @@ func _join() -> void:
 	var ring := world.races.track("Redsand Raceway")
 	_check(ring.laps == 5 and absf(RaceBook.best(RaceBook.bracket(ring.place_name, 5, "pickup", 1), "Host") - 71.5) < 0.01,
 		"the race board says here what it says on the host")
+	# Take the supply run going: the host says yes, and its stakes stand here.
+	t = 0.0
+	var asked := -1
+	while t < 20.0 and JobBook.taken.is_empty():
+		for o: Dictionary in JobBook.offers:
+			if o.kind == "supply" and asked < 0:
+				asked = int(o.id)
+				client.send_event({"t": "job", "do": "take", "id": asked})
+		await get_tree().create_timer(0.25).timeout
+		t += 0.25
+	await get_tree().create_timer(0.5).timeout
+	_check(JobBook.taken.size() == 1 and int(JobBook.taken[0].id) == asked, "the guest took a job through the host")
+	_check(world.commissions._sites.has(asked), "the job's stakes stand on the guest's side")
+	# The journal here lists the host, and its button gives them permission.
+	var others: Array[String] = world.crew_names()
+	_check(others.size() == 1 and world.player.known_as() != others[0], "the guest's journal lists the host (%s)" % [others])
+	if not others.is_empty():
+		var book: Journal = world.find_children("*", "Journal", true, false)[0]
+		book.show_tab(book.tab_index("Orders"))
+		var give := book.find_children("*", "Button", true, false).filter(func(x: Button) -> bool: return x.text == "Give permission")
+		_check(give.size() == 1, "the journal has a button for the host (%d)" % give.size())
+		if not give.is_empty():
+			(give[0] as Button).pressed.emit()
+		t = 0.0
+		while not Crew.allows(world.player.known_as(), others[0]) and t < 10.0:
+			await get_tree().create_timer(0.25).timeout
+			t += 0.25
+		_check(Crew.allows(world.player.known_as(), others[0]), "the permission shows here once the host has it")
 	# Build a bin: the host puts it up, and here it is solid.
 	var def := GameData.building(&"storage")
 	client.send_build({"op": "place", "def": "storage", "tier": 1, "size": [def.size.x, def.size.y, def.size.z],

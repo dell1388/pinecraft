@@ -97,8 +97,21 @@ void fragment() {
 	float is_snow = smoothstep(0.42, 0.58, hn);
 	vec3 c = mix(g, s, is_sand);
 	vec3 nm = mix(texture(grass_n, p / 3.1).rgb, texture(sand_n, p / 4.2).rgb, is_sand);
+	// Sheet ice: blue and glassy, clear and cloudy by turns, cracked, with snow
+	// blown over it here and there.
+	float ice = 0.0;
+	if (is_snow > 0.0 && road < 0.5) {
+		float cloud = textureLod(drift, p / 47.0 + 0.13, 0.0).r;
+		float blown = smoothstep(0.60, 0.72, textureLod(drift, p / 83.0 + 0.6, 0.0).r + (lum(white) - 0.55) * 0.3);
+		ice = smoothstep(0.42, 0.58, frozen(p) + (lum(white) - 0.55) * 0.16) * (1.0 - blown * 0.75);
+		float crack = max(1.0 - smoothstep(0.0, 0.010, abs(textureLod(drift, p / 31.0, 0.0).r - 0.5)),
+			1.0 - smoothstep(0.0, 0.007, abs(textureLod(drift, p.yx / 19.0 + 0.37, 0.0).r - 0.46)));
+		vec3 sheet = mix(vec3(0.16, 0.36, 0.50), vec3(0.36, 0.56, 0.68), smoothstep(0.3, 0.7, cloud));
+		sheet = mix(sheet, vec3(0.62, 0.74, 0.82), crack * 0.6 * (1.0 - min(far, 1.0) * 0.8));
+		white = mix(white, sheet, ice);
+	}
 	c = mix(c, white, is_snow);
-	nm = mix(nm, texture(snow_n, p / 5.0).rgb, is_snow);
+	nm = mix(nm, mix(texture(snow_n, p / 5.0).rgb, vec3(0.5, 0.5, 1.0), ice * 0.9), is_snow);
 
 	// Worn earth: yards, and the roads with a pair of ruts.
 	float wear = smoothstep(0.38, 0.62, paint.g + (lum(d) - 0.22) * 0.9 + (rough - 0.22) * 1.2 - 0.05) * (1.0 - is_sand * 0.6);
@@ -135,5 +148,6 @@ void fragment() {
 	NORMAL = normalize((VIEW_MATRIX * vec4(q, 0.0)).xyz);
 	ALBEDO = c;
 	ROUGHNESS = mix(mix(0.94, 0.62, is_snow * (1.0 - steep)), 0.5, wet * 0.8);
-	SPECULAR = 0.3;
+	ROUGHNESS = mix(ROUGHNESS, 0.16, ice * is_snow * (1.0 - steep));
+	SPECULAR = mix(0.3, 0.6, ice * is_snow);
 }

@@ -31,6 +31,7 @@ var truck: Hauler
 var ground: StringName = &""     ## &"" firm, or &"sand", &"snow", &"ice", &"ice_road", &"mountain"
 var speed: float = 1.0           ## on top speed
 var grip: float = 1.0            ## on tyre grip
+var serviced: float = 0.0        ## seconds a looking-over in a garage still helps
 var heat: float = 0.0            ## engine: 0 cool .. 1 boiling over
 var boiled: bool = false         ## stopped until it cools
 var flooded: bool = false        ## water in the engine
@@ -38,6 +39,10 @@ var stuck: float = 0.0           ## seconds of wheelspin left
 var rng := RandomNumberGenerator.new()
 
 var _air: float = 0.0
+## What a world event does to the ground and the engine here (see EventEffects).
+var _slick: float = 1.0
+var _drag: float = 1.0
+var _hot: float = 1.0
 var _look: float = 0.0
 var _next_bog: float = 0.0
 var _slide: float = 0.0
@@ -65,6 +70,8 @@ func step(delta: float) -> void:
 	if truck.is_trailer or truck.terrain == null:
 		return
 	var running := truck.driver != null or truck.autopilot
+	if running:
+		serviced = maxf(0.0, serviced - delta)
 	_look -= delta
 	if _look <= 0.0:
 		_look = LOOK_EVERY
@@ -74,7 +81,7 @@ func step(delta: float) -> void:
 	_water(delta, running)
 	_bog(delta, running)
 	var sand := ground == &"sand" and not _has(&"dune_tires", "sand")
-	speed = SAND_SPEED if sand else 1.0
+	speed = (SAND_SPEED if sand else 1.0) * _drag
 	var g := 1.0
 	if stuck > 0.0:
 		g = BOG_GRIP
@@ -86,6 +93,7 @@ func step(delta: float) -> void:
 		var chains := truck.part_stat(&"snow_chains", "snow_grip", 0.0)
 		var bare := SNOW_GRIP if ground == &"snow" else (ICE_GRIP if ground == &"ice" else ICE_ROAD_GRIP)
 		g = chains if chains > 0.0 else bare
+	g *= _slick
 	if g != grip:
 		grip = g
 		truck._refresh_grip()
@@ -97,10 +105,15 @@ func _sense(running: bool) -> void:
 	var at := truck.global_position
 	var land := truck.terrain
 	_air = Climate.at(at) if running else 0.0
+	_slick = EventEffects.grip(at)
+	_drag = EventEffects.speed(at)
+	_hot = EventEffects.engine_heat(at)
 	ground = &""
 	var floor_y := land.height_at(at.x, at.z)
 	# Up on a bridge or down a cave, the country's ground is not under it.
-	if absf(at.y - floor_y) < 4.0 and not truck.on_road() and not truck.on_bridge() \
+	if absf(at.y - floor_y) < 4.0 and not truck.on_bridge() and land.is_sheer_ice(at.x, at.z):
+		ground = &"ice_road"
+	elif absf(at.y - floor_y) < 4.0 and not truck.on_road() and not truck.on_bridge() \
 			and not land.in_clear_zone(at.x, at.z):
 		match land.biome_at(at.x, at.z):
 			Terrain.Biome.DESERT:
@@ -111,8 +124,6 @@ func _sense(running: bool) -> void:
 				ground = &"ice"
 			Terrain.Biome.MOUNTAIN:
 				ground = &"mountain"
-	elif truck.on_road() and absf(at.y - floor_y) < 4.0 and land.is_ice_road(at.x, at.z):
-		ground = &"ice_road"
 	# The water is where the land says it is, so a dammed stream is a dry one.
 	var intake := truck.global_transform * Vector3(0, maxf(0.0, INTAKE - (truck.spawn_height() - 0.3 - Hauler.SAG)), truck._front_z)
 	var deep := land.water_depth(intake.x, intake.z)
@@ -122,7 +133,7 @@ func _sense(running: bool) -> void:
 func _engine(delta: float, running: bool) -> void:
 	var over := _air - ENGINE_COMFORT - truck.part_stat(&"cooling", "cool", 0.0)
 	if running and not dead() and over > 0.0:
-		heat = minf(1.0, heat + over * (0.3 + 0.7 * absf(truck.input_throttle)) * ENGINE_HEAT_RATE * delta)
+		heat = minf(1.0, heat + over * (0.3 + 0.7 * absf(truck.input_throttle)) * ENGINE_HEAT_RATE * _hot * (Garage.HEAT if serviced > 0.0 else 1.0) * delta)
 	elif heat > 0.0:
 		heat = maxf(0.0, heat - ENGINE_COOL_RATE * delta)
 	if heat >= 1.0 and not boiled:
@@ -201,7 +212,7 @@ func line() -> String:
 
 ## Carried over when a co-op truck changes hands.
 func to_net() -> Array:
-	return [snappedf(heat, 0.05), boiled, flooded, _into]
+	return [snappedf(heat, 0.05), boiled, flooded, _into, snappedf(serviced, 30.0)]
 
 func from_net(a: Array) -> void:
 	if a.size() < 4:
@@ -210,3 +221,5 @@ func from_net(a: Array) -> void:
 	boiled = bool(a[1])
 	flooded = bool(a[2])
 	_into = float(a[3])
+	if a.size() > 4:
+		serviced = float(a[4])

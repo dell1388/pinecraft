@@ -254,6 +254,24 @@
       "volatility": 0.25
     },
     {
+      "id": "wood_charred",
+      "display_name": "Charred Wood",
+      "category": "wood",
+      "shape": "cylinder",
+      "variable": true,
+      "radius": 0.18,
+      "length": 1.6,
+      "taper": 0.88,
+      "density": 110,
+      "value_per_m3": 9,
+      "color": [
+        0.12,
+        0.1,
+        0.09
+      ],
+      "volatility": 0.1
+    },
+    {
       "id": "lumber_pine",
       "display_name": "Pine Lumber",
       "category": "lumber",
@@ -1764,6 +1782,26 @@
         0.6050000000000001
       ],
       "volatility": 0.35
+    },
+    {
+      "id": "supply_crate",
+      "display_name": "Supply Crate",
+      "category": "supplies",
+      "shape": "box",
+      "variable": false,
+      "size": [
+        0.7,
+        0.7,
+        0.7
+      ],
+      "density": 70,
+      "value_per_m3": 0,
+      "sellable": false,
+      "color": [
+        0.72,
+        0.50,
+        0.26
+      ]
     },
     {
       "id": "crate",

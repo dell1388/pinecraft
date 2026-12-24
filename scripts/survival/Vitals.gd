@@ -3,12 +3,14 @@ extends RefCounted
 
 ## How one player is doing: heat, cold and food, and what is in their pack to
 ## eat and drink. Only the numbers live here; Survival works out where they are
-## and what they are wearing. Heat and cold slow or stop you; hunger slows you,
-## and kills you if you go without food long enough.
+## and what they are wearing. Heat and cold slow or stop you. A meal does you good
+## for a while - which one is worth thinking about before a trip - and going
+## without slows you a little, then a lot, and in the end kills you.
 
-static var HUNGRY_WORK: float = Balance.num("survival.hungry_work", 0.2)
+static var HUNGRY_WORK: float = Balance.num("survival.hungry_work", 0.7)
+static var EMPTY_WORK: float = Balance.num("survival.empty_work", 0.2)
 static var WELL_FED: float = Balance.num("survival.well_fed", 0.25)
-static var HUNGER_SECONDS: float = Balance.num("survival.hunger_minutes", 30.0) * 60.0
+static var HUNGER_SECONDS: float = Balance.num("survival.hunger_minutes", 40.0) * 60.0
 ## Seconds alive on an empty stomach.
 static var STARVE_SECONDS: float = Balance.num("survival.starve_minutes", 10.0) * 60.0
 ## How full you are when you come round at base after starving.
@@ -31,6 +33,8 @@ var starving: float = 0.0        ## 0 not .. 1 starved to death; only runs with 
 var resting: bool = false        ## sat down until cooled off
 var sips: int = 0                ## drinks left in the canteen
 var pack: Dictionary = {}        ## food id -> how many
+var meal: StringName = &""       ## the last thing eaten that does you good
+var meal_left: float = 0.0       ## seconds it still does
 
 func reset() -> void:
 	heat = 0.0
@@ -40,6 +44,8 @@ func reset() -> void:
 	resting = false
 	sips = 0
 	pack.clear()
+	meal = &""
+	meal_left = 0.0
 
 func well_fed() -> bool:
 	return fed >= WELL_FED
@@ -56,13 +62,41 @@ func wake() -> void:
 	cold = 0.0
 	resting = false
 
-## How fast work goes: 1, or a fifth of it on an empty stomach.
+## What the last meal is doing for you: "work", "pace", "warm" or "cool".
+func boost(what: String) -> float:
+	return float(GameData.food(meal).get("meal", {}).get(what, 0.0)) if meal_left > 0.0 else 0.0
+
+## "Wide awake: +12% walking, 4 min", or "".
+func meal_line() -> String:
+	if meal_left <= 0.0:
+		return ""
+	return "%s, %d min" % [describe_meal(meal), ceili(meal_left / 60.0)]
+
+static func describe_meal(id: StringName) -> String:
+	var m: Dictionary = GameData.food(id).get("meal", {})
+	if m.is_empty():
+		return ""
+	var bits: Array[String] = []
+	if m.has("work"):
+		bits.append("+%d%% work" % roundi(float(m.work) * 100.0))
+	if m.has("pace"):
+		bits.append("+%d%% walking" % roundi(float(m.pace) * 100.0))
+	if m.has("warm"):
+		bits.append("keeps out cold")
+	if m.has("cool"):
+		bits.append("keeps off heat")
+	return "%s: %s" % [m.name, ", ".join(bits)]
+
+## How fast work goes: 1 and what the last meal adds, less when hungry, and a
+## fifth on an empty stomach.
 func work_rate() -> float:
-	return 1.0 if well_fed() else HUNGRY_WORK
+	if fed <= 0.0:
+		return EMPTY_WORK
+	return (1.0 if well_fed() else HUNGRY_WORK) * (1.0 + boost("work"))
 
 ## How fast you walk: slower the colder you are.
 func pace() -> float:
-	return lerpf(1.0, COLD_PACE, cold)
+	return lerpf(1.0, COLD_PACE, cold) * (1.0 + boost("pace"))
 
 ## One step of time. `air` is the climate as felt; `cool_gear` and `warm_gear`
 ## are what clothes add to what you can take; `wet` is standing in water.
@@ -70,6 +104,9 @@ func pace() -> float:
 func tick(delta: float, air: float, cool_gear: float = 0.0, warm_gear: float = 0.0,
 		wet: bool = false, riding: bool = false) -> void:
 	fed = maxf(0.0, fed - delta / HUNGER_SECONDS)
+	cool_gear += boost("cool")
+	warm_gear += boost("warm")
+	meal_left = maxf(0.0, meal_left - delta)
 	starving = minf(1.0, starving + delta / STARVE_SECONDS) if fed <= 0.0 else 0.0
 	var hot := air - HEAT_COMFORT - cool_gear
 	if resting:
@@ -100,8 +137,10 @@ func food_count() -> int:
 
 ## Has whatever helps most right now: a drink when hot, something warm when
 ## cold, otherwise the smallest meal that fills you. Your own pack first, then
-## `box`, the food box of the truck you are at. Returns what to say.
-func consume(box: Dictionary = {}) -> String:
+## `box`, the food box of the truck you are at. In hard country (`air`) a meal
+## for the weather goes before the others, once the last has worn off. Returns
+## what to say.
+func consume(box: Dictionary = {}, air: float = 0.0) -> String:
 	if heat > 0.15:
 		if sips > 0:
 			sips -= 1
@@ -116,7 +155,18 @@ func consume(box: Dictionary = {}) -> String:
 			var warm := _best("warms", from)
 			if warm != &"":
 				return _have(warm, from)
+	if meal_left <= 0.0 and absf(air) > 0.2:
+		for from: Dictionary in [pack, box]:
+			var fit := _suited("cool" if air > 0.0 else "warm", from)
+			if fit != &"":
+				return _have(fit, from)
 	if fed > 0.9:
+		# Room for something small that does you good, if nothing is.
+		if meal_left <= 0.0:
+			for from: Dictionary in [pack, box]:
+				var small := _suited("", from)
+				if small != &"":
+					return _have(small, from)
 		return "you are not hungry"
 	for from: Dictionary in [pack, box]:
 		var meal := _meal(from)
@@ -137,6 +187,13 @@ func _meal(from: Dictionary) -> StringName:
 			pick = id
 			pick_fills = fills
 	return pick
+
+func _suited(what: String, from: Dictionary) -> StringName:
+	for id: StringName in from:
+		var f := GameData.food(id)
+		if f.has("meal") and (f.meal.has(what) if what != "" else float(f.get("fills", 0.0)) <= 0.3):
+			return id
+	return &""
 
 func _best(what: String, from: Dictionary) -> StringName:
 	var best := &""
@@ -159,6 +216,10 @@ func _have(id: StringName, from: Dictionary) -> String:
 	_cool(float(f.get("cools", 0.0)))
 	cold = maxf(0.0, cold - float(f.get("warms", 0.0)))
 	var said := "had: %s" % String(f.get("display_name", id)).to_lower()
+	if f.has("meal"):
+		meal = id
+		meal_left = float(f.meal.minutes) * 60.0
+		said += " - %s for %d min" % [describe_meal(id), int(f.meal.minutes)]
 	return said if is_same(from, pack) else said + " (from the truck)"
 
 func _cool(by: float) -> void:
@@ -171,7 +232,7 @@ func _cool(by: float) -> void:
 func to_dict() -> Dictionary:
 	var food := food_to_dict(pack)
 	return {"heat": snappedf(heat, 0.01), "cold": snappedf(cold, 0.01), "fed": snappedf(fed, 0.001), "starving": snappedf(starving, 0.001),
-		"resting": resting, "sips": sips, "pack": food}
+		"resting": resting, "sips": sips, "pack": food, "meal": String(meal), "meal_left": snappedf(meal_left, 1.0)}
 
 func from_dict(d: Dictionary) -> void:
 	reset()
@@ -182,6 +243,8 @@ func from_dict(d: Dictionary) -> void:
 	resting = bool(d.get("resting", false))
 	sips = maxi(0, int(d.get("sips", 0)))
 	pack.assign(food_from_dict(d.get("pack", {})))
+	meal = StringName(d.get("meal", ""))
+	meal_left = maxf(0.0, float(d.get("meal_left", 0.0))) if not GameData.food(meal).is_empty() else 0.0
 
 ## A pack or a truck's food box, as saved.
 static func food_to_dict(from: Dictionary) -> Dictionary:

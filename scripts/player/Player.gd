@@ -131,6 +131,12 @@ var _ui_blocking: bool = false
 
 @onready var camera: Camera3D = $Camera3D
 
+## A co-op guest's name; this machine's own player goes by the one in the settings.
+var called: String = ""
+
+func known_as() -> String:
+	return called if called != "" else Net.player_name
+
 func _ready() -> void:
 	InputSetup.ensure()
 	add_to_group(&"players")
@@ -566,7 +572,7 @@ func _on_key(event: InputEvent) -> void:
 	if Controls.pressed(event, &"eat") and not (build_system != null and build_system.active):
 		act(&"use")
 		var by := food_truck()
-		interacted.emit(kit_of().vitals.consume(by.larder if by != null else {}))
+		interacted.emit(kit_of().vitals.consume(by.larder if by != null else {}, survival.air))
 		return
 	if Controls.pressed(event, &"food_box") and not (build_system != null and build_system.active):
 		var by := food_truck()
@@ -719,7 +725,13 @@ func hook_winch(r: VehicleRig) -> String:
 	var target := _owner_of(hit.collider) as Node3D
 	if target == null:
 		target = hit.collider as Node3D
-	return _said(r.attach_winch(target, hit.position), "winch hooked on - [K] reel in, [L] let out")
+	var why := Crew.may_take(self, target as LooseItem) if target is LooseItem else (Crew.may_use(self, target as Hauler) if target is Hauler else "")
+	if why != "":
+		return why
+	var said := _said(r.attach_winch(target, hit.position), "winch hooked on - [K] reel in, [L] let out")
+	if r.anchored:
+		Crew.claim(self, target as LooseItem)
+	return said
 
 ## Where the winch hook would go: what the crosshair is on - or, when that is
 ## only the ground (or nothing), the log, chunk or tree nearest the line of
@@ -1150,20 +1162,24 @@ func _aim_plan() -> Dictionary:
 		skip.append(h.rid)
 	return {}
 
-## Standing on something slick (a frost-wood build).
+## Standing on something slick (a frost-wood build, or the ice of a frozen track).
 func on_ice() -> bool:
 	if not is_on_floor():
 		return false
 	for i in get_slide_collision_count():
 		var c := get_slide_collision(i)
 		var body := c.get_collider() as Node
-		if body != null and body.has_meta(&"slippery") and c.get_normal().y > 0.6:
+		if body != null and _slick(body) and c.get_normal().y > 0.6:
 			return true
 	# Standing still there may be no fresh contact: look straight down too.
 	var q := PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 0.2, 0),
 		global_position - Vector3(0, 1.4, 0), Layers.WORLD | Layers.MACHINE, [get_rid()])
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
-	return not hit.is_empty() and (hit.collider as Node).has_meta(&"slippery")
+	return not hit.is_empty() and _slick(hit.collider as Node)
+
+func _slick(body: Node) -> bool:
+	return body.has_meta(&"slippery") or (body == terrain and terrain != null
+		and terrain.is_sheer_ice(global_position.x, global_position.z))
 
 func aim_hit() -> Dictionary:
 	var space := get_world_3d().direct_space_state
@@ -1276,8 +1292,8 @@ func _find_prompt() -> void:
 		last_prompt = _shop_for(target as LooseItem).box_line(target as LooseItem)
 	elif target is LooseItem:
 		var i := target as LooseItem
-		var label := "%s   ·   %.2f m   ·   %.3f m³   ·   %.0f kg" % [
-			i.display_name(), i.length(), i.volume(), i.mass]
+		var label := "%s%s   ·   %.2f m   ·   %.3f m³   ·   %.0f kg" % [
+			Crew.label(self, i), i.display_name(), i.length(), i.volume(), i.mass]
 		var verbs: Array[String] = []
 		if _tool_kind() == "axe" and i.is_wood() and i.length() > MIN_BUCK_LENGTH:
 			verbs.append("[LMB] buck")
@@ -1315,6 +1331,9 @@ func _find_prompt() -> void:
 				h.cargo_count(), h.cargo_summary(), "   ·   strapped down" if h.straps.on else ""]
 		else:
 			last_prompt = "[F] drive the %s" % h.display_name.to_lower()
+		if h.lead().locked:
+			var key := h.lead().locked_by
+			last_prompt += "   ·   locked%s" % (" by " + key if key != "" and key != known_as() else "")
 		last_prompt += h.food_prompt(kit_of().vitals.pack)
 	else:
 		last_prompt = ""
@@ -1338,7 +1357,24 @@ func _swing() -> void:
 		_swing_cd = _tool_stat("cooldown", 0.4)
 		Sfx.play(&"whoosh", camera.global_position, -10.0)
 		return
-	var target := _owner_of(hit.collider)
+	_work_on(_owner_of(hit.collider), hit)
+
+## A blow of what is in hand on `target`. What comes of it is yours, or stays
+## whose it was.
+func _work_on(target: Node, hit: Dictionary) -> void:
+	var piece := target as LooseItem
+	var why := Crew.may_take(self, piece)
+	if why != "":
+		_swing_cd = _tool_stat("cooldown", 0.4)
+		interacted.emit(why)
+		return
+	if manager != null:
+		manager.claimant = piece.claim if piece != null and piece.claim != "" else known_as()
+	_land_blow(target, hit)
+	if manager != null:
+		manager.claimant = ""
+
+func _land_blow(target: Node, hit: Dictionary) -> void:
 	var kind := _tool_kind()
 	# What it sounds like: wood takes an axe with a thunk, rock rings.
 	if (target is ChoppableTree or target is LooseItem) and kind == "axe":
@@ -1500,6 +1536,10 @@ func _pick_up() -> void:
 func pick_up(item: LooseItem) -> bool:
 	if item == null or item.state != LooseItem.State.FREE:
 		return false
+	var why := Crew.may_take(self, item)
+	if why != "":
+		interacted.emit(why)
+		return false
 	var volume := item.volume()
 	if item.length() > max_piece_length():
 		interacted.emit("%.1f m is too long to shoulder (limit %.1f m) - buck it or drag it [F]" % [
@@ -1517,6 +1557,7 @@ func pick_up(item: LooseItem) -> bool:
 	if item == dragged:
 		dragged = null
 	item.owned = item.owned or not _must_buy(item)
+	Crew.claim(self, item)
 	item.set_state(LooseItem.State.HELD)
 	held.append(item)
 	carry_changed.emit(held.size(), capacity_m3())
@@ -1603,6 +1644,7 @@ func _pull_chunk(rock: OreRock) -> void:
 			rock.pull_required(), move_limit_kg()])
 		return
 	freed.owned = true
+	Crew.claim(self, freed)
 	act(&"grab")
 	interacted.emit("hauled out a %.0f kg chunk" % freed.mass)
 
@@ -1616,11 +1658,16 @@ func _grab_drag_item(item: LooseItem, point: Variant = null) -> bool:
 	var helping := item.state == LooseItem.State.CARRIED and not item.holders.is_empty()
 	if item.state != LooseItem.State.FREE and not helping:
 		return false
+	var why := Crew.may_take(self, item)
+	if why != "":
+		interacted.emit(why)
+		return false
 	if item.mass > move_limit_kg():
 		interacted.emit("%.0f kg will not budge (limit %.0f kg) - cut it down or winch it" % [
 			item.mass, move_limit_kg()])
 		return false
 	item.owned = item.owned or not _must_buy(item)
+	Crew.claim(self, item)
 	var at: Vector3 = point if point is Vector3 else item.global_position
 	dragged = item
 	_drag_point = item.global_transform.affine_inverse() * at
@@ -1873,7 +1920,7 @@ func _interact() -> void:
 				item.set_state(LooseItem.State.FREE)
 				carried.append(item)
 		carry_changed.emit(held.size(), capacity_m3())
-		yard.sell_all(carried)
+		yard.sell_all(carried, known_as())
 		interacted.emit(yard.last_receipt)
 		return
 	if target is StorageBin and input.pressed("sprint"):

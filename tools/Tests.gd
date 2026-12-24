@@ -86,6 +86,9 @@ func _run_all() -> void:
 	await _test(&"steps: raised water is water, over its own bed and nowhere else", test_steps_water)
 	await _test(&"steps: roads reach every shop and trader, tracks lie on open ground", test_steps_roads)
 	await _test(&"steps: every place has its ground, and every broken bridge a gap", test_steps_places)
+	await _test(&"jobs: the book saves, loads and ranks", test_job_book)
+	await _test(&"jobs: a site takes what it wants and nothing else", test_job_site)
+	await _test(&"jobs: taking, giving up and being paid", test_job_taking)
 	await _test(&"steps: a town's houses stand on the ground, shut, off the way in", test_settlement)
 	await _test(&"ostars: ore by hardness, the best in the hardest country", test_ostars_ore)
 	await _test(&"traders: each has a model, a tool or a chair, and pivots", test_trader_models)
@@ -233,6 +236,7 @@ func _run_all() -> void:
 	await _test(&"what the player owns is never deleted, however many pieces there are", test_owned_never_recycled)
 	# --- The look ---
 	await _test(&"look 3 vehicles fit their wheels, bed and tailgate", test_look_vehicles)
+	await _test(&"wheels stay out of the bodywork", test_arch_room)
 	await _test(&"a full bed stays aboard when the driver jumps out at speed", test_full_bed_driver_jumps)
 	await _test(&"a full bed of loose pieces does not stop the truck or burst", test_full_bed_loose_at_speed)
 	await _test(&"a trailer's full bed stays aboard when the driver jumps out at speed", test_full_trailer_driver_jumps)
@@ -268,7 +272,8 @@ func _run_all() -> void:
 	await _test(&"overheated, you sit down until you cool off", test_vitals_heat)
 	await _test(&"shade, water, hat and cloak keep you cool", test_vitals_cooling)
 	await _test(&"cold slows you, fire and jackets warm you", test_vitals_cold)
-	await _test(&"hungry, you work at a fifth of the speed", test_vitals_hunger)
+	await _test(&"meals do you good for a while, one at a time", test_meals)
+	await _test(&"an empty stomach works at a fifth of the speed", test_vitals_hunger)
 	await _test(&"the grocery sells food you can eat", test_grocery)
 	await _test(&"starving long enough kills you, and you come round at base", test_starving)
 	await _test(&"trucks keep food, through a save and a new truck", test_truck_food)
@@ -284,6 +289,11 @@ func _run_all() -> void:
 	await _test(&"the strap key is held, by one player or two", test_strap_key)
 	await _test(&"over 250 kg takes two, a winch or a crane", test_big_log_rule)
 	await _test(&"a guest's hand moves its piece at once", test_hand_predict)
+	# Bases: reasons to build.
+	await _test(&"a garage looks a truck over", test_garage)
+	await _test(&"yard hands put loose pieces in the bins, for a wage", test_bunkhouse)
+	await _test(&"co-op: whose logs, whose truck, whose money", test_crew)
+	await _test(&"a watchdog and a lamp cover what is near them", test_yard_guards)
 
 	_say("")
 	if _failures.is_empty():
@@ -6558,7 +6568,7 @@ func test_balance_file() -> void:
 	check(values.size() >= 20, "balance.json has only %d values" % values.size())
 	var source := ""
 	for dir in ["res://scripts/core", "res://scripts/player", "res://scripts/physics", "res://scripts/vehicle",
-			"res://scripts/world", "res://scripts/systems", "res://scripts/build", "res://scripts/survival", "res://scripts/race"]:
+			"res://scripts/world", "res://scripts/systems", "res://scripts/build", "res://scripts/survival", "res://scripts/race", "res://scripts/events"]:
 		for f in DirAccess.get_files_at(dir):
 			if f.ends_with(".gd"):
 				source += FileAccess.get_file_as_string(dir + "/" + f)
@@ -8414,12 +8424,12 @@ func test_steps_land() -> void:
 	check_eq(int(home[0]), Terrain.Biome.WOODLAND, "home is not in the meadows")
 	for corner in [Vector2(2950, 2950), Vector2(-2950, -2950), Vector2(2950, -2950), Vector2(-2950, 2950)]:
 		check(float(o.sample(corner.x, corner.y)[1]) < -3.0, "the map's corner %s is not sea" % corner)
-	for lake in [[Vector2(250, -1750), ThreeSteps.HIGH_LAKE], [Vector2(720, 0), ThreeSteps.MIDDLE_LAKE]]:
+	for lake in [[Vector2(-1250, -1720), ThreeSteps.HIGH_LAKE], [Vector2(-660, 0), ThreeSteps.MIDDLE_LAKE]]:
 		var i := ThreeSteps._index(lake[0].x, lake[0].y)
 		check_near(o.water[i], lake[1], 0.05, "the lake's level at %s" % lake[0])
 		check(o.heights[i] < o.water[i] - 0.4, "the lake at %s is dry" % lake[0])
-	check(float(o.sample(-600, 950)[1]) < -0.4, "the Low Lake is dry")
-	for isle in [Vector2(330, -1660), Vector2(700, -250)]:
+	check(float(o.sample(-1120, 1100)[1]) < -0.4, "the Low Lake is dry")
+	for isle in [Vector2(-1130, -1690), Vector2(-655, -215)]:
 		var i := ThreeSteps._index(isle.x, isle.y)
 		check(o.heights[i] > o.water[i] + 0.3, "the island at %s is under water" % isle)
 	# Over each fall the water stands at the level the script has for it, and
@@ -8429,8 +8439,8 @@ func test_steps_land() -> void:
 		var below: Vector2 = f.at + f.flow * 14.0
 		check_near(o.water[ThreeSteps._index(above.x, above.y)], f.top, 0.3, "the water over %s" % f.name)
 		check_near(o.water[ThreeSteps._index(below.x, below.y)], f.foot, 0.3, "the water under %s" % f.name)
-	check_eq(int(o.sample(-650, -2130)[0]), Terrain.Biome.ICE, "Frostpan is not ice")
-	check_eq(int(o.sample(2150, 150)[0]), Terrain.Biome.DESERT, "Redrock is not desert")
+	check_eq(int(o.sample(-1930, -1930)[0]), Terrain.Biome.ICE, "Frostpan is not ice")
+	check_eq(int(o.sample(2150, 0)[0]), Terrain.Biome.DESERT, "Redrock is not desert")
 	check_eq(int(o.sample(-1850, 1650)[0]), Terrain.Biome.SWAMP, "the Bogs are not swamp")
 	var c: Vector2 = ThreeSteps.VOLCANO.centre
 	var rim: float = o.sample(c.x + 66.0, c.y)[1]
@@ -8462,8 +8472,8 @@ func test_steps_water() -> void:
 	o.configure(land)
 	land._cells = side - 1
 	land._heights = o.heights
-	check_near(land.water_surface(720, 0), ThreeSteps.MIDDLE_LAKE, 0.05, "the Middle Lake's surface")
-	check(land.water_depth(720, 0) > 0.4, "the Middle Lake has no depth")
+	check_near(land.water_surface(-660, 0), ThreeSteps.MIDDLE_LAKE, 0.05, "the Middle Lake's surface")
+	check(land.water_depth(-660, 0) > 0.4, "the Middle Lake has no depth")
 	check_near(land.water_surface(0, 0), 0.0, 0.001, "water over the plot")
 	check_eq(land.water_depth(0, 0), 0.0, "the plot is wet")
 	var sheet := PackedVector3Array()
@@ -8548,6 +8558,9 @@ func test_steps_roads() -> void:
 	for road in ThreeSteps.roads():
 		lines.append(road.route if road is Dictionary else road)
 	check_eq(lines[0][0], Vector3(0, 0, 52), "no road from the plot")
+	# Wood can be sold a short walk from the plot.
+	var wood: Array = ThreeSteps.SITES.yard
+	check(Vector2(wood[0], wood[1]).length() < 200.0 and ThreeSteps.WOOD_YARD.accepts.has(&"wood"), "no wood buyer near home")
 	for key in ThreeSteps.SITES:
 		var at: Array = ThreeSteps.SITES[key]
 		check(float(o.sample(at[0], at[1])[1]) > maxf(0.0, o.water[ThreeSteps._index(at[0], at[1])]) + 0.5, "%s is in the water" % key)
@@ -9414,6 +9427,31 @@ func test_bjorns_tree() -> void:
 
 ## The new models are built from the same numbers as the colliders; this says
 ## so if either one moves without the other being rebuilt.
+func test_arch_room() -> void:
+	_setup()
+	var x := -56.0
+	var all: Array[Hauler] = []
+	for id: StringName in GameData.vehicles:
+		var v := Hauler.new()
+		v.setup(manager, 0, id)
+		world.add_child(v)
+		v.global_position = Vector3(x, v.spawn_height(), 0)
+		x += 8.0
+		all.append(v)
+	await step(120)
+	for v in all:
+		check(v.arch_room < 0.3, "%s has no limit to how far its wheels are drawn up" % v.vehicle_id)
+		for i in v.wheel_bodies.size():
+			var rise := (v.global_transform.affine_inverse() * v.wheel_bodies[i].global_position).y - v._anchors[i].y
+			check(rise < v.arch_room + 0.005, "%s stands with a wheel %.3f m up, over the %.3f there is room for" % [v.vehicle_id, rise, v.arch_room])
+			# Slammed up by a bump: drawn no higher than the arch.
+			v.wheel_bodies[i].global_position = v.global_transform * (v._anchors[i] + Vector3(0, 0.22, 0))
+		v._process(0.0)
+		for i in v.wheel_bodies.size():
+			var drawn := (v.global_transform.affine_inverse() * v._wheels[i].global_position).y - v._anchors[i].y
+			check_near(drawn, v.arch_room, 0.005, "%s's wheel drawn up into the bodywork" % v.vehicle_id)
+	done()
+
 func test_look_vehicles() -> void:
 	_setup(false)
 	var seen := 0
@@ -9698,6 +9736,21 @@ func test_ice_road() -> void:
 	truck.set_parts({&"snow_chains": 2})
 	await step(20)
 	check(truck.grip_scale() >= plain, "chains do not grip the ice road")
+	# Beside the track is no better: the same ice as far as a racer may stray,
+	# with the snow beyond it and only another road through it firm.
+	truck.set_parts({})
+	check(Terrain.ICE_FIELD >= RaceTrack.LOST, "a racer can stray off the ice round the track")
+	for off: float in [7.0, 9.0, 12.0, 40.0, 85.0]:
+		check(land.is_sheer_ice(250 + off, 250) and land.is_sheer_ice(250 - off, 250), "no ice %.0f m beside the track" % off)
+	check(not land.is_sheer_ice(345, 250), "the ice has no end")
+	land.road_paths.append({"path": [Vector3(262, 0, 250), Vector3(400, 0, 250)], "style": "dirt"})
+	check(not land.is_sheer_ice(290, 250) and land.is_sheer_ice(290, 275), "the lane to the track is not firm")
+	land.road_paths.pop_back()
+	land.road = false
+	truck.global_position.x = 290.0
+	await step(20)
+	check_near(truck.grip_scale(), plain * TruckTrail.ICE_ROAD_GRIP, 0.001, "a truck grips beside the ice track")
+	land.road = true
 	# The road laid there is one that boots slip on; other roads are not.
 	for style: String in ["ice", "track"]:
 		land.road_paths.clear()
@@ -9851,7 +9904,10 @@ func test_vitals_hunger() -> void:
 	v.fed = 0.0
 	p._swing_cd = 100.0
 	await step(60)
-	check_near((100.0 - p._swing_cd) / fed_work, 0.2, 0.01, "hungry work is not a fifth as fast")
+	check_near((100.0 - p._swing_cd) / fed_work, 0.2, 0.01, "work on an empty stomach is not a fifth as fast")
+	v.fed = Vitals.WELL_FED * 0.5
+	check_near(v.work_rate(), Vitals.HUNGRY_WORK, 0.001, "hungry work goes at the wrong pace")
+	v.fed = 0.0
 	check(not p.resting(), "hunger stopped them")
 	v.add_food(&"apple")
 	v.add_food(&"feast")
@@ -9861,6 +9917,43 @@ func test_vitals_hunger() -> void:
 	var hours := Vitals.new()
 	hours.tick(Vitals.HUNGER_SECONDS * 0.5, 0.0)
 	check_near(hours.fed, 0.5, 0.01, "hunger comes on at the wrong pace")
+	done()
+
+func test_meals() -> void:
+	_setup()
+	var v := Vitals.new()
+	check_near(v.work_rate(), 1.0, 0.001, "with no meal, work is not at its usual pace")
+	v.fed = 0.3
+	v.add_food(&"feast")
+	check(v.consume().contains("work"), "it does not say what the meal does")
+	check_near(v.work_rate(), 1.25, 0.001, "a big breakfast does not speed up work")
+	check(v.meal_line().contains("min"), "nothing to show for the meal")
+	# Saved, and sent to a guest, with the time it has left.
+	v.tick(120.0, 0.0)
+	var again := Vitals.new()
+	again.from_dict(JSON.parse_string(JSON.stringify(v.to_dict())))
+	check(again.meal == &"feast" and absf(again.meal_left - v.meal_left) < 1.1, "the meal was not kept")
+	v.tick(v.meal_left + 1.0, 0.0)
+	check(v.work_rate() == 1.0 and v.meal_line() == "", "the meal never wears off")
+	# Stew before the snow: as good as a layer of clothes, and picked by itself there.
+	var fed := Vitals.new()
+	fed.add_food(&"sandwich")
+	fed.add_food(&"stew")
+	fed.consume({}, -0.6)
+	check(fed.meal == &"stew", "in the cold they did not have the stew")
+	var plain := Vitals.new()
+	for i in 120:
+		fed.tick(1.0, -0.6)
+		plain.tick(1.0, -0.6)
+	check(fed.cold < plain.cold * 0.3, "a hot stew does not keep the cold out (%.2f, bare %.2f)" % [fed.cold, plain.cold])
+	# One at a time: the last one eaten.
+	fed.add_food(&"coffee")
+	check(fed.consume().contains("not hungry"), "wasted a meal on top of another")
+	fed.meal_left = 0.0
+	fed.consume()
+	check(fed.meal == &"coffee" and fed.boost("warm") == 0.0 and fed.pace() > plain.pace(), "two meals count at once")
+	for row: Dictionary in GameData.foods.values():
+		check(not row.has("meal") or float(row.meal.minutes) >= 4.0, "%s does you good for no time at all" % row.id)
 	done()
 
 func test_starving() -> void:
@@ -10792,4 +10885,300 @@ func test_hand_predict() -> void:
 	for i in 120:
 		at = HandPredict.follow(at, hold, Vector3(2, 0, 0), Basis(), 1.0 / 60.0)
 	check(at.origin.distance_to(Vector3(2, 0, 0)) < 0.02 and at.basis.get_rotation_quaternion().get_angle() < 0.02, "it never got to the hand (%s)" % at)
+	done()
+
+func _some_job(kind: String, more: Dictionary = {}) -> Dictionary:
+	var j := {"id": 7, "kind": kind, "title": "Test Job", "text": "", "from": [], "from_name": "", "to": [0, 0, 0], "to_name": "Here",
+		"yaw": 0.0, "item": "", "what": "", "place": "", "need": 1.0, "have": 0.0, "pay": 900, "rep": 3, "rank": 0}
+	j.merge(more, true)
+	return j
+
+func test_job_book() -> void:
+	JobBook.reset()
+	check_eq(JobBook.rank(), 0, "a new game has a name already")
+	JobBook.rep = 17
+	check_eq(JobBook.rank_name(), "Trusted", "rank at 17")
+	check_eq(JobBook.next_rank_at(), 32, "next rank from 17")
+	JobBook.taken = [_some_job("supply", {"need": 4, "have": 2})]
+	JobBook.left = [{"what": "stall", "at": [1, 2, 3], "yaw": 0.5, "name": "Here"}]
+	var text := JSON.stringify(JobBook.to_dict())
+	JobBook.reset()
+	check(JobBook.taken.is_empty() and JobBook.rep == 0, "reset left something behind")
+	JobBook.from_dict(JSON.parse_string(text))
+	check_eq(JobBook.taken.size(), 1, "the job was not saved")
+	check_eq(JobBook.rep, 17, "the name was not saved")
+	check_near(JobBook.share(JobBook.taken[0]), 0.5, 0.001, "how far the job had got")
+	check_eq(JobBook.point(JobBook.left[0].at), Vector3(1, 2, 3), "where the stall stands")
+	JobBook.from_dict(null)
+	check_eq(JobBook.next_id, 1, "a save from before there were jobs")
+	JobBook.reset()
+	done()
+
+func test_job_site() -> void:
+	_setup(false)
+	JobBook.reset()
+	WorldBuilt.reset()
+	var j := _some_job("fell", {"item": "wood_pine", "need": 1.0})
+	var site := JobSite.new()
+	site.setup_task(j, null, manager, null)
+	world.add_child(site)
+	await step(2)
+	check(site.can_accept(&"wood_pine") and site.can_accept(&"lumber_pine"), "pine, as logs or planks, should do")
+	check(not site.can_accept(&"wood_oak") and not site.can_accept(&"supply_crate"), "it takes what was not asked for")
+	var oak := manager.spawn(&"wood_oak", Transform3D(Basis(), Vector3(0, 0.6, 0)), 0, Vector3.ZERO, Solid.cylinder(0.2, 0.2, 1.0), true)
+	for i in 4:
+		manager.spawn(&"wood_pine", Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(-1.5 + float(i), 0.6, 1.0)), 0, Vector3.ZERO, Solid.cylinder(0.25, 0.25, 1.6), true)
+	await step(60 * 6)
+	check(site.done(), "1.26 m3 of pine by the stakes did not fill 1 m3 (%.2f)" % float(j.have))
+	check(is_instance_valid(oak) and oak.state == LooseItem.State.FREE, "the oak was taken as well")
+	site.queue_free()
+	var b := _some_job("build", {"what": "stall", "place": "Test Stall", "need": 1.0})
+	var stall := JobSite.new()
+	stall.setup_task(b, null, manager, null)
+	world.add_child(stall)
+	await step(2)
+	check(stall._body.get_child_count() == 0, "a stall nobody has built is solid")
+	WorldBuilt.add("Test Stall", &"lumber_oak", 1.0)
+	await step(5)
+	check(stall.done() and stall._body.get_child_count() > 3, "the stall did not go up")
+	for what: StringName in JobLooks.BUILDS.keys() + [&"crates", &"logs", &"roadsign"]:
+		var g := Greeble.new()
+		JobLooks.draw(what, g, null, 1.0)
+		check(not g.is_empty(), "%s looks like nothing" % what)
+	check(not GameData.item(Commissions.CRATE).sellable, "supply crates can be sold")
+	stall.queue_free()
+	WorldBuilt.reset()
+	done()
+
+func test_job_taking() -> void:
+	_setup(false)
+	JobBook.reset()
+	var c := Commissions.new()
+	c.manager = manager
+	c.terrain = null
+	var a := _some_job("supply")
+	var b := _some_job("supply", {"id": 8})
+	var f := _some_job("fell", {"id": 9, "item": "wood_pine", "to": [40, 0, 0]})
+	JobBook.offers = [a, b, f]
+	c.take(7)
+	check_eq(JobBook.taken.size(), 1, "the job was not taken")
+	c.take(8)
+	check_eq(JobBook.taken.size(), 1, "two supply runs at once would mix their crates")
+	c.take(9)
+	check_eq(JobBook.taken.size(), 2, "a second kind of job was refused")
+	c.take(99)
+	check_eq(JobBook.taken.size(), 2, "a job nobody offered was taken")
+	c.drop(9)
+	check_eq(JobBook.taken.size(), 1, "the job was not given up")
+	var money := Economy.money
+	a.have = a.need
+	c._work(a, 0.5)
+	check_eq(Economy.money - money, 900, "the pay")
+	check_eq(JobBook.rep, 3, "the name made")
+	check(JobBook.taken.is_empty() and JobBook.left.size() == 1, "the finished job is still on, or left nothing behind")
+	c.free()
+	JobBook.reset()
+	done()
+
+# --- Bases -------------------------------------------------------------------
+
+func test_garage() -> void:
+	_setup()
+	var g := plot.place(GameData.building(&"garage"), Vector2i(-6, -10), 0, false) as Garage
+	check(g != null, "no garage on the plot")
+	if g == null:
+		done()
+		return
+	var truck := Hauler.new()
+	truck.setup(manager, 0, &"pickup")
+	world.add_child(truck)
+	truck.global_position = g.global_position + Vector3(0, truck.spawn_height() + 0.05, 0)
+	truck.rotation.y = g.rotation.y + PI
+	await step(60)
+	truck.trail.heat = 0.8
+	check(Garage.covers(get_tree(), truck.global_position), "parked in it, but not covered")
+	check(not Garage.covers(get_tree(), g.to_global(Vector3(0, 0, -12))), "covers what is out in front of it")
+	await step(60)
+	check(truck.trail.heat == 0.0, "the engine did not cool")
+	check(truck.trail.serviced == 0.0, "looked over in no time at all")
+	await step(int(Garage.LOOK_OVER * 60.0) + 60)
+	check(truck.trail.serviced > 0.0, "not looked over")
+	check(truck.linear_velocity.length() < 0.3 and truck.global_transform.basis.y.y > 0.98, "the truck does not stand quietly in it")
+	# It fits: every truck that is not a machine for the woods goes in.
+	for id: StringName in [&"pickup", &"hauler", &"log_truck", &"dump_truck"]:
+		var t := Hauler.new()
+		t.setup(manager, 0, id)
+		check(t.body_size.x < 5.2 and t.body_size.z < 10.4, "%s does not fit (%s)" % [id, t.body_size])
+		t.free()
+	done()
+
+func test_bunkhouse() -> void:
+	_setup()
+	var bin := plot.place(GameData.building(&"storage"), Vector2i(14, 0), 0, false) as StorageBin
+	var b := plot.place(GameData.building(&"bunkhouse"), Vector2i(-30, -34), 0, false) as Bunkhouse
+	check(bin != null and b != null, "no bin or bunkhouse on the plot")
+	if bin == null or b == null:
+		done()
+		return
+	await step(3)
+	check_eq(Bunkhouse.living(get_tree()), Bunkhouse.HANDS, "hands living here")
+	var near := plot.global_position + Vector3(0, 0.4, 0)
+	var billet := Solid.box(Vector3(0.26, 0.5, 0.14))
+	var mine := [manager.spawn(&"ingot_iron", Transform3D(Basis(), near), 0, Vector3.ZERO, billet, true),
+		manager.spawn(&"ingot_iron", Transform3D(Basis(), near + Vector3(1.5, 0, 1.0)), 0, Vector3.ZERO, billet, true)]
+	var heavy := manager.spawn(&"stone_granite", Transform3D(Basis(), near + Vector3(-3, 0.5, 2)), 0, Vector3.ZERO, Solid.box(Vector3(0.8, 0.8, 0.8)), true)
+	check(heavy == null or heavy.mass > Bunkhouse.LIFTS, "the heavy one is not heavy")
+	var money := Economy.money
+	for i in 40:
+		await step(60)
+		if bin.count() == 2:
+			break
+	check_eq(bin.count(), 2, "pieces put away")
+	check(heavy == null or (is_instance_valid(heavy) and heavy.state == LooseItem.State.FREE), "they carried what is too heavy for them")
+	# Wages: a day's worth comes to a day's wage.
+	b.hired = false
+	b._wages(500.0)
+	var before := Economy.money
+	b.hired = true
+	var minutes := int(Economy.day_length() / 60.0)
+	b._pay_t = 0.0
+	b._owed = 0.0
+	for i in minutes:
+		b._wages(60.0)
+	var paid := before - Economy.money
+	check(absf(float(paid) - Bunkhouse.WAGE * Bunkhouse.HANDS) < 25.0, "a day costs $%d" % paid)
+	check(money >= before, "paid for tidying")
+	# Nothing in the purse: they sit down, and nobody goes into debt.
+	Economy.from_dict({"money": 0, "day": 1})
+	b._owed = 50.0
+	b._pay_t = 0.0
+	b._wages(1.0)
+	check(b.broke and Economy.money == 0 and Bunkhouse.living(get_tree()) == 0, "worked for nothing")
+	b.interact()
+	check(not b.hired and not b.broke, "not sent home")
+	var again := Bunkhouse.new()
+	again.from_dict(b.to_dict())
+	check(not again.hired, "it forgot they were sent home")
+	again.free()
+	done()
+
+func test_yard_guards() -> void:
+	_setup()
+	var k := plot.place(GameData.building(&"kennel"), Vector2i(0, 0), 0, false) as Kennel
+	check(k != null, "no kennel on the plot")
+	if k != null:
+		await step(2)
+		check(Kennel.at(get_tree(), k.global_position + Vector3(Kennel.REACH - 2.0, 0, 0)) == k, "not watching over what is near")
+		check(Kennel.at(get_tree(), k.global_position + Vector3(Kennel.REACH + 5.0, 0, 0)) == null, "watching over the whole country")
+		k.bark()
+		await step(3)
+	var lamp := plot.place(GameData.building(&"lamp_post"), Vector2i(10, 10), 0, false)
+	check(lamp != null and lamp.is_in_group(&"yard_lamps"), "a lamp post is no use against thieves")
+	done()
+
+# --- Co-op: whose is what ----------------------------------------------------
+
+func test_crew() -> void:
+	_setup()
+	var ann := _make_player()
+	var bob := _make_player()
+	ann.called = "Ann"
+	bob.called = "Bob"
+	world.add_child(ann)
+	world.add_child(bob)
+	bob.position = Vector3(3, 1, 0)
+	await step(5)
+	var far := Vector3(60, 1.0, 60)
+	var log_piece := manager.spawn(&"wood_pine", Transform3D(Basis(), far), 0, Vector3.ZERO, Solid.cylinder(0.08, 0.08, 1.0))
+	check_eq(log_piece.claim, "", "a log nobody touched")
+	check(ann.pick_up(log_piece), "Ann cannot pick up a log")
+	check_eq(log_piece.claim, "Ann", "whoever takes it first")
+	ann._drop(1)
+	log_piece.set_state(LooseItem.State.FREE)
+	log_piece.teleport(Transform3D(Basis(), far))
+	# Hers alone, out here and in the yard, until she gives permission.
+	Economy.lent = {}
+	check(Crew.may_take(bob, log_piece).contains("Ann"), "Bob takes Ann's log unasked")
+	check(not bob.pick_up(log_piece) and not bob._grab_drag_item(log_piece), "Bob got hold of it anyway")
+	check_eq(Crew.may_take(ann, log_piece), "", "Ann and her own log")
+	bob.plot = plot
+	log_piece.teleport(Transform3D(Basis(), plot.global_position + Vector3(0, 1, 0)))
+	check(Crew.may_take(bob, log_piece) != "", "her log is anybody's in the yard")
+	log_piece.holders.append(ann)
+	check_eq(Crew.may_take(bob, log_piece), "", "lending a hand with the other end")
+	log_piece.holders.clear()
+	Crew.lend("Ann", "Bob", true)
+	Crew.lend("Ann", "Bob", true)
+	check_eq(Economy.lent.Ann, ["Bob"], "who has Ann's permission")
+	check_eq(Crew.may_take(bob, log_piece), "", "with permission")
+	check(not Crew.allows("Bob", "Ann"), "permission goes both ways")
+	var lent_kept: Dictionary = JSON.parse_string(JSON.stringify(Economy.to_dict()))
+	Economy.lent = {}
+	Economy.from_dict(lent_kept)
+	check(Crew.allows("Ann", "Bob"), "permission was not saved")
+	Crew.lend("Ann", "Bob", false)
+	check(Crew.may_take(bob, log_piece) != "", "permission cannot be taken back")
+	# Through a bin, by way of a save, and through a mill: still hers.
+	var bin := StorageBin.new()
+	bin.setup(manager, GameData.building(&"storage"))
+	world.add_child(bin)
+	bin.global_position = Vector3(-60, 0, 60)
+	var stored := manager.spawn(&"wood_pine", Transform3D(Basis(), far), 0, Vector3.ZERO, Solid.cylinder(0.08, 0.08, 1.0), true)
+	stored.claim = "Ann"
+	bin.accept_item(stored)
+	bin.from_dict(JSON.parse_string(JSON.stringify(bin.to_dict())))
+	bin.dispense_all()
+	await step(20)
+	var out := manager.owned_items(bin.global_position, 8.0)
+	check(out.size() == 1 and out[0].claim == "Ann", "a bin forgets whose it was")
+	var mill := InlineMachine.new()
+	mill.setup_machine(manager, GameData.building(&"sawmill"), 0)
+	world.add_child(mill)
+	mill.global_position = Vector3(60, 0, -60)
+	await step(2)
+	var trunk := manager.spawn(&"wood_pine", Transform3D(Basis(), far), 0, Vector3.ZERO, Solid.cylinder(0.12, 0.12, 1.5), true)
+	trunk.claim = "Ann"
+	check(mill.take(trunk), "the mill would not take it")
+	check(not mill.queue.is_empty() and mill.queue.all(func(e: Dictionary) -> bool: return e.claim == "Ann"), "a mill forgets whose it was")
+	mill.queue_free()
+	bin.queue_free()
+	# Cut in two, both halves are still hers.
+	var cut := manager.split_item(log_piece)
+	for piece in cut:
+		check(piece.claim == "Ann", "a half is somebody else's")
+	# A truck's key.
+	var truck := Hauler.new()
+	truck.setup(manager, 0, &"pickup")
+	world.add_child(truck)
+	truck.global_position = Vector3(12, truck.spawn_height(), 0)
+	await step(5)
+	check_eq(Crew.may_use(bob, truck), "", "an open truck")
+	truck.locked = true
+	truck.locked_by = "Ann"
+	check(Crew.may_use(bob, truck).contains("Ann"), "Bob drives a truck Ann locked")
+	check_eq(Crew.may_use(ann, truck), "", "Ann and her own truck")
+	var saved := truck.to_dict()
+	check(saved.locked_by == "Ann", "the key is not saved")
+	# Gone from the game, her truck and logs are not lost to the others.
+	ann.remove_from_group(&"players")
+	check_eq(Crew.may_use(bob, truck), "", "a truck whose owner has left")
+	ann.add_to_group(&"players")
+	# Sold together: one purse, and each their own credit.
+	Economy.from_dict({"money": 0, "day": 1})
+	var yard := SellYard.new()
+	yard.manager = manager
+	world.add_child(yard)
+	yard.global_position = Vector3(-20, 0, 0)
+	await step(2)
+	var pieces: Array[LooseItem] = []
+	for who in ["Ann", "Bob", "Bob", ""]:
+		var it := manager.spawn(&"wood_pine", Transform3D(Basis(), Vector3(-20, 1 + pieces.size(), 0)), 0, Vector3.ZERO, Solid.cylinder(0.15, 0.15, 2.0), true)
+		it.claim = who
+		pieces.append(it)
+	yard.sell_all(pieces, "Ann")
+	check(Economy.money > 0 and int(Economy.brought.Ann) + int(Economy.brought.Bob) == Economy.money, "the shares are not the whole: %s of $%d" % [Economy.brought, Economy.money])
+	check(absi(int(Economy.brought.Ann) - int(Economy.brought.Bob)) <= 2, "unclaimed wood is not the seller's: %s" % Economy.brought)
+	var kept := Economy.to_dict()
+	Economy.from_dict(kept)
+	check(int(Economy.brought.Bob) > 0, "the credit was not saved")
 	done()

@@ -5,7 +5,7 @@ extends RefCounted
 ## replace.
 
 const THINGS: Array[StringName] = [&"sun_gear", &"warm_gear", &"canteen", &"dune_tires", &"cooling", &"snow_chains",
-	&"apple", &"sandwich", &"stew", &"feast", &"water", &"coffee"]
+	&"apple", &"sandwich", &"stew", &"feast", &"water", &"coffee", &"melon"]
 
 static func draws(id: StringName) -> bool:
 	return THINGS.has(id)
@@ -24,6 +24,7 @@ static func draw(g: Greeble, id: StringName) -> void:
 		&"feast": _look_feast(g)
 		&"water": _look_bottle(g)
 		&"coffee": _look_mug(g)
+		&"melon": _look_melon(g)
 
 static func _up(at: Vector3) -> Transform3D:
 	return Transform3D(Basis(), at)
@@ -63,6 +64,10 @@ static func _look_snow_chains(g: Greeble) -> void:
 		for x in [-0.16, 0.16]:
 			g.box(Vector3(0.05, 0.05, 0.2), Transform3D(turn, Vector3(x, 0.44, 0) + turn * Vector3(0, 0.4, 0)), Color(0.70, 0.71, 0.74))
 		g.box(Vector3(0.32, 0.05, 0.04), Transform3D(turn, Vector3(0, 0.44, 0) + turn * Vector3(0, 0.41, 0)), Color(0.70, 0.71, 0.74))
+
+static func _look_melon(g: Greeble) -> void:
+	g.dodecahedron(0.34, _up(Vector3(0, 0.34, 0)), Color(0.20, 0.42, 0.18))
+	g.prism(12, 0.30, 0.30, 0.07, Transform3D(Basis(Vector3.RIGHT, 1.2), Vector3(0.1, 0.30, 0.38)), Color(0.88, 0.26, 0.26))
 
 static func _look_apples(g: Greeble) -> void:
 	for at in [Vector3(-0.2, 0.18, 0), Vector3(0.2, 0.18, 0.05), Vector3(0, 0.18, -0.3), Vector3(0, 0.46, -0.08)]:

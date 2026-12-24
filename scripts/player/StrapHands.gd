@@ -18,6 +18,13 @@ func note() -> String:
 		return ""
 	return "%s the load... %d%%" % ["strapping down" if _fasten else "unstrapping", int(clampf(_for / maxf(0.01, Straps.HOLD), 0.0, 1.0) * 100.0)]
 
+## Not theirs to work on. True the first time this hold of the key is told so.
+func shut_out() -> bool:
+	var first := not _done
+	_trucks.clear()
+	_done = true
+	return first
+
 ## One step: `held` is the key, `near` the truck to work on. Returns what to
 ## tell the player, "" for nothing.
 func step(held: bool, near: Hauler, delta: float) -> String:

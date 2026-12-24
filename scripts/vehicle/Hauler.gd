@@ -52,6 +52,12 @@ var autopilot: bool = false
 ## brakes when whatever pulls it brakes. They are joined by a ball joint at
 ## the hitch, so the trailer follows round corners and over bumps by itself.
 var is_trailer: bool = false
+## Broken down out on the road (a world event): it has no engine, and hitches
+## and tows like a trailer whatever it weighs.
+var stranded: bool = false
+## Locked by its owner: nobody lifts a load off it.
+var locked: bool = false
+var locked_by: String = ""        ## who holds the key in co-op (see Crew)
 var hitch_offset: Vector3 = Vector3.ZERO       ## a truck's hitch, in its frame
 var tongue_offset: Vector3 = Vector3.ZERO      ## a trailer's coupling, in its frame
 var towing: Hauler = null
@@ -241,6 +247,7 @@ func _apply_spec() -> void:
 	bed_mid_z = (bed_front + bed_back) * 0.5
 	is_trailer = bool(spec.get("trailer", false))
 	bike = bool(spec.get("bike", false))
+	arch_room = float(spec.get("arch_room", INF))
 	hitch_offset = _vec(spec.get("hitch", [0, 0, 0]))
 	tongue_offset = _vec(spec.get("tongue", [0, 0, 0]))
 	rear_steer = float(spec.get("rear_steer", 0.0))
@@ -251,6 +258,11 @@ func _apply_spec() -> void:
 			gears.append(float(g))
 	elif style == &"quad" or style == &"buggy":
 		gears = [0.45, 1.0]
+	if stranded:
+		is_trailer = true
+		display_name = "Stranded " + display_name
+		tongue_offset = Vector3(0, minf(0.0, hitch_offset.y), -body_size.z * 0.5 - 0.7)
+		hitch_offset = Vector3.ZERO
 	if is_trailer:
 		# No axle steers; nothing drives.
 		_front_z = -INF
@@ -1776,7 +1788,7 @@ func hitch(trailer: Hauler) -> String:
 ## behind another trailer is still the truck's to pull, so it counts the same.
 func can_tow(trailer: Hauler) -> String:
 	var puller := lead()
-	if puller.tow_limit <= 0.0 or trailer == null:
+	if puller.tow_limit <= 0.0 or trailer == null or trailer.stranded:
 		return ""
 	if float(trailer.spec.get("mass", trailer.mass)) <= puller.tow_limit + 0.5:
 		return ""
@@ -1909,6 +1921,23 @@ func _build_wheels() -> void:
 		wheel_bodies.append(body)
 		_joints.append(j)
 		_anchors.append(anchor)
+
+## How far up from its place each wheel is drawn at the most: the room there
+## is under the arches. The spring may take the wheel further on a hard bump,
+## and for that moment the tyre is drawn squashed into the ground rather than
+## out through the wing.
+var arch_room: float = INF
+
+func _process(_delta: float) -> void:
+	if arch_room == INF:
+		return
+	var up := global_transform.basis.y.normalized()
+	for i in wheel_bodies.size():
+		if i >= _wheels.size():
+			return
+		var hub := wheel_bodies[i].global_position
+		var over := (hub - global_transform * _anchors[i]).dot(up) - arch_room
+		_wheels[i].global_position = hub - up * maxf(0.0, over)
 
 func _brake_torque() -> float:
 	return mass * 9.8 / float(maxi(1, wheel_offsets.size())) * wheel_radius * 1.6
@@ -2140,18 +2169,20 @@ func to_dict() -> Dictionary:
 		aboard.append_array(loader.locked_items())
 	for item in aboard:
 		var t := inverse * item.global_transform
-		entries.append({"id": String(item.item_id), "dims": Solid.to_dict(item.dims),
+		entries.append({"id": String(item.item_id), "dims": Solid.to_dict(item.dims), "claim": item.claim,
 			"local": [t.origin.x, t.origin.y, t.origin.z,
 				t.basis.x.x, t.basis.x.y, t.basis.x.z,
 				t.basis.y.x, t.basis.y.y, t.basis.y.z,
 				t.basis.z.x, t.basis.z.y, t.basis.z.z]})
 	return {"vehicle": String(vehicle_id),
 		"position": [global_position.x, global_position.y, global_position.z],
-		"yaw": global_rotation.y, "strapped": straps.on, "cargo": entries, "food": Vitals.food_to_dict(larder),
+		"yaw": global_rotation.y, "locked": locked, "locked_by": locked_by, "strapped": straps.on, "cargo": entries, "food": Vitals.food_to_dict(larder),
 		"loader": [loader.lift, loader.tilt, loader.locked, String(loader.attachment)] if loader != null else []}
 
 func from_dict(d: Dictionary) -> void:
 	larder = Vitals.food_from_dict(d.get("food", {}))
+	locked = bool(d.get("locked", false))
+	locked_by = String(d.get("locked_by", ""))
 	var p: Array = d.get("position", [0, 2, 0])
 	var at := Vector3(p[0], p[1], p[2])
 	# Never back under the land: saved mid-bounce, or sunk, it comes back
@@ -2201,6 +2232,7 @@ func from_dict(d: Dictionary) -> void:
 			Vector3(l[9], l[10], l[11])), Vector3(l[0], l[1], l[2]))
 		var item := manager.spawn(id, xform * local, plot_id, Vector3.ZERO, dims, true)
 		if item != null:
+			item.claim = String(entry.get("claim", ""))
 			_take(item)
 	if bool(d.get("strapped", false)) and not _load.is_empty():
 		# Tied down it was saved, and tied down it comes back.

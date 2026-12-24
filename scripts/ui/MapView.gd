@@ -103,7 +103,7 @@ func _draw() -> void:
 		fixed.append(["Summit Outfitters", summit.global_position, Color(0.7, 0.62, 1.0)])
 	for f in fixed:
 		_marker(_to_map(f[1], rect), f[0], f[2], 6.0)
-	for poi in world.call("points_of_interest"):
+	for poi in world.call("map_points"):
 		var found: bool = poi.get("known", false) or world.call("discovered", poi.name)
 		var at := _to_map(poi.pos, rect)
 		if found:
@@ -111,6 +111,11 @@ func _draw() -> void:
 		else:
 			draw_circle(at, 9.0, Color(0, 0, 0, 0.55))
 			_text("?", at + Vector2(0, 6), 16, UITheme.INK, _bold)
+	for slot in Commissions.MOST_TAKEN:
+		for first: bool in [true, false]:
+			var m: Variant = Commissions.marker(slot, first)
+			if m != null:
+				_marker(_to_map(m[1], rect), m[0], Color(1.0, 0.55, 0.25), 7.0)
 	for v in world.call("vehicles"):
 		var truck := v as Hauler
 		_marker(_to_map(truck.global_position, rect), truck.display_name, truck.paint.lightened(0.2), 5.0)

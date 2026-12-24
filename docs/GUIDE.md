@@ -80,7 +80,7 @@ defaults:
 | F (build) | select the building you aim at for editing (again to finish) |
 | 1 / 2 / 3, drag a handle (editing) | move / scale / rotate it; Del removes |
 | Esc | pause menu (closes the build menu, journal or build mode first) |
-| Tab / M / P / U / F1 | journal: orders / map / market / upgrades / controls |
+| Tab / M / P / U / F1 | journal: orders / jobs / map / market / upgrades / controls |
 | H / F3 | hide the key hints and the crane banner / debug readout |
 | F5 / F9 / F8 | quick save / quick load (the slot being played) / new game (asks first) |
 | F at a vehicle / F in it | get in (third-person while driving) / get out |
@@ -277,11 +277,23 @@ distance to water every 6 m. `scripts/world/ThreeSteps.gd` reads it, and holds
 the rivers, falls, roads, sites, tracks and region names. After changing the
 land, run the script and copy the falls it prints into `ThreeSteps.FALLS`.
 
+Redrawn on 2026-12-23. The hills and mountains rise as hard as `RANGES` says
+and are then worn down by the rain running off them (`erode`), which is what
+makes the valleys and spurs. The snow and the High Lake are in the north west,
+the Watchman range runs down the north to the lakes, Pineland and the North
+Fjord lie beyond it, Redrock is in the east behind a canyon, the Bogs in the
+south west, the Sound comes in from the south to Armsmeet, and Ashmouth stands
+on a land of its own over the Neck. Saves from before keep their plot, but
+anything left out in the country is where the old land was.
+
 - **Water above the sea**: the High Lake is at 56 m, the Middle Lake at 16 m
   and the Low Lake at sea level. `Terrain.lake_level(x, z)` is the still
   water's level at a place; use it, not 0, for anything about water.
 - **Five race tracks**: Lakeside Circuit (asphalt), Frostpan (ice), Redrock
   Rally and Bogtrotter (loops), and Watchman Climb (one way, uphill).
+- **Selling wood near home**: the Home Wood Yard, 130 m from the plot beside the
+  first road, buys wood, lumber and goods at the day's rate. Bjorn's lumber yard is
+  up in Pineland.
 - **Checks**: `scenes/shot.tscn -- --map=steps --shot=stepsreport` lists roads,
   bridges and works; `--shot=steps` takes pictures (`--only=03,05` for some);
   `RACE_MAP=steps` runs the race probe on its tracks.
@@ -304,7 +316,8 @@ land, run the script and copy the falls it prints into `ThreeSteps.FALLS`.
 - All of it is in `ThreeSteps.WORKS` and the tables under it; `FrontierBuilder`
   puts it up. `--shot=stepsplaces` takes its pictures, `--shot=stepscross`
   drives a truck over each mended bridge, `stepstow` trucks with
-  trailers, `stepsgroves` trucks into every grove, `--shot=stepsslide` watches the rocks.
+  trailers, `stepsgroves` trucks into every grove, `--shot=stepsslide` watches the rocks,
+  `--shot=grades` finds the steepest part of every road.
 - **Still to come**: villagers, traffic, weather, and animals if wanted.
 
 ### Ostars
@@ -681,6 +694,23 @@ that, so the mines stay where they were.
   used too. It is saved under `world_built`.
 - Water above sea level is real water: you swim in it and it floods an engine.
 
+### Jobs
+- People out on the map want work done at a set place. Read what is going in the
+  journal's **Jobs** tab, or at a job board (one by the Hardware Store, one in each
+  town of Three Steps). Three can be on at once; each is marked on the compass and map.
+- **Clear the road**: haul the logs and rocks off a blocked stretch. They are yours to keep.
+- **Build**: mend a bridge or a dam, or put up a shelter, a market stall or a log
+  store at a place. Bring wood to the stakes.
+- **Fell and deliver**: cut one kind of tree at a marked grove, bring it to another place
+  as logs or planks.
+- **Supply run**: load the crates waiting by the shop and take them to somebody far off.
+- Each pays money and reputation. A better name brings bigger jobs and better pay, and
+  what was done stays there. New jobs go up every day; one that is on has no deadline.
+- Saved under `jobs`. In co-op the host decides, anyone can take or give up a job, and
+  the pay goes to the shared purse. Knobs: `commissions` in `data/balance.json`.
+- `scenes/shot.tscn -- --map=steps --shot=jobs` makes up many of each, then does one of
+  each; `--shot=jobsave` saves and loads half way.
+
 ### Races
 
 Four tracks: Redsand Raceway and Frostreach Ice Run are circuits, one lap or five;
@@ -688,7 +718,11 @@ Greenwood Sprint and Spine Hillclimb are one run from end to end.
 
 The Ice Run is sheer ice: brake early and steer gently, or the truck slides. Snow chains
 grip it fully. It is slippery on foot too. The knob is `trail.ice_road_grip`; any road
-with `"style": "ice"` in `Frontier.gd` gets the same.
+with `"style": "ice"` in `Frontier.gd` or `ThreeSteps.gd` gets the same. The ground
+round such a track is the same ice for 90 m (`trail.ice_field_metres`), as far as a racer
+may stray, so driving beside the track gains nothing (25 m on the first islands, whose
+track is on a hillside: `trail.ice_field_isles_metres`). Only the lane to it is firm.
+`--shot=icefield` checks all this.
 
 - Stop on the painted grid behind the line. Once everyone on it stands still there is a
   count of three; leaving early is a false start. Anyone else on the grid races too.
@@ -758,6 +792,15 @@ and draws everything that changes from what the host sends (`NetHost` ->
 buildings, vehicles (wheels, crane, bucket, tub), other players, money,
 unlocks and orders. Looking about is instant on the guest; moving goes
 through the host, so it lags by the round trip.
+
+**Whose is what** (`scripts/net/Crew.gd`, asked on the host only): every piece
+remembers who cut it or took it first (`LooseItem.claim`), and that name gets the
+credit when it sells (`Economy.brought`, in the journal under Orders). It is
+that player's alone, at home too and through bins and machines, until they give
+another player permission: F6 while looking at them, or the button in the journal
+under Orders (`Economy.lent`, saved). An owner who has left the game cannot be
+asked, so their pieces are free to take meanwhile. F6 by a truck locks it to you. Two players of
+one name are told apart: the second is called "Name 2".
 
 Not yet in co-op: building from a guest's machine (the host builds), the
 guest's inventory screen (hotbar changes), and on-screen aids that live only

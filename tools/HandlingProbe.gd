@@ -33,6 +33,7 @@ func _ready() -> void:
 
 func _frames(n: int) -> void:
 	for i in n:
+		get_tree().paused = false
 		await get_tree().physics_frame
 
 func _truck(id: StringName, at: Vector2) -> Hauler:
@@ -132,7 +133,11 @@ func _shot(path: String, truck: Hauler, from: Vector3, to: Vector3) -> void:
 	cam.global_position = truck.global_transform * from
 	cam.look_at(truck.global_transform * to)
 	cam.current = true
+	# A window out of sight loses the focus, and the game pauses itself for that.
 	for i in 12:
+		if get_tree().paused:
+			world.pause_menu.visible = false
+			get_tree().paused = false
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(path)
