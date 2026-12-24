@@ -287,6 +287,16 @@ func _run_all() -> void:
 	await _test(&"trucks keep food, through a save and a new truck", test_truck_food)
 	await _test(&"heat, hunger and food are saved, and old saves load", test_vitals_save)
 	await _test(&"driving from the cab, and back to behind", test_cab_view)
+	await _test(&"logs are laid in rows in every bed", test_bed_rows)
+	await _test(&"a log held over a bed snaps into a row", test_snap_into_bed)
+	await _test(&"a log held by a pile snaps on to it", test_snap_on_pile)
+	await _test(&"a strapped load stays put until it is undone", test_straps)
+	await _test(&"a strapped trailer hitches loaded, and a recalled one leaves its load", test_straps_trailer_and_pad)
+	await _test(&"a hard knock shifts a load that is not strapped", test_spill)
+	await _test(&"a skew log rolls into a row before it is fixed", test_roll_in)
+	await _test(&"the strap key is held, by one player or two", test_strap_key)
+	await _test(&"over 250 kg takes two, a winch or a crane", test_big_log_rule)
+	await _test(&"a guest's hand moves its piece at once", test_hand_predict)
 	# Bases: reasons to build.
 	await _test(&"a garage looks a truck over", test_garage)
 	await _test(&"yard hands put loose pieces in the bins, for a wage", test_bunkhouse)
@@ -10892,6 +10902,304 @@ func test_early_guest() -> void:
 	Net.host_side = was
 	Net._waiting = {}
 	check_eq(Net.MAX_GUESTS + 1, 10, "players in one game")
+	done()
+
+# --- Item handling: rows, straps, spills ------------------------------------------
+
+func _truck(id: StringName, at: Vector3 = Vector3.ZERO) -> Hauler:
+	var truck := Hauler.new()
+	truck.setup(manager, 0, id)
+	world.add_child(truck)
+	truck.global_position = at + Vector3(0, truck.spawn_height(), 0)
+	await step(60)
+	return truck
+
+func _askew(truck: Hauler, item: LooseItem) -> float:
+	var l := truck.global_transform.basis.orthonormalized().inverse() * item.global_transform.basis.y
+	return rad_to_deg(acos(clampf(absf(l.z), 0.0, 1.0)))
+
+func test_bed_rows() -> void:
+	_setup(false)
+	# (The pickup's wheel arches take a row's width off it: three rows for it.)
+	for id: StringName in [&"hauler", &"pickup", &"log_trailer", &"trailer", &"dump_truck"]:
+		var truck := await _truck(id)
+		var r := 0.17
+		var length := truck.bed_length - 0.3
+		var across := int(floor((truck.bed_half_width * 2.0 - 0.04) / (r * 2.0)))
+		var put: Array[LooseItem] = []
+		for i in across * 2 - 1:
+			check(truck.load_item(&"wood_pine", Solid.cylinder(r, r, length)), "%s would not take a log" % id)
+			put.append(truck.cargo_list()[-1])
+			await step(3)
+		await step(150)
+		var high := -INF
+		for l in put:
+			var at := truck.global_transform.affine_inverse() * l.global_position
+			check(_askew(truck, l) < 3.0, "%s: a log lies %.1f degrees askew" % [id, _askew(truck, l)])
+			check(absf(at.x) < truck.bed_half_width and at.z > truck.bed_front and at.z < truck.bed_back, "%s: a log is out of the bed at %s" % [id, at])
+			high = maxf(high, at.y)
+		check(high < truck.bed_floor + r * (6.0 if id == &"pickup" else 4.2), "%s: %d logs did not fit in two rows (%.2f m up)" % [id, put.size(), high - truck.bed_floor])
+		check_eq(truck.cargo_count(), put.size(), "%s lost a log" % id)
+		for l in put:
+			manager.despawn(l)
+		truck.queue_free()
+		await step(5)
+	done()
+
+## Held skew over the bed, a log shows where it will go and lies true there
+## when it is let go of; with the free key held, or thrown, it just falls.
+func test_snap_into_bed() -> void:
+	_setup(false)
+	var truck := await _truck(&"log_trailer", Vector3(0, 0, -3.2))
+	var p := _holder()
+	p.global_position = Vector3(truck.bed_half_width + 1.3, 0, -3.2)
+	for turn in 2:
+		var it := _log(45.0, Vector3(6, 0.1, 0), 2.6)
+		await step(5)
+		var over := truck.global_transform * Vector3(0.3, truck.bed_floor + 0.75, truck.bed_mid_z)
+		it.teleport(Transform3D(LooseItem.lying_basis(deg_to_rad(18.0 if turn == 1 else 75.0)), over))
+		p._drag_distance = 2.0
+		p.camera.look_at(over)
+		check(p._grab_drag_item(it, over), "could not take hold of it")
+		p._drag_distance = p.eye().distance_to(over)
+		await step(40)
+		check(p.snap_spot.get("truck") == truck, "no place in the bed was offered (%s)" % str(p.snap_spot))
+		if turn == 1:
+			Input.action_press("lower")
+			await step(12)
+			check(p.snap_spot.is_empty(), "the free key still snaps")
+			p._release_dragged(true)
+			Input.action_release("lower")
+			await step(1)
+			check(_askew(truck, it) > 8.0, "let go of freely it was still set straight")
+			continue
+		var spot: Transform3D = p.snap_spot.at
+		p._release_dragged(true)
+		check(it.global_position.distance_to(spot.origin) < 0.05, "it was not put where it showed")
+		await step(90)
+		check(it.global_position.distance_to(spot.origin) < 0.12, "it did not stay there (%.2f m)" % it.global_position.distance_to(spot.origin))
+		check(_askew(truck, it) < 3.0, "it lies %.1f degrees askew" % _askew(truck, it))
+		check(truck.cargo_count() == 1 and it.owned, "the trailer does not count it")
+	done()
+
+func test_snap_on_pile() -> void:
+	_setup(false)
+	var p := _holder()
+	var first := _log(40.0, Vector3(0, 0.3, -2.4), 2.2)
+	var r := Solid.max_radius(first.dims)
+	first.teleport(Transform3D(LooseItem.lying_basis(PI * 0.5) * Basis(Vector3.UP, PI / 8.0), Vector3(0, r, -2.4)))
+	await step(60)
+	# Beside the first; then in the groove over the two.
+	for place in 2:
+		var it := _log(40.0, Vector3(5, 0.1, 0), 2.2)
+		await step(5)
+		var over := Vector3(0.1, r * (1.9 if place == 0 else 3.6), -2.4 + (r * 2.3 if place == 0 else r))
+		it.teleport(Transform3D(LooseItem.lying_basis(PI * 0.5 + 0.25), over))
+		p.camera.look_at(over)
+		p._grab_drag_item(it, over)
+		p._drag_distance = p.eye().distance_to(over)
+		await step(30)
+		check(p.snap_spot.has("at"), "%s: no place was offered by the pile" % place)
+		p._release_dragged(true)
+		await step(150)
+		var off := rad_to_deg(it.global_transform.basis.y.angle_to(first.global_transform.basis.y))
+		check(minf(off, 180.0 - off) < 3.0, "%s: it lies %.1f degrees off the pile" % [place, minf(off, 180.0 - off)])
+		var up := it.global_position.y
+		check(up < r * 1.2 if place == 0 else up > r * 2.2, "%s: it is %.2f m up" % [place, up])
+		check(it.linear_velocity.length() < 0.05, "%s: it is still rolling" % place)
+	done()
+
+func test_straps() -> void:
+	_setup(false)
+	var truck := await _truck(&"log_trailer")
+	check(truck.straps.fasten().contains("empty") and not truck.straps.on, "an empty bed was strapped")
+	for i in 5:
+		truck.load_item(&"wood_pine", Solid.cylinder(0.18, 0.16, 3.0))
+		await step(5)
+	await step(60)
+	check(truck.straps.fasten().contains("5"), "strapping it said nothing of the load")
+	await step(120)
+	check_eq(truck.fixed_count(), 5, "the strapped load is not held with nobody in the seat")
+	check(truck.straps.bands.size() >= 2, "no straps are drawn")
+	for b in truck.straps.bands:
+		check(b.size() >= 3, "a strap does not go over the load")
+	check_eq(truck.unload(), 0, "a strapped load was tipped out")
+	check(not truck.unload_one(), "one was dropped from under the straps")
+	check(truck.work_tailgate().contains("strapped"), "the tailgate did not say why")
+	# Tipped right over and back, with nobody aboard.
+	var was := {}
+	for l in truck.cargo_list():
+		was[l] = l.transform
+	truck.angular_velocity = truck.global_transform.basis.z * 6.0
+	truck.linear_velocity = Vector3(0, 6, 0)
+	await step(120)
+	truck.recover()
+	await step(90)
+	for l: LooseItem in was:
+		check(truck.is_fixed(l) and l.transform.origin.distance_to((was[l] as Transform3D).origin) < 0.001, "the strapped load shifted")
+	# Saved and put back.
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(truck.to_dict()))
+	check(bool(saved.get("strapped", false)), "the straps are not in the save")
+	truck.from_dict(saved)
+	check_eq(truck.fixed_count(), 5, "it came back from the save loose")
+	await step(60)
+	check(truck.straps.on and truck.cargo_count() == 5, "the straps did not come back from the save")
+	saved.erase("strapped")
+	truck.from_dict(saved)
+	await step(30)
+	check(not truck.straps.on and truck.fixed_count() == 0 and truck.cargo_count() == 5, "a save from before straps does not load loose")
+	truck.straps.fasten()
+	await step(60)
+	truck.straps.undo()
+	await step(5)
+	check(truck.straps._looks == null, "the straps are still drawn")
+	check(truck.fixed_count() == 0 and truck.straps.bands.is_empty(), "undoing them left the load tied")
+	check_eq(truck.unload(), 5, "it would not unload once undone")
+	done()
+
+## A strapped trailer keeps its load through hitching; and a truck taken away
+## with a strapped load leaves the load behind.
+func test_straps_trailer_and_pad() -> void:
+	_setup(false)
+	var truck := await _truck(&"log_truck")
+	var trailer := Hauler.new()
+	trailer.setup(manager, 0, &"log_trailer")
+	world.add_child(trailer)
+	await step(2)
+	var behind := truck.hitch_point() + Vector3(0, 0, 0.6) - trailer.tongue_offset
+	trailer.global_position = Vector3(behind.x, trailer.spawn_height(), behind.z)
+	await step(90)
+	for i in 4:
+		trailer.load_item(&"wood_pine", Solid.cylinder(0.18, 0.18, 3.0))
+		await step(5)
+	await step(60)
+	trailer.straps.fasten()
+	await step(120)
+	check_eq(truck.hitch(trailer), "", "it would not hitch")
+	check_eq(trailer.fixed_count(), 4, "hitching shook the strapped load loose")
+	truck.unhitch()
+	await step(10)
+	check_eq(trailer.fixed_count(), 4, "unhitching shook it loose")
+	var logs := trailer.cargo_list()
+	var pad := VehiclePad.new()
+	pad.vehicle = trailer
+	pad.recall()
+	await step(5)
+	for l in logs:
+		check(is_instance_valid(l) and l.state == LooseItem.State.FREE, "a strapped log went with the trailer")
+	pad.free()
+	done()
+
+## Not strapped, a hard knock lets the load shift, and it is still again after;
+## strapped, the same knock does nothing.
+func test_spill() -> void:
+	_setup(false)
+	var truck := await _truck(&"hauler")
+	for i in 4:
+		truck.load_item(&"wood_pine", Solid.cylinder(0.2, 0.18, 2.4))
+		await step(5)
+	await step(60)
+	var driver := Node3D.new()
+	world.add_child(driver)
+	truck.driver = driver
+	for tied in [false, true]:
+		if tied:
+			truck.straps.fasten()
+		await step(150)
+		check_eq(truck.fixed_count(), 4, "the load did not settle")
+		var least := 4
+		truck.linear_velocity.y = 5.0
+		for f in 90:
+			await step(1)
+			least = mini(least, truck.fixed_count())
+		check_eq(least, 4 if tied else 0, "strapped %s: a hard knock left this many held" % tied)
+		await step(150)
+		check_eq(truck.fixed_count(), truck.cargo_count(), "strapped %s: it did not settle again" % tied)
+	truck.driver = null
+	done()
+
+func test_roll_in() -> void:
+	_setup(false)
+	var truck := await _truck(&"hauler")
+	var skew := _log(40.0, Vector3(5, 1, 5), 1.7)
+	skew.teleport(truck.global_transform * Transform3D(LooseItem.lying_basis(deg_to_rad(38.0)), Vector3(0, truck.bed_floor + 0.25, truck.bed_mid_z)))
+	await step(90)
+	check(_askew(truck, skew) > 20.0, "the test log did not lie skew (%.0f)" % _askew(truck, skew))
+	truck.straps.fasten()
+	await step(180)
+	check(_askew(truck, skew) < 6.0, "it was fixed %.0f degrees askew" % _askew(truck, skew))
+	check(truck.is_fixed(skew), "it was never fixed")
+	done()
+
+## Two at the same truck do not undo each other's straps, and a short press
+## does nothing.
+func test_strap_key() -> void:
+	_setup(false)
+	var truck := await _truck(&"pickup")
+	truck.load_item(&"wood_pine", Solid.cylinder(0.12, 0.12, 1.2))
+	await step(60)
+	var a := StrapHands.new()
+	var b := StrapHands.new()
+	a.step(true, truck, 0.3)
+	check(a.step(false, truck, 0.1).contains("hold") and not truck.straps.on, "a short press strapped it")
+	for i in 14:
+		a.step(true, truck, 0.1)
+		if i > 3:
+			b.step(true, truck, 0.1)
+	check(truck.straps.on, "holding the key did not strap it")
+	check(b.note() == "" or b._for < Straps.HOLD, "the second is done too soon")
+	for i in 10:
+		b.step(true, truck, 0.1)
+	check(truck.straps.on, "the second player's hold undid the first one's straps")
+	a.step(false, truck, 0.1)
+	for i in 14:
+		a.step(true, truck, 0.1)
+	check(not truck.straps.on, "a second hold did not undo them")
+	check(StrapHands.new().step(true, null, 0.1) != "", "with nothing near it says nothing")
+	check_eq(Controls.key(&"straps"), "~", "the strap key")
+	check(Controls.event_for("~") != null, "the strap key cannot be pressed")
+	for other in Controls.ACTIONS:
+		check(other[0] == &"straps" or not (other[3] as Array).has("~"), "%s is on the strap key too" % other[0])
+	done()
+
+func test_big_log_rule() -> void:
+	_setup(false)
+	var truck := await _truck(&"log_truck", Vector3(4, 0, 0))
+	var p := _holder()
+	var q := _holder()
+	q.global_position = p.global_position + Vector3(2, 0, 0)
+	var big := _log(LooseItem.BIG_LOG_KG + 40.0, Vector3(0, 0.4, -2.0), 3.0)
+	await step(90)
+	check(big.takes_two(), "the test log is not a big one (%.0f kg)" % big.mass)
+	check(not p.pick_up(big), "one player shouldered it")
+	var was := big.global_position
+	p._grab_drag_item(big, big.global_position)
+	p.camera.rotation.x = 0.5
+	await step(90)
+	check(big.global_position.distance_to(was) < 0.1, "one player moved it %.2f m" % big.global_position.distance_to(was))
+	check(p.snap_spot.is_empty(), "one player was offered a place for it")
+	p._throw_dragged()
+	await step(5)
+	check(big.linear_velocity.length() < 0.3, "one player threw it")
+	# Two can take hold at once, and the first to let go does not drop it.
+	check(p._grab_drag_item(big, big.global_position) and q._grab_drag_item(big, big.global_position), "two could not take hold")
+	check_eq(big.holders.size(), 2, "holders")
+	p._release_dragged(true)
+	check(big.state == LooseItem.State.CARRIED and q.dragged == big, "one letting go took it from the other")
+	q._release_dragged(true)
+	check(big.state == LooseItem.State.FREE, "it was never let go of")
+	done()
+
+## A guest's own copy of what is in hand goes with the hand at once, no faster
+## than the host's would.
+func test_hand_predict() -> void:
+	var hold := [1, Vector3.ZERO, 2.0, Quaternion.IDENTITY, 40.0, true]
+	var at := Transform3D(Basis(Vector3.UP, 1.0), Vector3.ZERO)
+	var one := HandPredict.follow(at, hold, Vector3(2, 0, 0), Basis(), 1.0 / 60.0)
+	check(one.origin.x > 0.01 and one.origin.x <= HandGrip.top_speed(40.0) / 60.0 + 0.001, "the first step is %.3f m" % one.origin.x)
+	for i in 120:
+		at = HandPredict.follow(at, hold, Vector3(2, 0, 0), Basis(), 1.0 / 60.0)
+	check(at.origin.distance_to(Vector3(2, 0, 0)) < 0.02 and at.basis.get_rotation_quaternion().get_angle() < 0.02, "it never got to the hand (%s)" % at)
 	done()
 
 func _some_job(kind: String, more: Dictionary = {}) -> Dictionary:

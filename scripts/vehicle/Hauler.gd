@@ -144,6 +144,12 @@ var _load: Array[LooseItem] = []
 var _fixed: Dictionary = {}
 ## How long each piece in the bed has lain still, relative to the truck.
 var _still_for: Dictionary = {}
+## The straps over the load, and logs being rolled straight before they are
+## fixed: item -> [seconds left, where to in the truck's frame].
+var straps := Straps.new(self)
+var _rolling: Dictionary = {}
+var _rolled: Dictionary = {}
+static var ROLL_SECONDS: float = Balance.num("handling.roll_in_seconds", 1.2)
 ## How high over the walls a heaped load still counts as aboard.
 const HEAP_HEIGHT := 2.5
 const FIX_SPEED := 0.25          ## m/s relative to the bed, and rad/s of spin
@@ -416,6 +422,7 @@ func try_recover() -> String:
 func _ready() -> void:
 	add_to_group(&"vehicles")
 	_apply_spec()
+	add_child(straps)
 	if not is_trailer:
 		_engine_sound = Sfx.loop(StringName("engine_" + String(engine_voice())))
 		add_child(_engine_sound)
@@ -872,6 +879,11 @@ func accept_item(item: LooseItem) -> bool:
 		return false
 	if item.state != LooseItem.State.FREE:
 		item.set_state(LooseItem.State.FREE)
+	# In the next free row, if it is the kind of piece that lies in rows.
+	var row: Variant = StackSpot.in_bed(self, item, false)
+	if row != null:
+		set_down(item, row)
+		return true
 	var long := item.length() > bed_half_width * 2.0 - 0.2
 	var basis := LooseItem.lying_basis(0.0 if long else PI * 0.5)
 	var xs := [-0.55, 0.0, 0.55] if long else [0.0]
@@ -891,6 +903,20 @@ func accept_item(item: LooseItem) -> bool:
 	item.owned = true
 	_take(item)
 	return true
+
+## Puts a piece at a place in the bed, moving with the truck.
+func set_down(item: LooseItem, at: Transform3D) -> void:
+	item.teleport(at)
+	item.linear_velocity = linear_velocity + angular_velocity.cross(at.origin - global_position)
+	item.angular_velocity = angular_velocity
+	item.owned = true
+	_take(item)
+
+## Whether a piece too long for the bed can hang out over the back.
+func back_open() -> bool:
+	if bed_kind == &"gate" or bed_kind == &"deck":
+		return ramp_pose < 0.35
+	return _tailgate == null or _tailgate.disabled
 
 ## Height of the load (or the boards) under a point in the bed, in local Y.
 func _pile_height(local: Vector3, ignore: LooseItem) -> float:
@@ -962,13 +988,20 @@ func _poll_bed() -> void:
 
 ## With someone in the seat, the load that has settled in the bed becomes part
 ## of the truck, exactly as it lies: nothing in it shifts, slides or bounces
-## out however the truck is driven. It comes loose again when the driver gets
-## out (once the truck has rolled to a stop, if he jumped), the crane goes to
-## work, or the load is tipped or dropped off.
+## out in ordinary driving. It comes loose again when the driver gets out
+## (once the truck has rolled to a stop, if he jumped), the crane goes to
+## work, or the load is tipped or dropped off - and a hard knock shakes it
+## loose. Strapped down (Straps) it stays put through all of that.
 func _update_fixed(delta: float) -> void:
 	var manned := lead().driver != null
-	var may_fix := manned and not _crane_busy() and _tipping_items().is_empty() \
+	var may_fix := (straps.on or manned and not _crane_busy()) and _tipping_items().is_empty() \
 		and _tub_angle < 0.001 and _tub_target < 0.001
+	if straps.shaken_loose(delta) and manned and may_fix:
+		if not _fixed.is_empty():
+			release_load()
+		_still_for.clear()
+		_rolling.clear()
+		return
 	if not may_fix:
 		var rolling := not manned and linear_velocity.length() > LOOSE_SPEED \
 			and not _crane_busy() and _tipping_items().is_empty() \
@@ -976,17 +1009,60 @@ func _update_fixed(delta: float) -> void:
 		if not _fixed.is_empty() and not rolling:
 			release_load()
 		_still_for.clear()
+		_rolling.clear()
+		_rolled.clear()
 		return
 	for item in _load:
 		if _fixed.has(item) or not is_instance_valid(item) or item.state != LooseItem.State.FREE:
+			continue
+		if _roll_in(item, delta):
 			continue
 		var at := item.global_position
 		var carried := linear_velocity + angular_velocity.cross(at - global_position)
 		var still := (item.linear_velocity - carried).length() < FIX_SPEED \
 			and (item.angular_velocity - angular_velocity).length() < FIX_SPEED
 		_still_for[item] = float(_still_for.get(item, 0.0)) + delta if still else 0.0
-		if float(_still_for[item]) >= FIX_SECONDS:
+		if float(_still_for[item]) >= FIX_SECONDS and not _start_roll(item):
 			_fix(item)
+
+## A log lying skew, or balanced up on others, is rolled into the nearest free
+## row before it is fixed - once, with no more than a pair of hands' strength,
+## and wherever it has got to in that time is where it stays. True if it goes.
+func _start_roll(item: LooseItem) -> bool:
+	if ROLL_SECONDS <= 0.0 or _rolled.has(item) or not StackSpot.is_round(item) or not StackSpot.stackable(item) \
+			or linear_velocity.length() > 3.0 or not _rolling.is_empty():
+		return false
+	_rolled[item] = true
+	var up := global_transform.basis.y.normalized()
+	# Not from under anything.
+	var over := PhysicsRayQueryParameters3D.create(item.global_position,
+		item.global_position + up * (item.extent_along(up) + 0.25), Layers.LOOSE | Layers.VEHICLE, [item.get_rid()])
+	if not get_world_3d().direct_space_state.intersect_ray(over).is_empty():
+		return false
+	var at: Variant = StackSpot.in_bed(self, item, true, deg_to_rad(60.0))
+	if at == null:
+		return false
+	var spot: Transform3D = at
+	var off := item.global_transform.basis.y.angle_to(spot.basis.y)
+	var drop := (item.global_position - spot.origin).dot(up)
+	if drop < -0.05 or (off < deg_to_rad(8.0) and drop < item.resting_half_height() * 0.35):
+		return false
+	_rolling[item] = [ROLL_SECONDS, global_transform.affine_inverse() * spot]
+	return true
+
+func _roll_in(item: LooseItem, delta: float) -> bool:
+	if not _rolling.has(item):
+		return false
+	var going: Array = _rolling[item]
+	going[0] = float(going[0]) - delta
+	var spot: Transform3D = global_transform * (going[1] as Transform3D)
+	if float(going[0]) <= 0.0 or item.global_position.distance_to(spot.origin) < 0.04 \
+			and item.global_transform.basis.y.angle_to(spot.basis.y) < 0.03:
+		_rolling.erase(item)
+		_still_for[item] = 0.0
+		return false
+	HandGrip.hold(item, Vector3.ZERO, spot.origin, spot.basis, linear_velocity, delta)
+	return true
 
 ## The truck's own sweep against tunnelling (continuous collision) is off while
 ## anything lies loose in the bed: swept against its own load it is stopped dead
@@ -1082,10 +1158,12 @@ func is_fixed(item: LooseItem) -> bool:
 ## back - it slides out under the push, and a piece that is wedged stays
 ## wedged. Returns how many pieces were aboard.
 func unload(_behind: bool = true) -> int:
-	release_load()
 	# A trailer behind tips with it.
 	if towing != null and is_instance_valid(towing):
 		towing.unload(_behind)
+	if straps.on:
+		return 0
+	release_load()
 	var n := _load.size()
 	if n == 0:
 		return 0
@@ -1114,6 +1192,8 @@ func work_tailgate() -> String:
 		&"gate", &"deck":
 			said = toggle_ramps()
 		&"tub", &"stakes":
+			if straps.on:
+				return STRAPPED
 			var n := unload()
 			var how := "tub up" if bed_kind == &"tub" else "logs off the back"
 			return "%s: tipping out %d piece(s)" % [how, n] if n > 0 else "the bed is empty"
@@ -1122,6 +1202,8 @@ func work_tailgate() -> String:
 	if towing != null and is_instance_valid(towing) and towing.bed_kind != &"tub" and towing.bed_kind != &"stakes":
 		towing.set_tailgate_open(tailgate_open if (bed_kind == &"sides" or bed_kind == &"rack") else ramp_target < 0.5)
 	return said
+
+const STRAPPED := "the load is strapped down - hold [~] to undo it first"
 
 ## Held open (or shut) by [X], for a walled bed.
 var tailgate_open: bool = false
@@ -1137,7 +1219,7 @@ func set_tailgate_open(open: bool) -> void:
 
 ## Drops exactly one piece - the one nearest the tailgate - off the back.
 func unload_one() -> bool:
-	if _load.is_empty():
+	if _load.is_empty() or straps.on:
 		return false
 	release_load()
 	var inverse := global_transform.affine_inverse()
@@ -1405,6 +1487,7 @@ func _physics_process(delta: float) -> void:
 	_update_fixed(delta)
 	_update_sweep()
 	_carry_load()
+	straps.step(delta)
 
 	if towed_by != null and not is_instance_valid(towed_by):
 		towed_by = null
@@ -1684,7 +1767,8 @@ func hitch(trailer: Hauler) -> String:
 	var gap := trailer.tongue_point().distance_to(hitch_point())
 	if gap > HITCH_REACH:
 		return "back up to it: the hitch is %.1f m from the coupling" % gap
-	trailer.release_load()
+	if not trailer.straps.on:
+		trailer.release_load()
 	# Level, facing the way it faced, with its coupling on the ball.
 	var yaw := trailer.global_rotation.y
 	var basis := Basis.from_euler(Vector3(0, yaw, 0))
@@ -2030,6 +2114,7 @@ func move_to(after: Transform3D) -> void:
 	global_transform = after
 	linear_velocity = Vector3.ZERO
 	angular_velocity = Vector3.ZERO
+	straps.steady()
 	_snap_wheels()
 	if loader != null:
 		loader.snap()
@@ -2097,7 +2182,7 @@ func to_dict() -> Dictionary:
 				t.basis.z.x, t.basis.z.y, t.basis.z.z]})
 	return {"vehicle": String(vehicle_id),
 		"position": [global_position.x, global_position.y, global_position.z],
-		"yaw": global_rotation.y, "locked": locked, "locked_by": locked_by, "cargo": entries, "food": Vitals.food_to_dict(larder), "upkeep": upkeep.to_save(),
+		"yaw": global_rotation.y, "locked": locked, "locked_by": locked_by, "strapped": straps.on, "cargo": entries, "food": Vitals.food_to_dict(larder), "upkeep": upkeep.to_save(),
 		"loader": [loader.lift, loader.tilt, loader.locked, String(loader.attachment)] if loader != null else []}
 
 func from_dict(d: Dictionary) -> void:
@@ -2126,6 +2211,8 @@ func from_dict(d: Dictionary) -> void:
 	# A truck spawned for the load builds its wheels a frame late: they go
 	# under it once they exist.
 	_snap_wheels.call_deferred()
+	straps.let_go()
+	straps.steady()
 	release_load()
 	if loader != null:
 		# What was clamped in the bucket is in the save too.
@@ -2154,6 +2241,11 @@ func from_dict(d: Dictionary) -> void:
 		if item != null:
 			item.claim = String(entry.get("claim", ""))
 			_take(item)
+	if bool(d.get("strapped", false)) and not _load.is_empty():
+		# Tied down it was saved, and tied down it comes back.
+		straps.put_back()
+		for item in _load:
+			_fix(item)
 	cargo_changed.emit(_load.size(), cargo_capacity_m3)
 	if loader != null and arms.size() >= 3 and bool(arms[2]):
 		loader.set_locked(false)

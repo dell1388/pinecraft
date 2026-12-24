@@ -437,7 +437,7 @@ func _state_of(thing: Variant, kind: String) -> Variant:
 		"v":
 			var v := thing as Hauler
 			var s := {"tub": v._tub_angle, "held": v.held, "ramps": v.ramp_pose,
-				"parts": v.part_levels, "trail": v.trail.to_net(), "up": v.upkeep.to_net(), "lock": [v.locked, v.locked_by]}
+				"parts": v.part_levels, "trail": v.trail.to_net(), "up": v.upkeep.to_net(), "straps": v.straps.to_net(), "lock": [v.locked, v.locked_by]}
 			if v.rig != null:
 				var r := v.rig
 				s.rig = {"j": r.joints.duplicate(), "op": r.operating, "out": r.outriggers_down, "cs": String(r.claw_state),
@@ -638,7 +638,13 @@ func _view_of(p: Player) -> Dictionary:
 	var veh := -1
 	if p.driving() and is_instance_valid(p.vehicle):
 		veh = int(_ids.get(_key_of(p.vehicle, "v"), -1))
-	return {"t": "view", "prompt": p.last_prompt, "slot": p.selected_slot, "veh": veh, "pas": p.passenger,
+	var view := {"t": "view", "prompt": p.last_prompt, "slot": p.selected_slot, "veh": veh, "pas": p.passenger,
 		"carry": [p.carried_count(), p.carried_volume()], "drag": p.dragged != null,
 		"pace": snappedf(p.drag_pace(), 0.01),
 		"vit": p.kit_of().vitals.to_dict()}
+	# What is in their hands, so their own game can move it with them at once.
+	if p.dragged != null and is_instance_valid(p.dragged):
+		view.hold = p.hold_to_net(int(_ids.get(_key_of(p.dragged, "i"), -1)))
+		if p.snap_spot.has("at"):
+			view.spot = _pose(p.snap_spot.at)
+	return view

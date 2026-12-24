@@ -118,6 +118,9 @@ func sell_all(carried: Array[LooseItem] = [], seller: String = "") -> Dictionary
 	if items.is_empty():
 		last_receipt = "nothing of yours in the yard" if accepts.is_empty() else \
 			"nothing in the yard %s buys (%s)" % [keeper, ", ".join(accepts.map(func(c): return String(c)))]
+		for v in get_tree().get_nodes_in_group(&"vehicles"):
+			if v is Hauler and (v as Hauler).straps.on and contains((v as Hauler).global_position):
+				last_receipt = "the load is still strapped down - hold [~] by the truck to undo it"
 		return {"count": 0, "total": 0, "bonus": 0}
 	var total := 0
 	var bonus := 0

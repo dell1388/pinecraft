@@ -27,6 +27,8 @@ var _warp_seq: int = -1
 var _rel: Dictionary = {}              ## id -> id of what it rides on
 ## The vehicle this player is driving here (its id), or -1.
 var _local_veh: int = -1
+## The piece this player has hold of, moved here without waiting for the host.
+var hand := HandPredict.new(self)
 
 func _ready() -> void:
 	Net.client_side = self
@@ -264,12 +266,13 @@ func _process(delta: float) -> void:
 			_trace_t = 0.0
 			print("[guest] alive frame=%d nodes=%d me=%d motion=%d pos=%s" % [Engine.get_process_frames(), _nodes.size(), _me, _motion_count, world.get("player").global_position])
 	var k := clampf(delta * 18.0, 0.0, 1.0)
+	hand.step(delta)
 	# Things in the world first, then what rides on them - in a bed, on a
 	# rack, behind a truck, a wheel on its axle - in the frame of what
 	# carries it, so it goes with its carrier however that moves here.
 	for pass_rel in [false, true]:
 		for id in _goal:
-			if id == _me or _rel.has(id) != pass_rel or _is_local(id):
+			if id == _me or _rel.has(id) != pass_rel or _is_local(id) or hand.moves(id):
 				continue
 			var node: Node3D = null
 			if id >= WHEEL:
@@ -567,6 +570,8 @@ func _vehicle_state(v: Hauler, s: Dictionary) -> void:
 	# Its parts, so it drives here as it does there, and how its engine is.
 	if s.has("parts") and s.parts != v.part_levels:
 		v.set_parts(s.parts)
+	if s.has("straps") and hash(s.straps) != hash(v.straps.to_net()):
+		v.straps.from_net(s.straps)
 	if s.has("trail") and not here:
 		v.trail.from_net(s.trail)
 	if s.has("up"):
@@ -619,6 +624,7 @@ func _view(e: Dictionary) -> void:
 	p.selected_slot = int(e.get("slot", -1))
 	p.net_carry = e.get("carry", [0, 0.0])
 	p.net_pace = float(e.get("pace", 1.0))
+	hand.told(e.get("hold", []), e.get("spot", null))
 	if e.has("vit"):
 		PlayerState.vitals.from_dict(e.vit)
 	var veh := int(e.get("veh", -1))

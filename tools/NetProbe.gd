@@ -236,6 +236,7 @@ func _host() -> void:
 	host_player.global_transform = before_look
 	host_player.camera.rotation.x = pitch
 	world.manager.despawn(hosts_log)
+	await _host_handling(guest)
 	# A big log between the two of them: each takes an end, and it comes up.
 	var big := world.manager.spawn(&"wood_ironwood", Transform3D(LooseItem.lying_basis(PI * 0.5), guest.global_position + Vector3(0, 1.0, -2.0)),
 		0, Vector3.ZERO, Solid.cylinder(0.3, 0.3, 3.4), true)
@@ -537,6 +538,7 @@ func _join() -> void:
 		rmb.pressed = true
 		client.send_press(rmb)
 	_check(world.player.carried_count() == 1, "the log is on this player's rack (%d)" % world.player.carried_count())
+	await _join_handling(client)
 	# A big log carried with the host slows this player here too.
 	var slowest := 1.0
 	t = 0.0
@@ -647,6 +649,129 @@ func _join() -> void:
 	_check(fell, "starved, this player fell down here too")
 	_check(came_round, "and came round at base (%s, fed %.2f)" % [world.player.global_position, PlayerState.vitals.fed])
 	await get_tree().create_timer(1.0).timeout
+
+## A loaded trailer by the guest: they drag a log about, strap the load down and
+## undo it again, with their own mouse and keys.
+func _host_handling(guest: Player) -> void:
+	var trailer := Hauler.new()
+	trailer.setup(world.manager, 0, &"log_trailer")
+	trailer.terrain = world.terrain
+	world.add_child(trailer)
+	world.hauler = trailer
+	var side := guest.global_position + Vector3(-3.4, 0, 0)
+	trailer.global_position = Vector3(side.x, world.terrain.height_at(side.x, side.z) + trailer.spawn_height(), side.z)
+	await get_tree().create_timer(1.5).timeout
+	for i in 3:
+		trailer.load_item(&"wood_pine", Solid.cylinder(0.15, 0.15, 3.0))
+	guest.selected_slot = -1
+	var it := world.manager.spawn(&"wood_pine", Transform3D(LooseItem.lying_basis(0.2), guest.global_position + Vector3(0, 0.4, -1.8)),
+		0, Vector3.ZERO, Solid.cylinder(0.11, 0.11, 1.8), true)
+	var t := 0.0
+	while guest.dragged != it and t < 20.0:
+		await get_tree().create_timer(0.1).timeout
+		t += 0.1
+	_check(guest.dragged == it, "the guest took hold of a log on the host")
+	# Both reach for it at once: it is shared, not fought over.
+	_check(world.player._grab_drag_item(it) and it.holders.size() == 2, "the host took the other end of it")
+	world.player._release_dragged()
+	_check(guest.dragged == it and it.state == LooseItem.State.CARRIED, "the host letting go left it with the guest")
+	t = 0.0
+	var offered := false
+	while guest.dragged == it and t < 25.0:
+		offered = offered or guest.snap_spot.get("truck") == trailer
+		await get_tree().create_timer(0.1).timeout
+		t += 0.1
+	_check(offered, "the guest was offered a row on the trailer")
+	await get_tree().create_timer(1.0).timeout
+	_check(trailer.cargo_list().has(it), "the log the guest let go of is on the trailer")
+	var skew := absf((trailer.global_transform.basis.inverse() * it.global_transform.basis.y).normalized().z)
+	_check(skew > 0.998, "it lies straight there (%.3f)" % skew)
+	for want in [true, false]:
+		t = 0.0
+		while trailer.straps.on != want and t < 20.0:
+			await get_tree().create_timer(0.1).timeout
+			t += 0.1
+		_check(trailer.straps.on == want, "the guest %s the load" % ("strapped" if want else "unstrapped"))
+	await get_tree().create_timer(4.0).timeout
+	for l in trailer.cargo_list():
+		world.manager.despawn(l)
+	trailer.queue_free()
+	world.hauler = null
+
+func _join_handling(client: NetClient) -> void:
+	var p := world.player
+	var it: LooseItem = null
+	var trailer: Hauler = null
+	var t := 0.0
+	while (it == null or trailer == null) and t < 30.0:
+		await get_tree().create_timer(0.1).timeout
+		t += 0.1
+		it = null
+		for id in client._kinds:
+			if client._kinds[id] == "v" and (client._nodes[id] as Hauler).vehicle_id == &"log_trailer":
+				trailer = client._nodes[id]
+			var l := client._nodes[id] as LooseItem
+			if l != null and absf(l.length() - 1.8) < 0.01 and l.global_position.distance_to(p.global_position) < 4.0:
+				it = l
+	_check(it != null and trailer != null, "the log and the trailer showed up here")
+	if it == null or trailer == null:
+		return
+	await get_tree().create_timer(1.0).timeout
+	_look(p, it.global_position)
+	p._mouse_captured = true
+	Input.action_press("primary")
+	await get_tree().create_timer(0.3).timeout
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	client.send_press(click)
+	t = 0.0
+	while client.hand._id < 0 and t < 5.0:
+		await get_tree().process_frame
+		t += get_process_delta_time()
+	_check(client.hand.item() == it, "it is in this player's hand here")
+	# The hand swings: the log starts after it in the very next frames.
+	await get_tree().create_timer(1.0).timeout
+	var from := it.global_position
+	p.rotation.y += 0.5
+	t = 0.0
+	while t < 0.05:
+		await get_tree().process_frame
+		t += get_process_delta_time()
+	_check(it.global_position.distance_to(from) > 0.004, "it went with the hand at once (%.3f m in a twentieth of a second)" % it.global_position.distance_to(from))
+	# Over to the trailer beside us, and let go of over a free row.
+	var over := trailer.global_transform * Vector3(trailer.bed_half_width - 0.35, trailer.bed_floor + trailer.wall_height + 0.35, 0.0)
+	over.z = p.global_position.z
+	for i in 60:
+		p.camera.rotation.x = lerpf(p.camera.rotation.x, 0.6, 0.1)
+		await get_tree().create_timer(0.03).timeout
+	for i in 80:
+		_look(p, over, 0.08)
+		await get_tree().create_timer(0.03).timeout
+	t = 0.0
+	while client.hand.spot == null and t < 6.0:
+		p.global_position.x = move_toward(p.global_position.x, over.x + 2.0, 0.05)
+		_look(p, over)
+		await get_tree().create_timer(0.05).timeout
+		t += 0.05
+	_check(client.hand.spot != null, "the place for it is shown here (log at %s, trailer at %s)" % [it.global_position, over])
+	Input.action_release("primary")
+	await get_tree().create_timer(2.0).timeout
+	_check(client.hand._id < 0, "it is out of the hand")
+	for turn in 2:
+		Input.action_press("straps")
+		await get_tree().create_timer(Straps.HOLD + 1.0).timeout
+		Input.action_release("straps")
+		await get_tree().create_timer(0.8).timeout
+		_check(trailer.straps.on == (turn == 0) and (trailer.straps._looks != null) == (turn == 0),
+			"the straps are %s here" % ("on" if turn == 0 else "off"))
+	p._mouse_captured = false
+
+## Turns the player to look at a point, all at once or a share of the way.
+static func _look(p: Player, at: Vector3, share: float = 1.0) -> void:
+	var to := at - p.eye()
+	p.rotation.y = lerp_angle(p.rotation.y, atan2(-to.x, -to.z), share)
+	p.camera.rotation.x = lerpf(p.camera.rotation.x, atan2(to.y, Vector2(to.x, to.z).length()), share)
 
 static func _key(code: Key) -> InputEventKey:
 	var key := InputEventKey.new()

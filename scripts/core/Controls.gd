@@ -63,6 +63,7 @@ const ACTIONS := [
 	[&"lock_truck", "Lock / unlock a vehicle's load", "Driving", ["F6"]],
 	[&"unload", "Tailgate down / up (dump: tip)", "Driving", ["X"]],
 	[&"unload_one", "Drop one off the back", "Driving", ["Z"]],
+	[&"straps", "Strap the load down / undo it (hold)", "Driving", ["~"]],
 	[&"recover", "Recover (set upright)", "Driving", ["C"]],
 	[&"gear_up", "Gear up (manual gearbox)", "Driving", ["Shift"]],
 	[&"gear_down", "Gear down (manual gearbox)", "Driving", ["Ctrl"]],
@@ -96,8 +97,8 @@ const MOUSE_NAMES := {"LMB": MOUSE_BUTTON_LEFT, "RMB": MOUSE_BUTTON_RIGHT, "MMB"
 	"WheelUp": MOUSE_BUTTON_WHEEL_UP, "WheelDown": MOUSE_BUTTON_WHEEL_DOWN,
 	"Mouse4": MOUSE_BUTTON_XBUTTON1, "Mouse5": MOUSE_BUTTON_XBUTTON2}
 ## Friendlier names than the engine's for a few keys, both ways round.
-const KEY_ALIASES := {"Esc": "Escape", "Del": "Delete", "Control": "Ctrl", "Return": "Enter"}
-const DISPLAY := {"Escape": "Esc", "Delete": "Del"}
+const KEY_ALIASES := {"Esc": "Escape", "Del": "Delete", "Control": "Ctrl", "Return": "Enter", "~": "QuoteLeft", "`": "QuoteLeft"}
+const DISPLAY := {"Escape": "Esc", "Delete": "Del", "QuoteLeft": "~"}
 
 ## action -> Array of binding labels.
 static var bindings: Dictionary = {}

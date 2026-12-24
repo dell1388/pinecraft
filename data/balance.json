@@ -14,7 +14,7 @@
   },
 
   "handling": {
-    "_about": "How things feel in the hands. pull_n: pull to spare over a piece's own weight (N). max_accel: the most any piece is hurried (m/s2). twist_nm: how firmly it is held at its angle (N m); past this a long heavy piece droops and tips. top_speed (m/s) and top_spin (rad/s): how fast something light is moved and turned; light_kg: the mass where that starts to fall away. throw_work_j: the work in a throw (J), arm_kg: what the arm weighs. let_go_share: letting go keeps at most this share of a throw's speed. square_up_degrees: a piece held over a stack turns true with it from this close. big_log_kg: wood heavier than this takes two players, a winch or a crane.",
+    "_about": "How things feel in the hands. pull_n: pull to spare over a piece's own weight (N). max_accel: the most any piece is hurried (m/s2). twist_nm: how firmly it is held at its angle (N m); past this a long heavy piece droops and tips. top_speed (m/s) and top_spin (rad/s): how fast something light is moved and turned; light_kg: the mass where that starts to fall away. throw_work_j: the work in a throw (J), arm_kg: what the arm weighs. let_go_share: letting go keeps at most this share of a throw's speed. square_up_degrees: a piece held over a stack turns true with it from this close. big_log_kg: wood heavier than this takes two players, a winch or a crane. snap_reach: how near (m) a held piece must be to a free row in a bed or pile to be set down in it, 0 for never; snap_degrees: and how near to true. roll_in_seconds: how long a skew log is given to roll into a row before it is fixed, 0 for never. strap_seconds: how long the strap key is held. unstrapped_can_spill: 1 if a load not strapped down can be shaken loose, 0 if it never is; spill_bump and spill_crash (m/s2), spill_lean_degrees: how hard a knock up or down, how sudden a stop and how steep a lean do it; spill_seconds: how long it then stays loose.",
     "pull_n": 2200.0,
     "max_accel": 60.0,
     "twist_nm": 2400.0,
@@ -25,7 +25,16 @@
     "arm_kg": 3.0,
     "let_go_share": 0.5,
     "square_up_degrees": 15.0,
-    "big_log_kg": 250.0
+    "big_log_kg": 250.0,
+    "snap_reach": 0.7,
+    "snap_degrees": 35.0,
+    "roll_in_seconds": 1.2,
+    "strap_seconds": 1.0,
+    "unstrapped_can_spill": 1.0,
+    "spill_bump": 14.0,
+    "spill_crash": 35.0,
+    "spill_lean_degrees": 30.0,
+    "spill_seconds": 1.0
   },
 
   "explosives": {
